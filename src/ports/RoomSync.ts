@@ -15,7 +15,8 @@ export interface CreatedRoom {
   room: Room;
 }
 
-export type JoinError = 'invalid-code' | 'no-such-room' | 'wrong-key' | 'banned' | 'invalid-name' | 'not-signed-in';
+// 'rejected' covers a wrong code, a wrong key and a ban alike, so a stranger learns nothing about rooms.
+export type JoinError = 'invalid-code' | 'rejected' | 'invalid-name' | 'not-signed-in';
 
 // 'conflict' = the room kept changing and the write gave up; the caller may retry.
 // 'offline' = the write could not reach the server.

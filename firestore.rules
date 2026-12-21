@@ -1,11 +1,135 @@
 rules_version = '2';
 
-// Placeholder: deny everything until Phase 4 writes the real rules.
-// Real rules need emulator tests and Hugo's review before merge.
+// GuestLight security rules. There is no server code, so these are the whole backend.
+//
+// Trust model: the host owns the room. Guests are trusted friends who hold the join key, so
+// they may add, remove and reorder songs (rules cannot loop over the queue array, so they do
+// not police which item a guest touched). What rules do enforce: who may create rooms, who
+// may join, that guests only touch the queue, their own count and their own singer entry,
+// the per-guest limit on adds, one added song per write, and that every write bumps rev by 1.
+//
+// Documents:
+//   codes/{code}                   claim on a room code (host only, Google sign-in)
+//   rooms/{code}                   the live room: Now Playing, singers, settings
+//   rooms/{code}/members/{uid}     proof that a guest presented the join key
+//   rooms/{code}/private/keys      the join key's SHA-256 (host only)
+// The library (Phase 5) is not open yet: everything not listed here is denied.
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // The host signs in with Google; guests are anonymous and can never claim a room.
+    function isGoogle() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function roomPath(code) {
+      return /databases/$(database)/documents/rooms/$(code);
+    }
+
+    function memberPath(code, uid) {
+      return /databases/$(database)/documents/rooms/$(code)/members/$(uid);
+    }
+
+    function isHostOf(code) {
+      return signedIn() && get(roomPath(code)).data.hostUid == request.auth.uid;
+    }
+
+    // ---- Room codes -------------------------------------------------------------------
+
+    match /codes/{code} {
+      // Claiming a code that exists is an update, which is denied: that is how collisions show up.
+      allow create: if isGoogle()
+        && code.matches('^[BCDFGHJKLMNPQRSTVWXZ]{4}$')
+        && request.resource.data.keys().hasOnly(['hostUid', 'expiresAt'])
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.expiresAt is number;
+      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+    }
+
+    // ---- The room ---------------------------------------------------------------------
+
+    match /rooms/{code} {
+
+      allow read: if signedIn()
+        && (resource.data.hostUid == request.auth.uid
+            || (exists(memberPath(code, request.auth.uid))
+                && !(request.auth.uid in resource.data.banned)));
+
+      // The room, its code claim and its key hash are written in one batch.
+      allow create: if isGoogle()
+        && request.resource.data.code == code
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.rev == 0
+        && request.resource.data.queue.size() == 0
+        && getAfter(/databases/$(database)/documents/codes/$(code)).data.hostUid == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/rooms/$(code)/private/keys);
+
+      allow update: if signedIn()
+        && request.resource.data.rev == resource.data.rev + 1
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.code == resource.data.code
+        && (resource.data.hostUid == request.auth.uid || guestChange(code));
+
+      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+
+      // What a member (not the host) may change.
+      function guestChange(code) {
+        let uid = request.auth.uid;
+        let before = resource.data;
+        let after = request.resource.data;
+        let changed = after.diff(before).affectedKeys();
+        return exists(memberPath(code, uid))
+          && !(uid in before.banned)
+          && changed.hasOnly(['queue', 'counts', 'singers', 'rev', 'expiresAt'])
+          && after.queue.size() <= 200
+          && after.queue.size() <= before.queue.size() + 1
+          // Adding a song: only your own count moves, and it stays within the limit.
+          && (after.queue.size() == before.queue.size() + 1
+              ? (after.counts.diff(before.counts).affectedKeys().hasOnly([uid])
+                 && after.counts.get(uid, 0) <= before.settings.maxPerGuest)
+              : true)
+          // Joining or changing your profile: only your own singer entry.
+          && (!changed.hasAny(['singers'])
+              || (after.singers.diff(before.singers).affectedKeys().hasOnly([uid])
+                  && after.singers[uid].name.size() >= 1
+                  && after.singers[uid].name.size() <= 48));
+      }
+
+      // ---- Joining: the guest proves they hold the key from the QR -----------------------
+
+      match /members/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || isHostOf(code));
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['key'])
+          && !(uid in get(roomPath(code)).data.banned)
+          && (get(roomPath(code)).data.settings.open == true
+              || (request.resource.data.key is string
+                  && hashing.sha256(request.resource.data.key).toHexString().lower()
+                     == get(/databases/$(database)/documents/rooms/$(code)/private/keys).data.keyHash));
+        allow delete: if isHostOf(code);
+      }
+
+      // ---- Host-only: the hash of the join key ---------------------------------------------
+
+      match /private/{doc} {
+        allow read: if isHostOf(code);
+        allow create: if isGoogle()
+          && request.resource.data.keys().hasOnly(['keyHash'])
+          && request.resource.data.keyHash is string
+          && request.resource.data.keyHash.size() == 64
+          && getAfter(roomPath(code)).data.hostUid == request.auth.uid;
+        allow update: if isHostOf(code)
+          && request.resource.data.keys().hasOnly(['keyHash'])
+          && request.resource.data.keyHash is string
+          && request.resource.data.keyHash.size() == 64;
+        allow delete: if isHostOf(code);
+      }
     }
   }
 }
