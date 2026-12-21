@@ -27,8 +27,6 @@ The full design is in [`docs/architecture.md`](docs/architecture.md).
 
 ## Getting started
 
-> Setup commands get filled in during the scaffold phase.
-
 You'll need:
 
 - Node.js (LTS)
@@ -36,7 +34,18 @@ You'll need:
 - A YouTube Data API v3 browser key, restricted to your site's domain and `localhost`
 - Optionally, a Gemini API key from Google AI Studio
 
-Put your keys in `.env.local`, which git ignores. Never commit keys.
+Put your keys in `.env.local`, which git ignores (copy `.env.local.example`). Never commit keys.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173/guestlight/
+npm test           # unit tests
+npm run test:e2e   # Playwright smoke tests
+npm run emulators  # Firebase emulators (needs JDK 25 or newer)
+```
+
+The deploy workflow reads the same variable names from GitHub repository secrets
+(Settings > Secrets and variables > Actions). Set Pages to the GitHub Actions source.
 
 ```bash
 npm install
