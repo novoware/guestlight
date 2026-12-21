@@ -21,6 +21,16 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # The Firebase emulators need Java 25 or newer.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+      - run: npm run test:emulator
       - run: npm run build
       - run: npm run test:size
       - run: npx playwright install --with-deps chromium

@@ -16,7 +16,8 @@ export interface CreatedRoom {
 }
 
 // 'rejected' covers a wrong code, a wrong key and a ban alike, so a stranger learns nothing about rooms.
-export type JoinError = 'invalid-code' | 'rejected' | 'invalid-name' | 'not-signed-in';
+// 'try-again' is temporary: the room was busy or the phone is offline.
+export type JoinError = 'invalid-code' | 'rejected' | 'invalid-name' | 'not-signed-in' | 'try-again';
 
 // 'conflict' = the room kept changing and the write gave up; the caller may retry.
 // 'offline' = the write could not reach the server.

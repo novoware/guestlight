@@ -42,6 +42,7 @@ npm run dev        # http://localhost:5173/guestlight/
 npm test           # unit tests
 npm run test:e2e   # Playwright smoke tests
 npm run emulators  # Firebase emulators (needs JDK 25 or newer)
+npm run test:emulator  # security rules and room sync, against the emulators
 ```
 
 The deploy workflow reads the same variable names from GitHub repository secrets
