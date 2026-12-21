@@ -3,7 +3,7 @@
 // own: the caller passes both in a Context. Adapters apply the result inside a transaction.
 // Firestore security rules repeat these checks; the rules are the real enforcement.
 
-import type { Actor, QueueItem, Room, RoomSettings, Rotation } from './model';
+import type { Actor, ControlCommand, QueueItem, Room, RoomSettings, Rotation } from './model';
 import { insertItem, lockedCount } from './rotation';
 
 export interface Context {
@@ -27,7 +27,9 @@ export type CommandError =
   | 'nothing-playing'
   | 'already-playing'
   | 'queue-empty'
-  | 'cannot-ban-host';
+  | 'cannot-ban-host'
+  | 'invalid-control'
+  | 'no-control';
 
 export type Result = { ok: true; room: Room } | { ok: false; error: CommandError };
 
@@ -216,4 +218,56 @@ export function banGuest(room: Room, actor: Actor, uid: string, ctx: Context): R
 export function unbanGuest(room: Room, actor: Actor, uid: string, ctx: Context): Result {
   if (!actor.isHost) return fail('forbidden');
   return commit(room, { banned: room.banned.filter((b) => b !== uid) }, ctx);
+}
+
+const CONTROL_COMMANDS: ControlCommand['cmd'][] = ['skip', 'pause', 'resume', 'seek'];
+
+// The host's phone asks Stage to do something. Stage is the only device that drives the
+// player, so the phone only leaves a note in `control`; Stage carries it out with applyControl.
+// seq is the new rev, which only ever grows.
+export function sendControl(
+  room: Room,
+  actor: Actor,
+  request: { cmd: ControlCommand['cmd']; arg?: number },
+  ctx: Context,
+): Result {
+  if (!actor.isHost) return fail('forbidden');
+  if (!CONTROL_COMMANDS.includes(request.cmd)) return fail('invalid-control');
+  if (request.cmd === 'seek' && !(Number.isFinite(request.arg) && request.arg! >= 0)) return fail('invalid-control');
+  if (!room.now) return fail('nothing-playing');
+  const control: ControlCommand = {
+    cmd: request.cmd,
+    ...(request.cmd === 'seek' ? { arg: request.arg } : {}),
+    seq: room.rev + 1,
+    by: actor.uid,
+  };
+  return commit(room, { control }, ctx);
+}
+
+// Stage: do what the host's phone asked, and clear it in the same write. positionSec is the
+// player's current position, which only Stage knows. A command that no longer makes sense
+// (pause while already paused) is just cleared.
+export function applyControl(room: Room, actor: Actor, positionSec: number, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  const control = room.control;
+  if (!control) return fail('no-control');
+  const now = room.now && room.queue[0]?.id === room.now.itemId ? room.now : null;
+
+  if (control.cmd === 'skip') {
+    if (!now) return commit(room, { control: null }, ctx);
+    const skipped = finishCurrent(room, actor, ctx, false);
+    return skipped.ok ? { ok: true, room: { ...skipped.room, control: null } } : skipped;
+  }
+
+  let next = now;
+  if (now) {
+    if (control.cmd === 'pause' && now.state === 'playing') {
+      next = { ...now, state: 'paused', startedAt: ctx.now, offsetSec: positionSec };
+    } else if (control.cmd === 'resume' && now.state === 'paused') {
+      next = { ...now, state: 'playing', startedAt: ctx.now };
+    } else if (control.cmd === 'seek' && now.state !== 'next-up') {
+      next = { ...now, startedAt: ctx.now, offsetSec: control.arg ?? now.offsetSec };
+    }
+  }
+  return commit(room, { control: null, now: next }, ctx);
 }
