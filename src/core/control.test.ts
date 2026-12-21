@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { addSong, applyControl, beginPlaying, createRoom, joinRoom, sendControl, startNext, type Context } from './commands';
+import { addSong, applyControl, beginPlaying, clearNow, createRoom, joinRoom, sendControl, startNext, type Context } from './commands';
 import type { Actor, Room } from './model';
 
 const HOST: Actor = { uid: 'host', isHost: true };
@@ -105,5 +105,22 @@ describe('applyControl (Stage carries it out and clears it)', () => {
   it('is host-only and needs a command', () => {
     expect(applyControl(sent({ cmd: 'pause' }), A, 0, ctx())).toEqual({ ok: false, error: 'forbidden' });
     expect(applyControl(playingRoom(), HOST, 0, ctx())).toEqual({ ok: false, error: 'no-control' });
+  });
+});
+
+describe('clearNow (recovering a stuck Stage)', () => {
+  it('forgets the song marked as playing without touching the queue', () => {
+    const room = playingRoom();
+    const next = ok(clearNow(room, HOST, ctx()));
+    expect(next.now).toBeNull();
+    expect(next.queue).toEqual(room.queue);
+    expect(next.counts).toEqual(room.counts);
+    expect(next.history).toEqual([]);
+    expect(next.rev).toBe(room.rev + 1);
+  });
+
+  it('is host-only and needs something marked as playing', () => {
+    expect(clearNow(playingRoom(), A, ctx())).toEqual({ ok: false, error: 'forbidden' });
+    expect(clearNow(createRoom('BCDF', 'host', ctx(0)), HOST, ctx())).toEqual({ ok: false, error: 'nothing-playing' });
   });
 });

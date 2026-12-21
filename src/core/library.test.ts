@@ -1,10 +1,12 @@
 // @vitest-environment node
 import {
   decadeLabel,
+  describeItem,
   facets,
   filterSongs,
   findDuplicates,
   findExisting,
+  isStale,
   normalizeArtist,
   normalizeTitle,
 } from './library';
@@ -245,5 +247,37 @@ describe('duplicates', () => {
     expect(findExisting(songs, { id: a.id, title: 'Anything', artist: 'Anyone' })).toBe(a);
     expect(findExisting(songs, { id: 'zzzzzzzzzzz', title: 'Halo - Karaoke', artist: 'beyonce' })).toBe(c);
     expect(findExisting(songs, { id: 'zzzzzzzzzzz', title: 'Single Ladies', artist: 'Beyoncé' })).toBeUndefined();
+  });
+});
+
+describe('isStale', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = 100 * DAY;
+
+  it('keeps data fresh for 30 days after it was refreshed', () => {
+    expect(isStale(song({ title: 'A', artist: 'B', refreshedAt: now - 29 * DAY }), now)).toBe(false);
+    expect(isStale(song({ title: 'A', artist: 'B', refreshedAt: now - 30 * DAY }), now)).toBe(false);
+  });
+
+  it('is stale after 30 days', () => {
+    expect(isStale(song({ title: 'A', artist: 'B', refreshedAt: now - 30 * DAY - 1 }), now)).toBe(true);
+  });
+});
+
+describe('describeItem', () => {
+  const halo = song({ title: 'Halo', artist: 'Beyoncé' });
+  const byId = new Map([[halo.id, halo]]);
+
+  it('names a library song from the library', () => {
+    expect(describeItem({ songId: halo.id, source: 'library' }, byId)).toEqual({ title: 'Halo', artist: 'Beyoncé' });
+  });
+
+  it('names a link song from the data saved with it', () => {
+    const meta = { title: 'Some Song', channel: 'Karaoke Co', durationSec: 200 };
+    expect(describeItem({ songId: 'x', source: 'link', meta }, byId)).toEqual({ title: 'Some Song', artist: 'Karaoke Co' });
+  });
+
+  it('copes with a song that is no longer in the library', () => {
+    expect(describeItem({ songId: 'gone', source: 'library' }, byId)).toEqual({ title: 'Unknown song', artist: '' });
   });
 });
