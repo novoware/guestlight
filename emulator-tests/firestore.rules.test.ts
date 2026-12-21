@@ -1,4 +1,4 @@
-// Security-rules tests: run with `npm run test:rules` (starts the Firestore emulator).
+// Security-rules tests: run with `npm run test:emulator` (starts the Firestore emulator).
 // Rooms are built with the real core commands, so the rules and core agree on what a valid write is.
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { createHash } from 'node:crypto';

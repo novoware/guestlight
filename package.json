@@ -16,7 +16,7 @@
     "test:size": "node scripts/check-bundle.mjs",
     "test:e2e": "playwright test",
     "emulators": "firebase emulators:start --project demo-guestlight",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-guestlight \"vitest run --config vitest.rules.config.ts\""
+    "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-guestlight \"vitest run --config vitest.emulator.config.ts\""
   },
   "dependencies": {
     "firebase": "^13.5.1",

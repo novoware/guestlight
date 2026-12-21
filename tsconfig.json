@@ -16,5 +16,5 @@
     "noEmit": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "vite-plugin-pwa/react", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src", "e2e", "rules-tests", "vite.config.ts", "vitest.rules.config.ts", "playwright.config.ts"]
+  "include": ["src", "e2e", "emulator-tests", "vite.config.ts", "vitest.emulator.config.ts", "playwright.config.ts"]
 }
