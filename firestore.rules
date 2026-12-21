@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Placeholder: deny everything until Phase 4 writes the real rules.
+// Real rules need emulator tests and Hugo's review before merge.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -50,16 +50,18 @@ Routes: `/stage`, `/r/:code`, `/studio`.
 
 ## Commands
 
-The scaffold phase will fill these in. Keep this section accurate.
-
 ```bash
 npm install
-npm run dev          # local dev server
+npm run dev          # local dev server (http://localhost:5173/guestlight/)
+npm run typecheck    # tsc --noEmit
 npm test             # Vitest unit tests
-npm run test:e2e     # Playwright
-npm run emulators    # Firebase Emulator Suite
-npm run build
+npm run build        # typecheck + production build into dist/
+npm run test:size    # after build: size budget and Studio-not-in-Stage/Remote check
+npm run test:e2e     # Playwright (builds, serves dist/, TV and mobile viewports)
+npm run emulators    # Firebase Emulator Suite (project demo-guestlight); needs JDK 25+
 ```
+
+The app is served under `/guestlight/` (GitHub Pages), so routes and the PWA scope live there.
 
 ## How we work
 
