@@ -1,0 +1,424 @@
+// Security-rules tests: run with `npm run test:emulator` (starts the Firestore emulator).
+// Rooms are built with the real core commands, so the rules and core agree on what a valid write is.
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import {
+  addSong,
+  banGuest,
+  createRoom,
+  joinRoom,
+  removeItem,
+  reorder,
+  startNext,
+  updateSettings,
+  type Context,
+  type Result,
+} from '../src/core/commands';
+import type { Actor, Room } from '../src/core/model';
+
+const CODE = 'BCDF';
+const KEY = 'ABCDEFGH';
+const HOST: Actor = { uid: 'host', isHost: true };
+const G1: Actor = { uid: 'g1', isHost: false };
+const G2: Actor = { uid: 'g2', isHost: false };
+
+let env: RulesTestEnvironment;
+let n = 0;
+const ctx = (now = 1_000): Context => ({ now, newId: () => `item${++n}` });
+const room = (r: Result): Room => {
+  if (!r.ok) throw new Error(`core refused: ${r.error}`);
+  return r.room;
+};
+const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+// Contexts
+const hostDb = () => env.authenticatedContext('host', { firebase: { sign_in_provider: 'google.com' } }).firestore();
+const guestDb = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+const anonymousDb = () => env.unauthenticatedContext().firestore();
+
+const roomRef = (db: ReturnType<typeof hostDb>) => doc(db, 'rooms', CODE);
+
+// A party in progress: host, g1 and g2 have joined; g1 has two songs and g2 one.
+function party(): Room {
+  let r = createRoom(CODE, 'host', ctx(0));
+  for (const who of [HOST, G1, G2]) r = room(joinRoom(r, who.uid, { name: who.uid, avatar: '🎤' }, ctx(0)));
+  r = room(addSong(r, G1, { songId: 's1', source: 'library' }, ctx()));
+  r = room(addSong(r, G2, { songId: 's2', source: 'library' }, ctx()));
+  r = room(addSong(r, G1, { songId: 's3', source: 'library' }, ctx()));
+  return r;
+}
+
+async function seed(r: Room = party(), opts: { members?: string[] } = {}) {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'codes', CODE), { hostUid: 'host', expiresAt: 9_999_999_999_999 });
+    await setDoc(doc(db, 'rooms', CODE), plain(r));
+    await setDoc(doc(db, 'rooms', CODE, 'private', 'keys'), { keyHash: sha256(KEY) });
+    for (const uid of opts.members ?? ['g1', 'g2']) {
+      await setDoc(doc(db, 'rooms', CODE, 'members', uid), { key: KEY });
+    }
+  });
+}
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-guestlight',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+  });
+});
+afterAll(() => env.cleanup());
+beforeEach(() => env.clearFirestore());
+
+describe('creating a room', () => {
+  const newRoom = () => plain(createRoom(CODE, 'host', ctx(0)));
+  const create = (db: ReturnType<typeof hostDb>, over: Partial<Record<'code' | 'room' | 'keys', unknown>> = {}) => {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'codes', CODE), { hostUid: 'host', expiresAt: 5, ...((over.code as object) ?? {}) });
+    batch.set(doc(db, 'rooms', CODE), (over.room as object) ?? newRoom());
+    batch.set(doc(db, 'rooms', CODE, 'private', 'keys'), (over.keys as object) ?? { keyHash: sha256(KEY) });
+    return batch.commit();
+  };
+
+  it('lets a Google-signed-in host claim a code and create the room in one batch', async () => {
+    await assertSucceeds(create(hostDb()));
+  });
+
+  it('refuses an anonymous guest', async () => {
+    await assertFails(create(guestDb('g1')));
+  });
+
+  it('refuses a signed-out visitor', async () => {
+    await assertFails(create(anonymousDb()));
+  });
+
+  it('refuses a code that is already taken', async () => {
+    await seed();
+    await assertFails(create(hostDb()));
+  });
+
+  it('refuses a malformed code', async () => {
+    const db = hostDb();
+    await assertFails(setDoc(doc(db, 'codes', 'KQ7M'), { hostUid: 'host', expiresAt: 5 }));
+    await assertFails(setDoc(doc(db, 'codes', 'BCDFG'), { hostUid: 'host', expiresAt: 5 }));
+    await assertFails(setDoc(doc(db, 'codes', 'bcdf'), { hostUid: 'host', expiresAt: 5 }));
+  });
+
+  it('refuses a code claimed for someone else', async () => {
+    await assertFails(create(hostDb(), { code: { hostUid: 'someone-else' } }));
+  });
+
+  it('refuses a room that names a different host', async () => {
+    await assertFails(create(hostDb(), { room: { ...newRoom(), hostUid: 'someone-else' } }));
+  });
+
+  it('refuses a room that starts with songs or a nonzero rev', async () => {
+    await assertFails(create(hostDb(), { room: { ...newRoom(), rev: 5 } }));
+    await assertFails(create(hostDb(), { room: { ...newRoom(), queue: [{ id: 'x', songId: 's', singerUid: 'g1', addedAt: 0, source: 'library' }] } }));
+  });
+
+  it('refuses a room created without its key hash', async () => {
+    const db = hostDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'codes', CODE), { hostUid: 'host', expiresAt: 5 });
+    batch.set(doc(db, 'rooms', CODE), newRoom());
+    await assertFails(batch.commit());
+  });
+
+  it('refuses a room created without claiming the code', async () => {
+    const db = hostDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'rooms', CODE), newRoom());
+    batch.set(doc(db, 'rooms', CODE, 'private', 'keys'), { keyHash: sha256(KEY) });
+    await assertFails(batch.commit());
+  });
+
+  it('refuses a key hash that is not 64 characters', async () => {
+    await assertFails(create(hostDb(), { keys: { keyHash: 'abc' } }));
+  });
+
+  it('nobody can read the code claims', async () => {
+    await seed();
+    await assertFails(getDoc(doc(hostDb(), 'codes', CODE)));
+  });
+});
+
+describe('reading a room', () => {
+  beforeEach(() => seed());
+
+  it('lets the host and members read it', async () => {
+    await assertSucceeds(getDoc(roomRef(hostDb())));
+    await assertSucceeds(getDoc(roomRef(guestDb('g1'))));
+  });
+
+  it('refuses a signed-in stranger who has not joined', async () => {
+    await assertFails(getDoc(roomRef(guestDb('stranger'))));
+  });
+
+  it('refuses a signed-out visitor', async () => {
+    await assertFails(getDoc(roomRef(anonymousDb())));
+  });
+
+  it('refuses a banned member', async () => {
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), 'rooms', CODE), plain(room(banGuest(party(), HOST, 'g2', ctx())))),
+    );
+    await assertFails(getDoc(roomRef(guestDb('g2'))));
+    await assertSucceeds(getDoc(roomRef(guestDb('g1'))));
+  });
+});
+
+describe('joining with the key from the QR', () => {
+  beforeEach(() => seed(party(), { members: [] }));
+  const member = (uid: string) => doc(guestDb(uid), 'rooms', CODE, 'members', uid);
+
+  it('accepts the right key', async () => {
+    await assertSucceeds(setDoc(member('g1'), { key: KEY }));
+  });
+
+  it('refuses a wrong key, a missing key and a non-string key', async () => {
+    await assertFails(setDoc(member('g1'), { key: 'WRONGKEY' }));
+    await assertFails(setDoc(member('g1'), {}));
+    await assertFails(setDoc(member('g1'), { key: 12345678 }));
+  });
+
+  it('refuses a key with different letter case', async () => {
+    await assertFails(setDoc(member('g1'), { key: KEY.toLowerCase() }));
+  });
+
+  it('refuses joining as someone else', async () => {
+    await assertFails(setDoc(doc(guestDb('g1'), 'rooms', CODE, 'members', 'g2'), { key: KEY }));
+  });
+
+  it('refuses extra fields', async () => {
+    await assertFails(setDoc(member('g1'), { key: KEY, admin: true }));
+  });
+
+  it('refuses a signed-out visitor', async () => {
+    await assertFails(setDoc(doc(anonymousDb(), 'rooms', CODE, 'members', 'g1'), { key: KEY }));
+  });
+
+  it('refuses a banned guest even with the right key', async () => {
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), 'rooms', CODE), plain(room(banGuest(party(), HOST, 'g1', ctx())))),
+    );
+    await assertFails(setDoc(member('g1'), { key: KEY }));
+  });
+
+  it('refuses a room that does not exist', async () => {
+    await assertFails(setDoc(doc(guestDb('g1'), 'rooms', 'ZZZZ', 'members', 'g1'), { key: KEY }));
+  });
+
+  it('lets anyone signed in join an open room without a key, but still checks the key if one is sent', async () => {
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), 'rooms', CODE), plain(room(updateSettings(party(), HOST, { open: true }, ctx())))),
+    );
+    await assertSucceeds(setDoc(member('g1'), {}));
+    await assertSucceeds(setDoc(member('g2'), { key: 'WHATEVER' }));
+  });
+
+  it('does not let a member change their membership later', async () => {
+    await assertSucceeds(setDoc(member('g1'), { key: KEY }));
+    await assertFails(setDoc(member('g1'), { key: KEY }));
+  });
+
+  it('lets a member and the host read the member document, but not other guests', async () => {
+    await seed();
+    await assertSucceeds(getDoc(doc(guestDb('g1'), 'rooms', CODE, 'members', 'g1')));
+    await assertSucceeds(getDoc(doc(hostDb(), 'rooms', CODE, 'members', 'g1')));
+    await assertFails(getDoc(doc(guestDb('g2'), 'rooms', CODE, 'members', 'g1')));
+  });
+
+  it('lets only the host remove a member', async () => {
+    await seed();
+    await assertFails(deleteDoc(doc(guestDb('g1'), 'rooms', CODE, 'members', 'g2')));
+    await assertSucceeds(deleteDoc(doc(hostDb(), 'rooms', CODE, 'members', 'g2')));
+  });
+});
+
+describe('the join key hash', () => {
+  beforeEach(() => seed());
+  const keys = (db: ReturnType<typeof hostDb>) => doc(db, 'rooms', CODE, 'private', 'keys');
+
+  it('is readable and replaceable by the host only', async () => {
+    await assertSucceeds(getDoc(keys(hostDb())));
+    await assertSucceeds(setDoc(keys(hostDb()), { keyHash: sha256('NEWKEY12') }));
+    await assertFails(getDoc(keys(guestDb('g1'))));
+    await assertFails(setDoc(keys(guestDb('g1')), { keyHash: sha256('NEWKEY12') }));
+    await assertFails(getDoc(keys(anonymousDb())));
+  });
+});
+
+describe('host changes to the room', () => {
+  beforeEach(() => seed());
+
+  it('lets the host write any valid next state', async () => {
+    const next = room(updateSettings(party(), HOST, { maxPerGuest: 3, rotation: 'fifo' }, ctx()));
+    await assertSucceeds(updateDoc(roomRef(hostDb()), plain(next)));
+  });
+
+  it('lets the host run playback, ban and reorder', async () => {
+    let r = room(startNext(party(), HOST, ctx()));
+    await assertSucceeds(updateDoc(roomRef(hostDb()), plain(r)));
+    r = room(reorder(r, HOST, r.queue[2]!.id, 1, ctx()));
+    await assertSucceeds(updateDoc(roomRef(hostDb()), plain(r)));
+    r = room(banGuest(r, HOST, 'g2', ctx()));
+    await assertSucceeds(updateDoc(roomRef(hostDb()), plain(r)));
+  });
+
+  it('refuses a write that does not bump rev by exactly 1', async () => {
+    const next = room(updateSettings(party(), HOST, { maxPerGuest: 3 }, ctx()));
+    await assertFails(updateDoc(roomRef(hostDb()), plain({ ...next, rev: next.rev + 1 })));
+    await assertFails(updateDoc(roomRef(hostDb()), plain({ ...next, rev: next.rev - 1 })));
+  });
+
+  it('refuses a write built on a stale room', async () => {
+    const stale = party();
+    await assertSucceeds(updateDoc(roomRef(hostDb()), plain(room(updateSettings(stale, HOST, { maxPerGuest: 3 }, ctx())))));
+    await assertFails(updateDoc(roomRef(hostDb()), plain(room(updateSettings(stale, HOST, { maxPerGuest: 4 }, ctx())))));
+  });
+
+  it('refuses to hand the room to someone else or change its code', async () => {
+    const next = plain(room(updateSettings(party(), HOST, { maxPerGuest: 3 }, ctx())));
+    await assertFails(updateDoc(roomRef(hostDb()), { ...next, hostUid: 'g1' }));
+    await assertFails(updateDoc(roomRef(hostDb()), { ...next, code: 'ZZZZ' }));
+  });
+
+  it('refuses a stranger posing as the host', async () => {
+    const next = room(updateSettings(party(), HOST, { maxPerGuest: 3 }, ctx()));
+    await assertFails(updateDoc(roomRef(guestDb('stranger')), plain(next)));
+  });
+
+  it('lets only the host delete the room', async () => {
+    await assertFails(deleteDoc(roomRef(guestDb('g1'))));
+    await assertSucceeds(deleteDoc(roomRef(hostDb())));
+  });
+});
+
+describe('guest changes to the room', () => {
+  beforeEach(() => seed());
+  const asG1 = () => roomRef(guestDb('g1'));
+
+  it('lets a member add a song', async () => {
+    const next = room(addSong(party(), G1, { songId: 's9', source: 'library' }, ctx()));
+    await assertSucceeds(updateDoc(asG1(), plain(next)));
+  });
+
+  it('lets a member remove their own song', async () => {
+    const r = party();
+    const next = room(removeItem(r, G1, r.queue[0]!.id, ctx()));
+    await assertSucceeds(updateDoc(asG1(), plain(next)));
+  });
+
+  it("lets a trusted guest remove or reorder others' songs", async () => {
+    const r = party();
+    const removed = room(removeItem(r, HOST, r.queue[1]!.id, ctx())); // g2's song, with g2's count lowered
+    await assertSucceeds(updateDoc(asG1(), plain(removed)));
+    await seed(r);
+    const moved = room(reorder(r, HOST, r.queue[2]!.id, 0, ctx()));
+    await assertSucceeds(updateDoc(asG1(), plain(moved)));
+  });
+
+  it('lets a member update their own name and avatar', async () => {
+    const next = room(joinRoom(party(), 'g1', { name: 'Leo', avatar: '🎸' }, ctx()));
+    await assertSucceeds(updateDoc(asG1(), plain(next)));
+  });
+
+  it('lets a new member add their singer entry after joining', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'rooms', CODE, 'members', 'g3'), { key: KEY }));
+    const next = room(joinRoom(party(), 'g3', { name: 'Mia', avatar: '🎹' }, ctx()));
+    await assertSucceeds(updateDoc(roomRef(guestDb('g3')), plain(next)));
+  });
+
+  it("refuses a guest writing someone else's singer entry", async () => {
+    const next = room(joinRoom(party(), 'g2', { name: 'Hacked', avatar: '💀' }, ctx()));
+    await assertFails(updateDoc(asG1(), plain(next)));
+  });
+
+  it('refuses a singer name that is empty or very long', async () => {
+    const next = plain(room(joinRoom(party(), 'g1', { name: 'Leo', avatar: '🎸' }, ctx())));
+    await assertFails(updateDoc(asG1(), { ...next, singers: { ...next.singers, g1: { ...next.singers.g1, name: '' } } }));
+    await assertFails(updateDoc(asG1(), { ...next, singers: { ...next.singers, g1: { ...next.singers.g1, name: 'x'.repeat(49) } } }));
+  });
+
+  it('refuses two songs in one write', async () => {
+    let next = room(addSong(party(), G1, { songId: 's8', source: 'library' }, ctx()));
+    next = room(addSong(next, G1, { songId: 's9', source: 'library' }, ctx()));
+    await assertFails(updateDoc(asG1(), plain(next)));
+  });
+
+  it('refuses a song over the per-guest limit', async () => {
+    const limited = room(updateSettings(party(), HOST, { maxPerGuest: 2 }, ctx()));
+    await seed(limited);
+    // Core refuses it, so build the write by hand: g1 already has 2 songs.
+    const sneaky = plain(limited);
+    sneaky.queue.push({ id: 'z', songId: 's9', singerUid: 'g1', addedAt: 0, source: 'library' });
+    sneaky.counts.g1 = 3;
+    sneaky.rev += 1;
+    await assertFails(updateDoc(asG1(), sneaky));
+    // Control: the same write is fine when the limit allows it.
+    await seed(room(updateSettings(party(), HOST, { maxPerGuest: 5 }, ctx())));
+    const allowed = plain(room(updateSettings(party(), HOST, { maxPerGuest: 5 }, ctx())));
+    allowed.queue.push({ id: 'z', songId: 's9', singerUid: 'g1', addedAt: 0, source: 'library' });
+    allowed.counts.g1 = 3;
+    allowed.rev += 1;
+    await assertSucceeds(updateDoc(asG1(), allowed));
+  });
+
+  it("refuses an add that changes someone else's count", async () => {
+    const sneaky = plain(room(addSong(party(), G1, { songId: 's9', source: 'library' }, ctx())));
+    sneaky.counts.g2 = 0;
+    await assertFails(updateDoc(asG1(), sneaky));
+  });
+
+  it('refuses touching host-only fields', async () => {
+    const base = plain(room(addSong(party(), G1, { songId: 's9', source: 'library' }, ctx())));
+    for (const over of [
+      { settings: { rotation: 'fifo', maxPerGuest: 99, open: true } },
+      { banned: ['g2'] },
+      { now: { itemId: 'x', state: 'playing', startedAt: 0, offsetSec: 0 } },
+      { control: { cmd: 'skip', seq: 1, by: 'g1' } },
+      { history: [{ songId: 's', singerUid: 'g1', endedAt: 0 }] },
+      { libraryVersion: 7 },
+      { hostUid: 'g1' },
+    ]) {
+      await assertFails(updateDoc(asG1(), { ...base, ...over }));
+    }
+  });
+
+  it('refuses a write that does not bump rev by exactly 1', async () => {
+    const next = plain(room(addSong(party(), G1, { songId: 's9', source: 'library' }, ctx())));
+    await assertFails(updateDoc(asG1(), { ...next, rev: next.rev + 1 }));
+    await assertFails(updateDoc(asG1(), { ...next, rev: next.rev - 1 }));
+  });
+
+  it('refuses a queue longer than 200', async () => {
+    const big = plain(party());
+    big.queue = Array.from({ length: 201 }, (_, i) => ({ id: `q${i}`, songId: 's', singerUid: 'g1', addedAt: 0, source: 'library' }));
+    big.rev += 1;
+    await assertFails(updateDoc(asG1(), big));
+  });
+
+  it('refuses a stranger who has not joined, a signed-out visitor and a banned member', async () => {
+    const next = plain(room(addSong(party(), G1, { songId: 's9', source: 'library' }, ctx())));
+    await assertFails(updateDoc(roomRef(guestDb('stranger')), next));
+    await assertFails(updateDoc(roomRef(anonymousDb()), next));
+
+    const banned = room(banGuest(party(), HOST, 'g2', ctx()));
+    await seed(banned);
+    // Core would refuse this add, so build the write by hand.
+    const attempt = plain(banned);
+    attempt.queue.push({ id: 'z', songId: 's9', singerUid: 'g2', addedAt: 0, source: 'library' });
+    attempt.counts.g2 = 1;
+    attempt.rev += 1;
+    await assertFails(updateDoc(roomRef(guestDb('g2')), attempt));
+    // Control: the same kind of write is fine for a member who is not banned.
+    const fine = plain(banned);
+    fine.queue.push({ id: 'z', songId: 's9', singerUid: 'g1', addedAt: 0, source: 'library' });
+    fine.counts.g1 = (fine.counts.g1 ?? 0) + 1;
+    fine.rev += 1;
+    await assertSucceeds(updateDoc(roomRef(guestDb('g1')), fine));
+  });
+});

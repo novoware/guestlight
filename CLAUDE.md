@@ -40,7 +40,7 @@ Routes: `/stage`, `/r/:code`, `/studio`.
 - The app never calls `search.list` on behalf of guests. Guests use the library or paste a link.
 - Keep Firestore reads low: one room document per party, no progress ticks, the library packed into chunk documents.
 - Stored YouTube data must be refreshed or deleted within 30 days. Every song keeps `refreshedAt`.
-- Size budget: Stage and Remote under about 150 KB gzipped each. No heavy UI kits.
+- Size budget: Stage and Remote under about 260 KB gzipped each (Firebase's SDKs are about 170 KB of that). No heavy UI kits.
 
 ## Secrets and data
 
@@ -59,6 +59,7 @@ npm run build        # typecheck + production build into dist/
 npm run test:size    # after build: size budget and Studio-not-in-Stage/Remote check
 npm run test:e2e     # Playwright (builds, serves dist/, TV and mobile viewports)
 npm run emulators    # Firebase Emulator Suite (project demo-guestlight); needs JDK 25+
+npm run test:emulator # security-rules and room-sync tests against the emulators (starts and stops them)
 ```
 
 The app is served under `/guestlight/` (GitHub Pages), so routes and the PWA scope live there.
