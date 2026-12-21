@@ -3,7 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const BUDGET_KB = 150;
+// Firebase's Firestore and Auth SDKs alone are about 170 KB gzipped, so the original 150 KB
+// budget could not hold. Raised to 260 KB (decided in Phase 4a); Preact stays the escape hatch.
+const BUDGET_KB = 260;
 const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8'));
 
 // The modern entry. (The legacy build adds its own entries, which only old TV browsers load.)
