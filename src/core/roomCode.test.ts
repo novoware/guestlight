@@ -6,6 +6,8 @@ import {
   JOIN_KEY_LENGTH,
   isValidJoinKey,
   isValidRoomCode,
+  joinPath,
+  keyFromHash,
   makeJoinKey,
   makeRoomCode,
   normalizeRoomCode,
@@ -99,5 +101,26 @@ describe('join keys', () => {
   it('is not the same every time', () => {
     const random = seeded(3);
     expect(new Set(Array.from({ length: 50 }, () => makeJoinKey(random))).size).toBe(50);
+  });
+});
+
+describe('join links', () => {
+  it('puts the key in the URL fragment, which never reaches a server', () => {
+    expect(joinPath('BCDF', 'ABCDEFGH')).toBe('r/BCDF#k=ABCDEFGH');
+  });
+
+  it('reads the key back from a fragment', () => {
+    expect(keyFromHash('#k=ABCDEFGH')).toBe('ABCDEFGH');
+    expect(keyFromHash('k=ABCDEFGH')).toBe('ABCDEFGH');
+    expect(keyFromHash('#a=1&k=ABCDEFGH')).toBe('ABCDEFGH');
+  });
+
+  it('gives nothing for a missing or malformed key', () => {
+    expect(keyFromHash('')).toBeNull();
+    expect(keyFromHash('#')).toBeNull();
+    expect(keyFromHash('#k=')).toBeNull();
+    expect(keyFromHash('#k=short')).toBeNull();
+    expect(keyFromHash('#k=abcdefgh')).toBeNull();
+    expect(keyFromHash('#x=ABCDEFGH')).toBeNull();
   });
 });
