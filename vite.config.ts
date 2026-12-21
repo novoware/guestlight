@@ -1,0 +1,45 @@
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import legacy from '@vitejs/plugin-legacy';
+import { VitePWA } from 'vite-plugin-pwa';
+
+// GitHub Pages serves the site at /guestlight/.
+const base = '/guestlight/';
+
+export default defineConfig({
+  base,
+  plugins: [
+    react(),
+    // Older smart-TV engines (Tizen, webOS) need ES2017-level output. Modern browsers
+    // ignore the nomodule legacy bundles, so Remote on phones never downloads them.
+    legacy({ targets: ['chrome >= 56'], modernPolyfills: false }),
+    VitePWA({
+      registerType: 'prompt',
+      manifest: {
+        name: 'GuestLight',
+        short_name: 'GuestLight',
+        description: 'Party karaoke powered by YouTube',
+        theme_color: '#0f0b1e',
+        background_color: '#0f0b1e',
+        display: 'standalone',
+        start_url: base,
+        scope: base,
+        icons: [
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,webmanifest}'],
+        navigateFallback: `${base}index.html`,
+      },
+    }),
+  ],
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: ['src/test/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+  },
+});
