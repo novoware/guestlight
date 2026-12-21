@@ -45,7 +45,8 @@ async function api(path, params) {
 }
 
 const KARAOKE = /karaoke|\bktv\b|instrumental|backing track|minus one|sing[ -]?along|伴奏|カラオケ|노래방|반주/i;
-const BAD = /\bcover\b|\blive\b|reaction|tutorial|lesson|piano version|guitar|remix|\bmv\b|official video|nightcore|8d audio|slowed/i;
+// Not a plain full-band karaoke track: covers, live, piano-only, transposed keys, tracks with the singer's voice.
+const BAD = /\bcover\b|\blive\b|reaction|tutorial|lesson|piano (version|karaoke|instrumental)|guitar|remix|\bmv\b|official video|nightcore|8d audio|slowed|lead vocals?|with vocals?|\b(male|female|lower|higher|low|high) key\b|\b[+-]\d+ (semitones?|keys?)\b/i;
 const KNOWN_KARAOKE_CHANNELS = /sing king|karaoke version|karafun|stingray|zoom karaoke|karaoke hits|sunfly|ktv|karaoke channel|musisi|lyric/i;
 const words = (text) => (text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[\p{L}\p{N}]{3,}/gu) ?? []);
 
