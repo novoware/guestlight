@@ -15,7 +15,7 @@
     "test:watch": "vitest",
     "test:size": "node scripts/check-bundle.mjs",
     "test:e2e": "playwright test",
-    "emulators": "firebase emulators:start"
+    "emulators": "firebase emulators:start --project demo-guestlight"
   },
   "dependencies": {
     "react": "^19.3.1",
