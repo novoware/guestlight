@@ -72,6 +72,9 @@ export function defaultFirebase(): FirebaseHandles {
   if (env['VITE_USE_EMULATORS'] === 'true') {
     return createFirebase(EMULATOR_CONFIG, { emulators: true });
   }
+  if (!env['VITE_FIREBASE_API_KEY']) {
+    throw new Error('This build has no Firebase configuration (VITE_FIREBASE_* are not set).');
+  }
   return createFirebase({
     apiKey: env['VITE_FIREBASE_API_KEY'] as string,
     authDomain: env['VITE_FIREBASE_AUTH_DOMAIN'] as string,

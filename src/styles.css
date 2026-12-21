@@ -29,3 +29,98 @@ a {
   align-items: center;
   justify-content: space-between;
 }
+
+/* ---- Stage: a 10-foot UI for the TV ---- */
+.stage {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  box-sizing: border-box;
+}
+.stage-main {
+  display: grid;
+  place-items: center;
+}
+.player-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+.player-frame > div,
+.player-frame iframe {
+  width: 100%;
+  height: 100%;
+}
+.start-party,
+.big-button {
+  font-size: 2rem;
+  padding: 1.25rem 2.5rem;
+  border-radius: 1rem;
+  border: 0;
+  background: #ffd166;
+  color: #0f0b1e;
+  cursor: pointer;
+}
+.start-party {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  font-size: 3rem;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  font-size: 1.25rem;
+}
+.rail h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #b9b0e8;
+}
+.join {
+  text-align: center;
+}
+.qr {
+  background: #fff;
+  border-radius: 0.5rem;
+}
+.room-code {
+  margin: 0.5rem 0 0;
+  font-size: 3.5rem;
+  letter-spacing: 0.3em;
+  font-weight: 700;
+}
+.join-hint,
+.muted {
+  color: #b9b0e8;
+  font-size: 1rem;
+}
+.now-card {
+  background: #2b2350;
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+}
+.now-card .singer {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+}
+.now-card .song {
+  margin: 0.25rem 0 0;
+}
+.up-next ol {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+.up-next li {
+  margin-bottom: 0.4rem;
+}
+.end {
+  margin-top: auto;
+  display: flex;
+  gap: 0.5rem;
+}

@@ -271,3 +271,10 @@ export function applyControl(room: Room, actor: Actor, positionSec: number, ctx:
   }
   return commit(room, { control: null, now: next }, ctx);
 }
+
+// Stage: forget a song marked as playing that is not really first in the queue (a stuck room).
+export function clearNow(room: Room, actor: Actor, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  if (!room.now) return fail('nothing-playing');
+  return commit(room, { now: null }, ctx);
+}

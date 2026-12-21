@@ -16,10 +16,12 @@
     "test:size": "node scripts/check-bundle.mjs",
     "test:e2e": "playwright test",
     "emulators": "firebase emulators:start --project demo-guestlight",
-    "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-guestlight \"vitest run --config vitest.emulator.config.ts\""
+    "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-guestlight \"vitest run --config vitest.emulator.config.ts\"",
+    "build:starter-library": "node --env-file=.env.local scripts/build-starter-library.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
@@ -30,6 +32,7 @@
     "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-legacy": "^8.2.5",

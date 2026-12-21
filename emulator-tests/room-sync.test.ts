@@ -245,3 +245,30 @@ describe('the host on a second device', () => {
     expect(joined).toEqual({ ok: true });
   });
 });
+
+describe('ending the party', () => {
+  it('removes the room, its members and its code claim', async () => {
+    const { host, code, joinKey } = await newParty();
+    const { guest } = await guestJoins(code, joinKey, 'Leo');
+    await host.sync.endRoom(code);
+    expect(await waitForRoom(host.sync, code, () => true)).toBeNull();
+    expect(await waitForRoom(guest.sync, code, () => true)).toBeNull();
+    // The guest's membership went with it: the old key no longer gets them back in.
+    expect(await guest.sync.join(code, joinKey, { name: 'Leo', avatar: '🎤' })).toEqual({ ok: false, error: 'rejected' });
+  });
+
+  it('frees the code for a new party', async () => {
+    const first = client(() => 0);
+    await signInAsHost(first);
+    const one = await first.sync.createRoom();
+    await first.sync.endRoom(one.code);
+    const two = await first.sync.createRoom();
+    expect(two.code).toBe(one.code);
+  });
+
+  it('is refused for anyone but the host', async () => {
+    const { code, joinKey } = await newParty();
+    const { guest } = await guestJoins(code, joinKey);
+    await expect(guest.sync.endRoom(code)).rejects.toThrow();
+  });
+});

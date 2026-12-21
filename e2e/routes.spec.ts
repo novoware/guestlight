@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('Stage loads at /stage', async ({ page }) => {
+test('Stage loads at /stage and asks the host to sign in', async ({ page }) => {
   await page.goto('stage');
   await expect(page.getByTestId('stage')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
 });
 
 test('Remote loads at /r/:code and shows the room code', async ({ page }) => {

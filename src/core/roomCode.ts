@@ -31,3 +31,13 @@ export function normalizeRoomCode(input: string): string | null {
   const code = input.replace(/[\s-]+/g, '').toUpperCase();
   return isValidRoomCode(code) ? code : null;
 }
+
+// The path (below the site's base) a guest opens from the QR code.
+export const joinPath = (code: string, key: string): string => `r/${code}#k=${key}`;
+
+// The join key from a URL fragment such as "#k=ABCDEFGH", or null if there is none.
+export function keyFromHash(hash: string): string | null {
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const key = params.get('k');
+  return key !== null && isValidJoinKey(key) ? key : null;
+}

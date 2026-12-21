@@ -1,0 +1,294 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { addSong, joinRoom, type Context } from '../../core/commands';
+import type { Song } from '../../core/model';
+import { createFakePlayer, type FakePlayer } from '../../adapters/fake-player';
+import { createStaticLibrary } from '../../adapters/static-library';
+import { createFakeAuth } from '../../test/fakeAuth';
+import { createMemoryRoomSync } from '../../test/memoryRoom';
+import { resetStores } from '../hooks/stores';
+import { PortsProvider, type Ports } from '../ports';
+import Stage from './Stage';
+import { loadSession, saveSession } from './session';
+
+vi.mock('qrcode', () => ({
+  default: { toDataURL: vi.fn(async (value: string) => `data:text/plain;base64,${btoa(value)}`) },
+}));
+
+const HOST = { uid: 'host', isHost: true };
+const flush = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+function song(id: string, title: string, artist: string): Song {
+  return {
+    id, title, artist, artistKey: artist.toLowerCase(), language: 'English', genres: ['Pop'], durationSec: 200,
+    channel: 'Karaoke Co', addedAt: 0, addedBy: 'host', status: 'live', refreshedAt: Date.now(),
+  };
+}
+
+function setup(options: { signedIn?: boolean } = {}) {
+  resetStores();
+  localStorage.clear();
+  const auth = createFakeAuth(options.signedIn === false ? null : HOST);
+  const sync = createMemoryRoomSync(auth, { now: Date.now });
+  const player: FakePlayer = createFakePlayer();
+  const createPlayer = vi.fn((container: HTMLElement) => {
+    container.appendChild(document.createElement('iframe'));
+    return player;
+  });
+  const library = createStaticLibrary(
+    { version: 1, songs: [song('vidHalo', 'Halo', 'Beyoncé'), song('vidQueen', 'Bohemian Rhapsody', 'Queen')], lists: [] },
+    Date.now,
+  );
+  const ports: Ports = { auth, sync, library, createPlayer };
+  const view = render(
+    <PortsProvider ports={ports}>
+      <Stage />
+    </PortsProvider>,
+  );
+  return { auth, sync, player, createPlayer, ports, view };
+}
+
+// Guests join and queue songs, as other phones would.
+function queue(sync: ReturnType<typeof setup>['sync'], ...entries: string[]) {
+  let room = sync.get('BCDF')!;
+  const ctx: Context = { now: Date.now(), newId: (() => { let n = 0; return () => `q${++n}${Math.random()}`; })() };
+  for (const entry of entries) {
+    const [name, songId] = entry.split(':') as [string, string];
+    const actor = { uid: name, isHost: false };
+    if (!room.singers[name]) {
+      const j = joinRoom(room, name, { name, avatar: '🎤' }, ctx);
+      if (j.ok) room = j.room;
+    }
+    const res = addSong(room, actor, { songId, source: 'library' }, ctx);
+    if (!res.ok) throw new Error(res.error);
+    room = res.room;
+  }
+  sync.set(room);
+}
+
+async function startParty() {
+  fireEvent.click(screen.getByRole('button', { name: 'Start the party' }));
+  await flush();
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('signing in', () => {
+  it('asks the host to sign in with Google, then sets up a party', async () => {
+    const { auth, sync } = setup({ signedIn: false });
+    await flush();
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(sync.get('BCDF')).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+    await flush();
+    expect(auth.current()).toEqual(HOST);
+    expect(screen.getByLabelText('Room code')).toHaveTextContent('BCDF');
+  });
+
+  it('does not accept a guest as the host', async () => {
+    const { auth } = setup({ signedIn: false });
+    auth.set({ uid: 'guest', isHost: false });
+    await flush();
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
+  });
+});
+
+describe('the party screen', () => {
+  it('shows the join QR for a link that carries the key in the fragment, and the room code', async () => {
+    setup();
+    await flush();
+    const qr = screen.getByAltText('QR code to join the party') as HTMLImageElement;
+    const encoded = atob(qr.src.split('base64,')[1]!);
+    expect(encoded).toMatch(/\/r\/BCDF#k=[A-Z2-9]{8}$/);
+    expect(screen.getByLabelText('Room code')).toHaveTextContent('BCDF');
+  });
+
+  it('resumes the saved party after a reload instead of making a new one', async () => {
+    resetStores();
+    const auth = createFakeAuth(HOST);
+    const sync = createMemoryRoomSync(auth, { now: Date.now });
+    const created = await sync.createRoom();
+    saveSession({ code: created.code, joinKey: created.joinKey });
+    const createRoom = vi.spyOn(sync, 'createRoom');
+    const ports: Ports = {
+      auth, sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), createPlayer: () => createFakePlayer(),
+    };
+    render(<PortsProvider ports={ports}><Stage /></PortsProvider>);
+    await flush();
+    expect(createRoom).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Room code')).toHaveTextContent('BCDF');
+  });
+
+  it('makes a new party when the saved one is gone', async () => {
+    resetStores();
+    saveSession({ code: 'QQQQ', joinKey: 'ABCDEFGH' });
+    const auth = createFakeAuth(HOST);
+    const sync = createMemoryRoomSync(auth, { now: Date.now });
+    const createRoom = vi.spyOn(sync, 'createRoom');
+    render(
+      <PortsProvider ports={{ auth, sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), createPlayer: () => createFakePlayer() }}>
+        <Stage />
+      </PortsProvider>,
+    );
+    await flush();
+    expect(createRoom).toHaveBeenCalledTimes(1);
+    expect(loadSession()).toMatchObject({ code: 'BCDF' });
+  });
+
+  it('lists who is up next, by singer and song', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen');
+    await startParty();
+    // Leo is on the Next up card; Mia is in the list.
+    const list = screen.getByRole('list');
+    expect(within(list).getByText('Mia')).toBeInTheDocument();
+    expect(within(list).getByText(/Bohemian Rhapsody/)).toBeInTheDocument();
+    expect(within(list).queryByText('Leo')).not.toBeInTheDocument();
+  });
+
+  it('invites guests to scan when nothing is queued', async () => {
+    setup();
+    await flush();
+    expect(screen.getByText(/Nothing queued yet/)).toBeInTheDocument();
+  });
+});
+
+describe('Start the party', () => {
+  it('creates the YouTube player once, inside the player frame, and goes fullscreen', async () => {
+    const fullscreen = vi.fn().mockResolvedValue(undefined);
+    document.documentElement.requestFullscreen = fullscreen;
+    const { createPlayer } = setup();
+    await flush();
+    expect(createPlayer).not.toHaveBeenCalled();
+    expect(screen.getByTestId('player-frame')).toHaveAttribute('hidden');
+
+    await startParty();
+    expect(createPlayer).toHaveBeenCalledTimes(1);
+    const frame = screen.getByTestId('player-frame');
+    expect(frame).not.toHaveAttribute('hidden');
+    expect(frame.contains(createPlayer.mock.calls[0]![0])).toBe(true);
+    expect(fullscreen).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Start the party' })).not.toBeInTheDocument();
+  });
+
+  it('starts with the Enter key, the way a TV remote would', async () => {
+    const { createPlayer } = setup();
+    await flush();
+    fireEvent.keyDown(window, { key: 'Enter' });
+    await flush();
+    expect(createPlayer).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the player to itself: nothing but the YouTube mount is inside the frame', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    const frame = screen.getByTestId('player-frame');
+    expect(frame.children).toHaveLength(1); // the mount point YouTube fills
+    expect(frame).not.toHaveTextContent(/\S/);
+    expect(frame.contains(screen.getByAltText('QR code to join the party'))).toBe(false);
+    expect(frame.contains(screen.getByTestId('now-card'))).toBe(false);
+  });
+});
+
+describe('playing songs', () => {
+  it('shows the Next up card, then plays the song and says who is singing', async () => {
+    const { sync, player } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    const card = screen.getByTestId('now-card');
+    expect(card).toHaveTextContent('Next up');
+    expect(card).toHaveTextContent('Leo');
+    expect(card).toHaveTextContent('Halo');
+    expect(player.loads).toEqual([]);
+
+    await flush(5_000);
+    expect(screen.getByTestId('now-card')).toHaveTextContent('Now singing');
+    expect(player.loads).toEqual([{ videoId: 'vidHalo', startSec: 0 }]);
+  });
+
+  it('moves on by itself when a song ends', async () => {
+    const { sync, player } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen');
+    await startParty();
+    await flush(5_000);
+    player.emit.ended();
+    await flush();
+    expect(screen.getByTestId('now-card')).toHaveTextContent('Mia');
+    await flush(5_000);
+    expect(player.loads.map((l) => l.videoId)).toEqual(['vidHalo', 'vidQueen']);
+    expect(sync.get('BCDF')!.history.map((h) => h.songId)).toEqual(['vidHalo']);
+  });
+
+  it('skips a song that cannot be played', async () => {
+    const { sync, player } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen');
+    await startParty();
+    await flush(5_000);
+    player.emit.error(150);
+    await flush();
+    expect(screen.getByTestId('now-card')).toHaveTextContent('Mia');
+    expect(sync.get('BCDF')!.history).toEqual([]);
+  });
+
+  it('offers to resume when the browser blocks autoplay', async () => {
+    const { sync, player } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    expect(screen.queryByRole('button', { name: 'Tap to resume' })).not.toBeInTheDocument();
+    act(() => player.emit.autoplayBlocked());
+    fireEvent.click(screen.getByRole('button', { name: 'Tap to resume' }));
+    expect(player.state).toBe('playing');
+    expect(screen.queryByRole('button', { name: 'Tap to resume' })).not.toBeInTheDocument();
+  });
+
+  it('pauses, resumes and skips with the remote media keys', async () => {
+    const { sync, player } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen');
+    await startParty();
+    await flush(5_000);
+
+    fireEvent.keyDown(window, { key: 'MediaPlayPause' });
+    await flush();
+    expect(player.state).toBe('paused');
+    expect(screen.getByTestId('now-card')).toHaveTextContent('Paused');
+
+    fireEvent.keyDown(window, { key: 'MediaPlayPause' });
+    await flush();
+    expect(player.state).toBe('playing');
+
+    fireEvent.keyDown(window, { key: 'MediaTrackNext' });
+    await flush();
+    expect(screen.getByTestId('now-card')).toHaveTextContent('Mia');
+  });
+});
+
+describe('ending the party', () => {
+  it('asks twice, then ends the room and forgets the saved party', async () => {
+    const { sync } = setup();
+    await flush();
+    const endRoom = vi.spyOn(sync, 'endRoom');
+    fireEvent.click(screen.getByRole('button', { name: 'End party' }));
+    expect(endRoom).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep going' }));
+    expect(screen.getByRole('button', { name: 'End party' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'End party' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, end the party' }));
+    await flush();
+    expect(endRoom).toHaveBeenCalledWith('BCDF');
+  });
+});

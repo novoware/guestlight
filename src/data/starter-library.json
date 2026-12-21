@@ -1,0 +1,556 @@
+{
+  "version": 1,
+  "songs": [
+    {
+      "id": "yvEcMrstp80",
+      "title": "Bohemian Rhapsody",
+      "artist": "Queen",
+      "artistKey": "queen",
+      "language": "English",
+      "genres": [
+        "Rock"
+      ],
+      "decade": "1970s",
+      "vocal": "group",
+      "durationSec": 365,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "gzsSSqAN-jI",
+      "title": "Don't Stop Believin'",
+      "artist": "Journey",
+      "artistKey": "journey",
+      "language": "English",
+      "genres": [
+        "Rock"
+      ],
+      "decade": "1980s",
+      "vocal": "male",
+      "durationSec": 274,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "4Vgstvv3u1M",
+      "title": "Sweet Caroline",
+      "artist": "Neil Diamond",
+      "artistKey": "neil diamond",
+      "language": "English",
+      "genres": [
+        "Pop"
+      ],
+      "decade": "1960s",
+      "vocal": "male",
+      "durationSec": 238,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "6BXivcr9uvE",
+      "title": "I Will Always Love You",
+      "artist": "Whitney Houston",
+      "artistKey": "whitney houston",
+      "language": "English",
+      "genres": [
+        "Ballad",
+        "Pop"
+      ],
+      "decade": "1990s",
+      "vocal": "female",
+      "durationSec": 282,
+      "channel": "Stingray Karaoke",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "hzScwAhJY7s",
+      "title": "Livin' on a Prayer",
+      "artist": "Bon Jovi",
+      "artistKey": "bon jovi",
+      "language": "English",
+      "genres": [
+        "Rock"
+      ],
+      "decade": "1980s",
+      "vocal": "male",
+      "durationSec": 259,
+      "channel": "Stingray Karaoke",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "pnJRZU4oAi8",
+      "title": "Total Eclipse of the Heart",
+      "artist": "Bonnie Tyler",
+      "artistKey": "bonnie tyler",
+      "language": "English",
+      "genres": [
+        "Ballad",
+        "Rock"
+      ],
+      "decade": "1980s",
+      "vocal": "female",
+      "durationSec": 337,
+      "channel": "Stingray Karaoke",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "F3R6eJKAz4M",
+      "title": "Uptown Funk",
+      "artist": "Mark Ronson",
+      "artistKey": "mark ronson",
+      "language": "English",
+      "genres": [
+        "Pop"
+      ],
+      "decade": "2010s",
+      "vocal": "male",
+      "durationSec": 301,
+      "channel": "Musisi Karaoke",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "Tiaby1lXiVU",
+      "title": "Dancing Queen",
+      "artist": "ABBA",
+      "artistKey": "abba",
+      "language": "English",
+      "genres": [
+        "Pop"
+      ],
+      "decade": "1970s",
+      "vocal": "group",
+      "durationSec": 254,
+      "channel": "Musisi Karaoke",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "kXTkjMdgf7Q",
+      "title": "My Heart Will Go On",
+      "artist": "Celine Dion",
+      "artistKey": "celine dion",
+      "language": "English",
+      "genres": [
+        "Ballad"
+      ],
+      "decade": "1990s",
+      "vocal": "female",
+      "durationSec": 283,
+      "channel": "Musisi Karaoke",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "NzLTH93B620",
+      "title": "Take Me Home, Country Roads",
+      "artist": "John Denver",
+      "artistKey": "john denver",
+      "language": "English",
+      "genres": [
+        "Country"
+      ],
+      "decade": "1970s",
+      "vocal": "male",
+      "durationSec": 197,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "Mbt6nFx4irU",
+      "title": "Shape of You",
+      "artist": "Ed Sheeran",
+      "artistKey": "ed sheeran",
+      "language": "English",
+      "genres": [
+        "Pop"
+      ],
+      "decade": "2010s",
+      "vocal": "male",
+      "durationSec": 246,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "5uXft0woSAI",
+      "title": "Someone Like You",
+      "artist": "Adele",
+      "artistKey": "adele",
+      "language": "English",
+      "genres": [
+        "Ballad"
+      ],
+      "decade": "2010s",
+      "vocal": "female",
+      "durationSec": 297,
+      "channel": "Blitz Karaoke",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "n55fjqx4f9A",
+      "title": "Girls Just Want to Have Fun",
+      "artist": "Cyndi Lauper",
+      "artistKey": "cyndi lauper",
+      "language": "English",
+      "genres": [
+        "Pop"
+      ],
+      "decade": "1980s",
+      "vocal": "female",
+      "durationSec": 189,
+      "channel": "PARTY TYME KARAOKE CHANNEL",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "pOp3ZwUhLjU",
+      "title": "Shallow",
+      "artist": "Lady Gaga",
+      "artistKey": "lady gaga",
+      "language": "English",
+      "genres": [
+        "Pop",
+        "Ballad"
+      ],
+      "decade": "2010s",
+      "vocal": "duet",
+      "durationSec": 219,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "t6Da7GrWFhk",
+      "title": "Under Pressure",
+      "artist": "Queen",
+      "artistKey": "queen",
+      "language": "English",
+      "genres": [
+        "Rock"
+      ],
+      "decade": "1980s",
+      "vocal": "duet",
+      "durationSec": 236,
+      "channel": "LYRICSMUSIC",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "m2T8hOViVlM",
+      "title": "Endless Love",
+      "artist": "Lionel Richie",
+      "artistKey": "lionel richie",
+      "language": "English",
+      "genres": [
+        "Ballad"
+      ],
+      "decade": "1980s",
+      "vocal": "duet",
+      "durationSec": 268,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "OaXvO6MW7LY",
+      "title": "Islands in the Stream",
+      "artist": "Kenny Rogers",
+      "artistKey": "kenny rogers",
+      "language": "English",
+      "genres": [
+        "Country"
+      ],
+      "decade": "1980s",
+      "vocal": "duet",
+      "durationSec": 253,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "m4EZrJqGXz8",
+      "title": "Ikaw",
+      "artist": "Yeng Constantino",
+      "artistKey": "yeng constantino",
+      "language": "Tagalog",
+      "genres": [
+        "OPM",
+        "Ballad"
+      ],
+      "decade": "2000s",
+      "vocal": "female",
+      "durationSec": 312,
+      "channel": "CoversPH",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "1PFLtQ-kJ1Q",
+      "title": "Kahit Maputi Na Ang Buhok Ko",
+      "artist": "Rey Valera",
+      "artistKey": "rey valera",
+      "language": "Tagalog",
+      "genres": [
+        "OPM",
+        "Ballad"
+      ],
+      "decade": "1980s",
+      "vocal": "male",
+      "durationSec": 203,
+      "channel": "Sing-Along Karaoke Channel",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "SfxL2Q5mUPU",
+      "title": "Pare Ko",
+      "artist": "Eraserheads",
+      "artistKey": "eraserheads",
+      "language": "Tagalog",
+      "genres": [
+        "OPM",
+        "Rock"
+      ],
+      "decade": "1990s",
+      "vocal": "group",
+      "durationSec": 321,
+      "channel": "PRO music COVER",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "IMEVhTi2qiE",
+      "title": "Ligaya",
+      "artist": "Eraserheads",
+      "artistKey": "eraserheads",
+      "language": "Tagalog",
+      "genres": [
+        "OPM",
+        "Rock"
+      ],
+      "decade": "1990s",
+      "vocal": "group",
+      "durationSec": 229,
+      "channel": "PRO music COVER",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "REqjBN0oRko",
+      "title": "Torete",
+      "artist": "Moonstar88",
+      "artistKey": "moonstar88",
+      "language": "Tagalog",
+      "genres": [
+        "OPM",
+        "Rock"
+      ],
+      "decade": "2000s",
+      "vocal": "group",
+      "durationSec": 283,
+      "channel": "KaraokeyTV",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "uJV0avAF_FU",
+      "title": "Narda",
+      "artist": "Kamikazee",
+      "artistKey": "kamikazee",
+      "language": "Tagalog",
+      "genres": [
+        "OPM",
+        "Rock"
+      ],
+      "decade": "2000s",
+      "vocal": "group",
+      "durationSec": 295,
+      "channel": "Atomic Karaoke... ",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "7D0JiOWtYHs",
+      "title": "Ngayon at Kailanman",
+      "artist": "Basil Valdez",
+      "artistKey": "basil valdez",
+      "language": "Tagalog",
+      "genres": [
+        "OPM",
+        "Ballad"
+      ],
+      "decade": "1990s",
+      "vocal": "male",
+      "durationSec": 301,
+      "channel": "CoversPH",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "a9XEF7ZxeEo",
+      "title": "Despacito",
+      "artist": "Luis Fonsi",
+      "artistKey": "luis fonsi",
+      "language": "Spanish",
+      "genres": [
+        "Pop"
+      ],
+      "decade": "2010s",
+      "vocal": "duet",
+      "durationSec": 234,
+      "channel": "CARLONNET",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "UmfyX7v99Ug",
+      "title": "La Bamba",
+      "artist": "Ritchie Valens",
+      "artistKey": "ritchie valens",
+      "language": "Spanish",
+      "genres": [
+        "Rock"
+      ],
+      "decade": "1950s",
+      "vocal": "male",
+      "durationSec": 157,
+      "channel": "PARTY TYME KARAOKE CHANNEL",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "95X691E088k",
+      "title": "Gangnam Style",
+      "artist": "PSY",
+      "artistKey": "psy",
+      "language": "Korean",
+      "genres": [
+        "K-pop"
+      ],
+      "decade": "2010s",
+      "vocal": "male",
+      "durationSec": 249,
+      "channel": "PARTY TYME KARAOKE CHANNEL",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "DJyNn9IJu74",
+      "title": "Dynamite",
+      "artist": "BTS",
+      "artistKey": "bts",
+      "language": "Korean",
+      "genres": [
+        "K-pop"
+      ],
+      "decade": "2020s",
+      "vocal": "group",
+      "durationSec": 220,
+      "channel": "Zoom Karaoke Official",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "m9BXorEGHGo",
+      "title": "月亮代表我的心",
+      "artist": "Teresa Teng",
+      "artistKey": "teresa teng",
+      "language": "Chinese",
+      "genres": [
+        "Ballad"
+      ],
+      "decade": "1970s",
+      "vocal": "female",
+      "durationSec": 211,
+      "channel": "Chinese KTV",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    },
+    {
+      "id": "vN0mac_Sf7Y",
+      "title": "Lemon",
+      "artist": "Kenshi Yonezu",
+      "artistKey": "kenshi yonezu",
+      "language": "Japanese",
+      "genres": [
+        "J-pop"
+      ],
+      "decade": "2010s",
+      "vocal": "male",
+      "durationSec": 265,
+      "channel": "EdKara",
+      "addedAt": 1797844108126,
+      "addedBy": "host",
+      "status": "live",
+      "refreshedAt": 1797844108126
+    }
+  ],
+  "lists": []
+}

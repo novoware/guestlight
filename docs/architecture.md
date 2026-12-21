@@ -283,7 +283,7 @@ Studio's code (YouTube Data API and AI adapters) loads as a separate chunk, so g
 - **State.** Firestore listeners and the library cache feed Zustand stores outside React. Components subscribe to slices (the Now Playing list, the current song), so a queue change doesn't re-render the whole screen.
 - **YouTube player.** One `<StagePlayer>` component creates the IFrame player once in a `useEffect` and keeps it in a ref. Songs change with `loadVideoById`, never by re-mounting the iframe, which would lose the autoplay unlock.
 - **Long lists.** The library browser virtualizes long lists (for example with TanStack Virtual), so a 2,000-song "By Language" list scrolls smoothly on cheap phones.
-- **Size budget.** Stage and Remote stay under about 260 KB gzipped each, with no heavy UI kit. Firebase's Firestore and Auth SDKs are about 170 KB of that, so the original 150 KB target could not hold. If the TV still struggles, swap React for Preact through its compatibility layer (measured: about 58 KB smaller).
+- **Size budget.** Stage and Remote stay under about 300 KB gzipped each, with no heavy UI kit. Firebase's Firestore and Auth SDKs are about 170 KB of that, so the original 150 KB target could not hold. If the TV still struggles, swap React for Preact through its compatibility layer (measured: about 58 KB smaller).
 
 ### Stage-specific behavior
 

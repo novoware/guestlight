@@ -1,7 +1,7 @@
 // Library logic that runs on the phone: artist and title normalization, lookups (facets and
 // filters) and duplicate detection. Free-text search is MiniSearch's job (Phase 5).
 
-import type { Song, SongList, Vocal } from './model';
+import type { QueueItem, Song, SongList, Vocal } from './model';
 
 // Strips accents from Latin letters only. A full NFKD strip would also drop Japanese voiced
 // marks (が would become か), so it is limited to the combining diacritics block.
@@ -169,4 +169,22 @@ export function findExisting(
 ): Song | undefined {
   const key = songKey(candidate.artist, candidate.title);
   return songs.find((s) => s.id === candidate.id || `${s.artistKey}|${normalizeTitle(s.title)}` === key);
+}
+
+// Stored YouTube data must be refreshed or deleted within 30 days of fetching it.
+export const STALE_AFTER_DAYS = 30;
+
+export function isStale(song: Pick<Song, 'refreshedAt'>, nowMs: number): boolean {
+  return nowMs - song.refreshedAt > STALE_AFTER_DAYS * 24 * 60 * 60 * 1000;
+}
+
+// What to call a queued song on screen. Library songs come from the library; link songs carry
+// their own title and channel.
+export function describeItem(
+  item: Pick<QueueItem, 'songId' | 'source' | 'meta'>,
+  songsById: ReadonlyMap<string, Song>,
+): { title: string; artist: string } {
+  if (item.source === 'link' && item.meta) return { title: item.meta.title, artist: item.meta.channel };
+  const song = songsById.get(item.songId);
+  return song ? { title: song.title, artist: song.artist } : { title: 'Unknown song', artist: '' };
 }

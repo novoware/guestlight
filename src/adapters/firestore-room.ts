@@ -3,8 +3,10 @@
 
 import { FirebaseError } from 'firebase/app';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   runTransaction,
   setDoc,
@@ -155,6 +157,22 @@ export function createFirestoreRoomSync(deps: RoomSyncDeps): RoomSync {
       if (result.error === 'invalid-name') return { ok: false, error: 'invalid-name' };
       if (result.error === 'conflict' || result.error === 'offline') return { ok: false, error: 'try-again' };
       return { ok: false, error: 'rejected' };
+    },
+
+    async endRoom(code) {
+      // Members go first, in their own batches; the room and its code go last, in one batch.
+      // Rules let the host delete all of these, and check the room before it is deleted.
+      const members = await getDocs(collection(db, 'rooms', code, 'members'));
+      for (let i = 0; i < members.docs.length; i += 400) {
+        const batch = writeBatch(db);
+        members.docs.slice(i, i + 400).forEach((m) => batch.delete(m.ref));
+        await batch.commit();
+      }
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'rooms', code, 'private', 'keys'));
+      batch.delete(roomRef(db, code));
+      batch.delete(doc(db, 'codes', code));
+      await batch.commit();
     },
 
     run,

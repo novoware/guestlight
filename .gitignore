@@ -24,3 +24,6 @@ ui-debug.log
 # Playwright
 test-results/
 playwright-report/
+
+# Cached YouTube API answers for the starter library script
+scripts/.cache/
