@@ -32,6 +32,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,webmanifest}'],
+        // Legacy (TV) bundles are fetched by old browsers only; never precache them on phones.
+        globIgnores: ['**/*-legacy-*.js'],
         navigateFallback: `${base}index.html`,
       },
     }),
