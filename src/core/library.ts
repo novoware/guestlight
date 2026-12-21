@@ -1,0 +1,172 @@
+// Library logic that runs on the phone: artist and title normalization, lookups (facets and
+// filters) and duplicate detection. Free-text search is MiniSearch's job (Phase 5).
+
+import type { Song, SongList, Vocal } from './model';
+
+// Strips accents from Latin letters only. A full NFKD strip would also drop Japanese voiced
+// marks (が would become か), so it is limited to the combining diacritics block.
+function fold(text: string): string {
+  return text
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .normalize('NFC')
+    .toLowerCase();
+}
+
+function squash(text: string): string {
+  return text
+    .replace(/['’`]/g, '') // Guns N' Roses -> guns n roses
+    .replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// One key per singer, so "Beyoncé", "BEYONCE" and "The Beatles"/"Beatles" group together.
+// A "feat." tail is dropped: Queen feat. David Bowie is filed under Queen.
+export function normalizeArtist(name: string): string {
+  const withoutFeat = fold(name).replace(/[\s(\[]+(?:feat|ft|featuring)\b\.?.*$/, '');
+  const key = squash(withoutFeat);
+  const withoutThe = key.replace(/^the /, '');
+  return withoutThe || key;
+}
+
+// Karaoke-style decoration that says nothing about which song it is.
+const NOISE = /(karaoke|ktv|instrumental|lyrics|backing track|minus one|sing ?along)/;
+
+// Title key for duplicate detection. Drops trailing "(Karaoke Version)" or "- Karaoke"
+// decoration, but keeps "(Live)", which is a different recording.
+export function normalizeTitle(title: string): string {
+  let text = fold(title).trim();
+  for (;;) {
+    const bracket = /\s*[(\[][^)\]]*[)\]]\s*$/.exec(text);
+    if (bracket && NOISE.test(bracket[0])) {
+      text = text.slice(0, bracket.index).trim();
+      continue;
+    }
+    const dash = /\s[-–—|:]\s[^-–—|:]*$/.exec(text);
+    if (dash && NOISE.test(dash[0])) {
+      text = text.slice(0, dash.index).trim();
+      continue;
+    }
+    break;
+  }
+  return squash(text);
+}
+
+// 1985 -> "1980s". Gives nothing for years that cannot be right.
+export function decadeLabel(year: number): string | undefined {
+  if (!Number.isInteger(year) || year < 1900 || year > 2099) return undefined;
+  return `${Math.floor(year / 10) * 10}s`;
+}
+
+export interface LibraryFilter {
+  artist?: string;
+  language?: string;
+  genre?: string;
+  decade?: string;
+  vocal?: Vocal;
+  listId?: string;
+}
+
+// Filters combine (AND). Broken songs are never shown. With a listId, results follow list order.
+export function filterSongs(songs: readonly Song[], filter: LibraryFilter, lists: readonly SongList[] = []): Song[] {
+  const artistKey = filter.artist === undefined ? undefined : normalizeArtist(filter.artist);
+
+  let pool = songs;
+  if (filter.listId !== undefined) {
+    const list = lists.find((l) => l.id === filter.listId);
+    if (!list) return [];
+    const byId = new Map(songs.map((s) => [s.id, s]));
+    pool = list.songIds.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  return pool.filter(
+    (s) =>
+      s.status === 'live' &&
+      (artistKey === undefined ||
+        s.artistKey === artistKey ||
+        (s.aliases?.some((alias) => normalizeArtist(alias) === artistKey) ?? false)) &&
+      (filter.language === undefined || s.language === filter.language) &&
+      (filter.genre === undefined || s.genres.includes(filter.genre)) &&
+      (filter.decade === undefined || s.decade === filter.decade) &&
+      (filter.vocal === undefined || s.vocal === filter.vocal),
+  );
+}
+
+export interface Facet {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface Facets {
+  artists: Facet[];
+  languages: Facet[];
+  genres: Facet[];
+  decades: Facet[];
+  vocals: Facet[];
+}
+
+const byCountThenLabel = (a: Facet, b: Facet) => b.count - a.count || a.label.localeCompare(b.label);
+
+// Counts for the lookup screens, over live songs only. Pass an already-filtered list to see
+// what is left after the other filters.
+export function facets(songs: readonly Song[]): Facets {
+  const artists = new Map<string, { names: Map<string, number>; count: number }>();
+  const languages = new Map<string, number>();
+  const genres = new Map<string, number>();
+  const decades = new Map<string, number>();
+  const vocals = new Map<string, number>();
+  const bump = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
+
+  for (const s of songs) {
+    if (s.status !== 'live') continue;
+    const entry = artists.get(s.artistKey) ?? { names: new Map<string, number>(), count: 0 };
+    entry.count++;
+    bump(entry.names, s.artist);
+    artists.set(s.artistKey, entry);
+    bump(languages, s.language);
+    s.genres.forEach((g) => bump(genres, g));
+    if (s.decade) bump(decades, s.decade);
+    if (s.vocal) bump(vocals, s.vocal);
+  }
+
+  const plain = (map: Map<string, number>): Facet[] =>
+    [...map].map(([key, count]) => ({ key, label: key, count })).sort(byCountThenLabel);
+
+  return {
+    artists: [...artists]
+      .map(([key, { names, count }]) => {
+        // Show the spelling used most often (first seen wins a tie).
+        const label = [...names].reduce((best, cur) => (cur[1] > best[1] ? cur : best))[0];
+        return { key, label, count };
+      })
+      .sort(byCountThenLabel),
+    languages: plain(languages),
+    genres: plain(genres),
+    decades: plain(decades),
+    vocals: plain(vocals),
+  };
+}
+
+const songKey = (artist: string, title: string) => `${normalizeArtist(artist)}|${normalizeTitle(title)}`;
+
+// Groups of two or more songs with the same singer and title. Includes broken songs.
+export function findDuplicates(songs: readonly Song[]): Song[][] {
+  const groups = new Map<string, Song[]>();
+  for (const s of songs) {
+    const key = `${s.artistKey}|${normalizeTitle(s.title)}`;
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+  return [...groups.values()].filter((g) => g.length > 1);
+}
+
+// The library song a candidate (a pasted link, an AI suggestion) would duplicate, if any.
+export function findExisting(
+  songs: readonly Song[],
+  candidate: { id: string; title: string; artist: string },
+): Song | undefined {
+  const key = songKey(candidate.artist, candidate.title);
+  return songs.find((s) => s.id === candidate.id || `${s.artistKey}|${normalizeTitle(s.title)}` === key);
+}

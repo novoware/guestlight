@@ -1,0 +1,219 @@
+// Room commands: each takes the current room and returns the next one, or says why not.
+// They never change the room they are given, and never read the clock or make IDs on their
+// own: the caller passes both in a Context. Adapters apply the result inside a transaction.
+// Firestore security rules repeat these checks; the rules are the real enforcement.
+
+import type { Actor, QueueItem, Room, RoomSettings, Rotation } from './model';
+import { insertItem, lockedCount } from './rotation';
+
+export interface Context {
+  now: number; // ms since the epoch
+  newId: () => string;
+}
+
+export type CommandError =
+  | 'forbidden'
+  | 'banned'
+  | 'not-joined'
+  | 'invalid-name'
+  | 'limit-reached'
+  | 'already-queued'
+  | 'missing-meta'
+  | 'not-found'
+  | 'is-playing'
+  | 'invalid-index'
+  | 'invalid-settings'
+  | 'not-in-history'
+  | 'nothing-playing'
+  | 'already-playing'
+  | 'queue-empty'
+  | 'cannot-ban-host';
+
+export type Result = { ok: true; room: Room } | { ok: false; error: CommandError };
+
+export interface SongInput {
+  songId: string;
+  source: 'library' | 'link';
+  meta?: { title: string; channel: string; durationSec: number }; // required for link songs
+}
+
+export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
+export const HISTORY_LIMIT = 50;
+export const MAX_NAME_LENGTH = 24;
+export const MAX_PER_GUEST_LIMIT = 50;
+export const DEFAULT_SETTINGS: RoomSettings = { rotation: 'round-robin', maxPerGuest: 10, open: false };
+
+const fail = (error: CommandError): Result => ({ ok: false, error });
+
+// Every successful command bumps rev and pushes the expiry out.
+function commit(room: Room, changes: Partial<Room>, ctx: Context): Result {
+  return { ok: true, room: { ...room, ...changes, rev: room.rev + 1, expiresAt: ctx.now + ROOM_TTL_MS } };
+}
+
+function isPlayingItem(room: Room, itemId: string): boolean {
+  return lockedCount(room.queue, room.now?.itemId ?? null) === 1 && room.queue[0]?.id === itemId;
+}
+
+// Drops the given items and keeps the per-guest counts in step.
+function withoutItems(room: Room, drop: (item: QueueItem) => boolean): Pick<Room, 'queue' | 'counts'> {
+  const counts = { ...room.counts };
+  const queue = room.queue.filter((item) => {
+    if (!drop(item)) return true;
+    const left = (counts[item.singerUid] ?? 0) - 1;
+    if (left > 0) counts[item.singerUid] = left;
+    else delete counts[item.singerUid];
+    return false;
+  });
+  return { queue, counts };
+}
+
+export function createRoom(code: string, hostUid: string, ctx: Context): Room {
+  return {
+    code,
+    hostUid,
+    libraryVersion: 0,
+    singers: {},
+    queue: [],
+    counts: {},
+    history: [],
+    now: null,
+    control: null,
+    settings: { ...DEFAULT_SETTINGS },
+    banned: [],
+    rev: 0,
+    expiresAt: ctx.now + ROOM_TTL_MS,
+  };
+}
+
+export function joinRoom(
+  room: Room,
+  uid: string,
+  profile: { name: string; avatar: string },
+  ctx: Context,
+): Result {
+  if (room.banned.includes(uid)) return fail('banned');
+  const name = profile.name.trim();
+  if (name.length === 0 || [...name].length > MAX_NAME_LENGTH) return fail('invalid-name');
+  const joinedAt = room.singers[uid]?.joinedAt ?? ctx.now;
+  return commit(room, { singers: { ...room.singers, [uid]: { name, avatar: profile.avatar, joinedAt } } }, ctx);
+}
+
+export function addSong(room: Room, actor: Actor, input: SongInput, ctx: Context): Result {
+  if (room.banned.includes(actor.uid)) return fail('banned');
+  if (!room.singers[actor.uid]) return fail('not-joined');
+  if (input.source === 'link' && !input.meta) return fail('missing-meta');
+  if ((room.counts[actor.uid] ?? 0) >= room.settings.maxPerGuest) return fail('limit-reached');
+  if (room.queue.some((i) => i.singerUid === actor.uid && i.songId === input.songId)) {
+    return fail('already-queued');
+  }
+
+  const item: QueueItem = {
+    id: ctx.newId(),
+    songId: input.songId,
+    singerUid: actor.uid,
+    addedAt: ctx.now,
+    source: input.source,
+    ...(input.source === 'link' ? { meta: input.meta } : {}),
+  };
+  const locked = lockedCount(room.queue, room.now?.itemId ?? null);
+  return commit(
+    room,
+    {
+      queue: insertItem(room.queue, item, room.settings.rotation, locked),
+      counts: { ...room.counts, [actor.uid]: (room.counts[actor.uid] ?? 0) + 1 },
+    },
+    ctx,
+  );
+}
+
+export function removeItem(room: Room, actor: Actor, itemId: string, ctx: Context): Result {
+  const item = room.queue.find((i) => i.id === itemId);
+  if (!item) return fail('not-found');
+  if (!actor.isHost && item.singerUid !== actor.uid) return fail('forbidden');
+  if (isPlayingItem(room, itemId)) return fail('is-playing'); // use skip
+  return commit(room, withoutItems(room, (i) => i.id === itemId), ctx);
+}
+
+export function singAgain(room: Room, actor: Actor, songId: string, input: Omit<SongInput, 'songId'>, ctx: Context): Result {
+  if (!room.history.some((h) => h.songId === songId)) return fail('not-in-history');
+  return addSong(room, actor, { ...input, songId }, ctx);
+}
+
+// Stage: put the first song on the Next up card.
+export function startNext(room: Room, actor: Actor, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  if (room.now) return fail('already-playing');
+  const first = room.queue[0];
+  if (!first) return fail('queue-empty');
+  return commit(room, { now: { itemId: first.id, state: 'next-up', startedAt: ctx.now, offsetSec: 0 } }, ctx);
+}
+
+// Stage: the Next up card is over and the video starts.
+export function beginPlaying(room: Room, actor: Actor, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  if (!room.now) return fail('nothing-playing');
+  return commit(room, { now: { ...room.now, state: 'playing', startedAt: ctx.now, offsetSec: 0 } }, ctx);
+}
+
+function finishCurrent(room: Room, actor: Actor, ctx: Context, sung: boolean): Result {
+  if (!actor.isHost) return fail('forbidden');
+  const current = room.queue[0];
+  if (!room.now || !current || current.id !== room.now.itemId) return fail('nothing-playing');
+  const history = sung
+    ? [...room.history, { songId: current.songId, singerUid: current.singerUid, endedAt: ctx.now }].slice(-HISTORY_LIMIT)
+    : room.history;
+  return commit(room, { ...withoutItems(room, (i) => i.id === current.id), history, now: null }, ctx);
+}
+
+// The video ended: remove it and add it to Recently sung.
+export function songEnded(room: Room, actor: Actor, ctx: Context): Result {
+  return finishCurrent(room, actor, ctx, true);
+}
+
+// Skipped or unplayable: remove it without adding it to Recently sung.
+export function skip(room: Room, actor: Actor, ctx: Context): Result {
+  return finishCurrent(room, actor, ctx, false);
+}
+
+export function reorder(room: Room, actor: Actor, itemId: string, toIndex: number, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  const from = room.queue.findIndex((i) => i.id === itemId);
+  if (from === -1) return fail('not-found');
+  if (isPlayingItem(room, itemId)) return fail('is-playing');
+  const locked = lockedCount(room.queue, room.now?.itemId ?? null);
+  if (!Number.isInteger(toIndex) || toIndex < locked || toIndex >= room.queue.length) return fail('invalid-index');
+  const queue = [...room.queue];
+  const [moved] = queue.splice(from, 1);
+  queue.splice(toIndex, 0, moved!);
+  return commit(room, { queue }, ctx);
+}
+
+export function updateSettings(room: Room, actor: Actor, patch: Partial<RoomSettings>, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  const settings = { ...room.settings, ...patch };
+  const rotations: Rotation[] = ['round-robin', 'fifo'];
+  if (
+    !rotations.includes(settings.rotation) ||
+    !Number.isInteger(settings.maxPerGuest) ||
+    settings.maxPerGuest < 1 ||
+    settings.maxPerGuest > MAX_PER_GUEST_LIMIT ||
+    typeof settings.open !== 'boolean'
+  ) {
+    return fail('invalid-settings');
+  }
+  return commit(room, { settings }, ctx);
+}
+
+// Bans a guest and removes their waiting songs. The song playing now is allowed to finish.
+export function banGuest(room: Room, actor: Actor, uid: string, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  if (uid === room.hostUid) return fail('cannot-ban-host');
+  const banned = room.banned.includes(uid) ? room.banned : [...room.banned, uid];
+  const rest = withoutItems(room, (i) => i.singerUid === uid && !isPlayingItem(room, i.id));
+  return commit(room, { ...rest, banned }, ctx);
+}
+
+export function unbanGuest(room: Room, actor: Actor, uid: string, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  return commit(room, { banned: room.banned.filter((b) => b !== uid) }, ctx);
+}
