@@ -19,7 +19,7 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    command: `npm run build -- --mode e2e && npm run preview -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/guestlight/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
+import { PortsProvider, type Ports } from './ui/ports';
 
 // One lazy chunk per screen, so Stage and Remote never download Studio code.
 const Stage = lazy(() => import('./ui/stage/Stage'));
@@ -27,12 +28,36 @@ function NotFound() {
   );
 }
 
-export function App() {
+// Loads the real ports (Firebase and the rest) when a screen that needs them opens.
+// Tests pass their own ports instead.
+function WithPorts({ ports, children }: { ports?: Ports; children: ReactNode }) {
+  const [loaded, setLoaded] = useState<Ports | null>(ports ?? null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (loaded) return;
+    let cancelled = false;
+    void import('./composition')
+      .then((m) => {
+        if (!cancelled) setLoaded(m.getPorts());
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not start the app');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded]);
+  if (error) return <main className="screen"><p role="alert">{error}</p></main>;
+  if (!loaded) return <main className="screen">Loading…</main>;
+  return <PortsProvider ports={loaded}>{children}</PortsProvider>;
+}
+
+export function App({ ports }: { ports?: Ports } = {}) {
   return (
     <Suspense fallback={<main className="screen">Loading…</main>}>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/stage" element={<Stage />} />
+        <Route path="/stage" element={<WithPorts ports={ports}><Stage /></WithPorts>} />
         <Route path="/r/:code" element={<Remote />} />
         <Route path="/studio" element={<Studio />} />
         <Route path="*" element={<NotFound />} />

@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 // Firebase's Firestore and Auth SDKs alone are about 170 KB gzipped, so the original 150 KB
-// budget could not hold. Raised to 260 KB (decided in Phase 4a); Preact stays the escape hatch.
-const BUDGET_KB = 260;
+// budget could not hold. Raised to 260 KB in Phase 4a, then to 300 KB in Phase 4b once Stage was
+// measured with the real adapters (about 270 KB). 300 KB is the figure the design doc already uses
+// for the whole app. Preact (about 58 KB smaller) stays the escape hatch.
+const BUDGET_KB = 300;
 const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8'));
 
 // The modern entry. (The legacy build adds its own entries, which only old TV browsers load.)
@@ -35,7 +37,9 @@ let failed = false;
 
 for (const [name, src] of Object.entries(screens)) {
   if (!manifest[src]) throw new Error(`Missing ${src} in manifest`);
-  const chunks = closure([entryKey, src]);
+  // Stage and Remote also load the composition chunk (Firebase and the other adapters).
+  const roots = name === 'Studio' ? [entryKey, src] : [entryKey, src, 'src/composition.ts'];
+  const chunks = closure(roots.filter((k) => manifest[k]));
   files[name] = new Set(chunks.map((c) => c.file));
   const bytes = chunks
     .filter((c) => c.file.endsWith('.js'))

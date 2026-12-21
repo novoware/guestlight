@@ -12,13 +12,14 @@ export interface MemoryRoomSync extends RoomSync {
   clock: { now: number };
 }
 
-export function createMemoryRoomSync(auth: Auth, start = 1_000_000): MemoryRoomSync {
+export function createMemoryRoomSync(auth: Auth, options: { start?: number; now?: () => number } = {}): MemoryRoomSync {
   const rooms = new Map<string, Room>();
   const listeners = new Map<string, Set<(room: Room | null) => void>>();
-  const clock = { now: start };
+  const clock = { now: options.start ?? 1_000_000 };
+  const time = options.now ?? (() => clock.now);
   let ids = 0;
   const notify = (code: string) => listeners.get(code)?.forEach((l) => l(rooms.get(code) ?? null));
-  const ctx = (): Context => ({ now: clock.now, newId: () => `item${++ids}` });
+  const ctx = (): Context => ({ now: time(), newId: () => `item${++ids}` });
 
   return {
     clock,
