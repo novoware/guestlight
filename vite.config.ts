@@ -9,6 +9,7 @@ const base = '/guestlight/';
 
 export default defineConfig({
   base,
+  build: { manifest: true },
   plugins: [
     react(),
     // Older smart-TV engines (Tizen, webOS) need ES2017-level output. Modern browsers
