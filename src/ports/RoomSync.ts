@@ -34,6 +34,8 @@ export interface RoomSync {
     key: string | null,
     profile: { name: string; avatar: string },
   ): Promise<{ ok: true } | { ok: false; error: JoinError }>;
+  // Host: ends the party. Deletes the room, its members, its key hash and its code claim.
+  endRoom(code: string): Promise<void>;
   // Runs a core command against the latest room inside a transaction and writes the result.
   run(code: string, command: RoomCommand): Promise<Result | { ok: false; error: RunError }>;
 }
