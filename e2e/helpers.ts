@@ -56,7 +56,21 @@ export async function openWindow(browser: Browser, baseURL: string, kind: 'tv' |
 
 // The player the app created, reached through the e2e-only hook.
 export const player = (page: Page) => ({
-  end: () => page.evaluate(() => window.__guestlightPlayer!.emit.ended()),
+  // The song played to its end.
+  end: () =>
+    page.evaluate(() => {
+      const p = window.__guestlightPlayer!;
+      p.position = 1_000_000;
+      p.emit.ended();
+    }),
+  // An ad finished: YouTube says "ended" early, then the song itself starts.
+  adEnds: () =>
+    page.evaluate(() => {
+      const p = window.__guestlightPlayer!;
+      p.position = 15;
+      p.emit.ended();
+      setTimeout(() => p.emit.playing(), 500);
+    }),
   state: () => page.evaluate(() => window.__guestlightPlayer!.state),
   lastLoaded: () => page.evaluate(() => window.__guestlightPlayer!.loads.at(-1)),
   loads: () => page.evaluate(() => window.__guestlightPlayer!.loads.map((l) => l.videoId)),

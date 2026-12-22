@@ -116,6 +116,13 @@ test('a ten-song party with three singers runs without touching the TV', async (
   // --- Playing the queue ---------------------------------------------------------------------
   const sequence: string[] = [LEO[0]];
 
+  await test.step('an ad ending early does not cut the song off', async () => {
+    await player(tv).adEnds();
+    await tv.waitForTimeout(8_000); // longer than the wait before an early "ended" is believed
+    await expectSinging(tv, 'Leo', LEO[0]);
+    expect(await player(tv).loads()).toEqual([ID_OF[LEO[0]]]);
+  });
+
   await test.step('songs play in turn and clear as they end', async () => {
     await player(tv).end(); // Leo's first song finishes
     await expectSinging(tv, 'Mia', MIA[0]);
