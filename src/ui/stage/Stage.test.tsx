@@ -280,6 +280,7 @@ describe('ending the party', () => {
   it('asks twice, then ends the room and forgets the saved party', async () => {
     const { sync } = setup();
     await flush();
+    await startParty();
     const endRoom = vi.spyOn(sync, 'endRoom');
     fireEvent.click(screen.getByRole('button', { name: 'End party' }));
     expect(endRoom).not.toHaveBeenCalled();
@@ -290,5 +291,32 @@ describe('ending the party', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, end the party' }));
     await flush();
     expect(endRoom).toHaveBeenCalledWith('BCDF');
+    expect(loadSession()).toBeNull();
+  });
+
+  it('has no End party button before the party has started', async () => {
+    setup();
+    await flush();
+    expect(screen.getByRole('button', { name: 'Start the party' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'End party' })).not.toBeInTheDocument();
+  });
+
+  it('shows a Party ended screen and makes no new room until asked', async () => {
+    const { sync } = setup();
+    await flush();
+    await startParty();
+    const createRoom = vi.spyOn(sync, 'createRoom');
+    fireEvent.click(screen.getByRole('button', { name: 'End party' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, end the party' }));
+    await flush();
+    expect(screen.getByRole('heading', { name: 'Party ended' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Room code')).not.toBeInTheDocument();
+    expect(createRoom).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new party' }));
+    await flush();
+    expect(createRoom).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Start the party' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'End party' })).not.toBeInTheDocument();
   });
 });

@@ -51,10 +51,11 @@ function StageRoom({ hostUid }: { hostUid: string }) {
   const [session, setSession] = useState<StageSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [ended, setEnded] = useState(false);
   const starting = useRef<number | null>(null);
 
   useEffect(() => {
-    if (starting.current === generation) return; // React StrictMode runs effects twice; make one room
+    if (ended || starting.current === generation) return; // React StrictMode runs effects twice; make one room
     starting.current = generation;
     void (async () => {
       try {
@@ -72,8 +73,24 @@ function StageRoom({ hostUid }: { hostUid: string }) {
         setError(e instanceof Error ? e.message : 'Could not start a party');
       }
     })();
-  }, [sync, hostUid, generation]);
+  }, [sync, hostUid, generation, ended]);
 
+  const newParty = () => {
+    clearSession();
+    setSession(null);
+    setEnded(false);
+    setGeneration((g) => g + 1);
+  };
+
+  if (ended) {
+    return (
+      <main className="screen" data-testid="stage">
+        <h1>Party ended</h1>
+        <p>Thanks for singing!</p>
+        <button autoFocus className="big-button" onClick={newParty}>Start a new party</button>
+      </main>
+    );
+  }
   if (error) return <main className="screen" data-testid="stage"><p role="alert">{error}</p></main>;
   if (!session) return <main className="screen" data-testid="stage">Setting up the party…</main>;
   return (
@@ -83,8 +100,9 @@ function StageRoom({ hostUid }: { hostUid: string }) {
       onEnded={() => {
         clearSession();
         setSession(null);
-        setGeneration((g) => g + 1);
+        setEnded(true);
       }}
+      onGone={newParty}
     />
   );
 }
@@ -102,7 +120,7 @@ function roomIsOurs(sync: ReturnType<typeof usePorts>['sync'], code: string, hos
   });
 }
 
-function StageParty({ session, onEnded }: { session: StageSession; onEnded: () => void }) {
+function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnded: () => void; onGone: () => void }) {
   const { sync, createPlayer } = usePorts();
   const room = useRoomStore((s) => s.room);
   const status = useRoomStore((s) => s.status);
@@ -166,7 +184,7 @@ function StageParty({ session, onEnded }: { session: StageSession; onEnded: () =
     return (
       <main className="screen" data-testid="stage">
         <p role="alert">The room is gone.</p>
-        <button className="big-button" onClick={onEnded}>Start a new party</button>
+        <button className="big-button" onClick={onGone}>Start a new party</button>
       </main>
     );
   }
@@ -228,22 +246,24 @@ function StageParty({ session, onEnded }: { session: StageSession; onEnded: () =
           )}
         </section>
 
-        <section className="end">
-          {confirmEnd ? (
-            <>
-              <button
-                onClick={() => {
-                  void sync.endRoom(session.code).finally(onEnded);
-                }}
-              >
-                Yes, end the party
-              </button>
-              <button onClick={() => setConfirmEnd(false)}>Keep going</button>
-            </>
-          ) : (
-            <button onClick={() => setConfirmEnd(true)}>End party</button>
-          )}
-        </section>
+        {started && (
+          <section className="end">
+            {confirmEnd ? (
+              <>
+                <button
+                  onClick={() => {
+                    void sync.endRoom(session.code).finally(onEnded);
+                  }}
+                >
+                  Yes, end the party
+                </button>
+                <button onClick={() => setConfirmEnd(false)}>Keep going</button>
+              </>
+            ) : (
+              <button onClick={() => setConfirmEnd(true)}>End party</button>
+            )}
+          </section>
+        )}
       </aside>
     </main>
   );
