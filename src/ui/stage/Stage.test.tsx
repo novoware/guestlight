@@ -246,21 +246,6 @@ describe('playing songs', () => {
     expect(player.loads).toEqual([{ videoId: 'vidHalo', startSec: 0 }]);
   });
 
-  it('does not move on when an ad ends and the song carries on', async () => {
-    const { sync, player } = setup();
-    await flush();
-    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen');
-    await startParty();
-    await flush(5_000);
-    player.position = 15; // the ad ended, the song itself has not been heard yet
-    player.emit.ended();
-    await flush(1_000);
-    player.emit.playing();
-    await flush(10_000);
-    expect(screen.getByTestId('now-card')).toHaveTextContent('Leo');
-    expect(player.loads).toEqual([{ videoId: 'vidHalo', startSec: 0 }]);
-  });
-
   it('moves on by itself when a song ends', async () => {
     const { sync, player } = setup();
     await flush();

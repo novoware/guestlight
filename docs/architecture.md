@@ -290,7 +290,7 @@ Studio's code (YouTube Data API and AI adapters) loads as a separate chunk, so g
 - **Screen Wake Lock API** keeps the TV awake; re-requested on `visibilitychange`.
 - **Fullscreen** on the first tap, with a 16:9 player and a side rail (QR, Up Next) that never covers the video.
 - **D-pad navigation** with arrow keys and Enter, for TV remotes.
-- **Watchdog.** A video that shows no sign of playing for 2 minutes and has reported no error is skipped. There is no reload: an ad looks like a stall (YouTube sends no "playing" while ads run), and reloading would restart the ad. A video that cannot play reports an error at once and is skipped immediately. An "ended" event far from the song's known end is doubted for 30 seconds, in case an ad just finished. Open `/stage?debug=1` to see what the player reported, in the side rail.
+- **No stall watchdog.** Stage never skips a video for being quiet: an ad is silent to Stage (YouTube sends no "playing" while it runs) and a real one lasted 7 minutes. A video that cannot play reports an error at once and is skipped; the host can always press Skip. A song the browser would not autoplay waits for "Tap to resume". Open `/stage?debug=1` to see what the player reported, in the side rail.
 
 ### Remote-specific behavior
 
