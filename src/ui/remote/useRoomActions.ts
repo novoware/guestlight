@@ -6,6 +6,7 @@ import {
   reorder,
   sendControl,
   singAgain,
+  stopMySong,
   type CommandError,
 } from '../../core/commands';
 import type { Room, Song } from '../../core/model';
@@ -69,6 +70,7 @@ export function useRoomActions(code: string, room: Room | null) {
     move: (itemId: string, toIndex: number) => act((r, ctx, actor) => reorder(r, actor, itemId, toIndex, ctx)),
     singAgain: (songId: string) =>
       act((r, ctx, actor) => singAgain(r, actor, songId, { source: 'library' }, ctx)),
+    stopMySong: () => act((r, ctx, actor) => stopMySong(r, actor, ctx)),
     control: (cmd: 'pause' | 'resume' | 'skip') => act((r, ctx, actor) => sendControl(r, actor, { cmd }, ctx)),
     updateProfile: (uid: string, profile: Profile) => act((r, ctx) => joinRoom(r, uid, profile, ctx)),
   };

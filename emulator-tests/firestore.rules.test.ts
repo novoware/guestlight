@@ -7,12 +7,14 @@ import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/
 import {
   addSong,
   banGuest,
+  beginPlaying,
   createRoom,
   joinRoom,
   removeItem,
   reorder,
   startNext,
   startParty,
+  stopMySong,
   updateSettings,
   type Context,
   type Result,
@@ -439,5 +441,70 @@ describe('guest changes to the room', () => {
     fine.counts.g1 = (fine.counts.g1 ?? 0) + 1;
     fine.rev += 1;
     await assertSucceeds(updateDoc(roomRef(guestDb('g1')), fine));
+  });
+});
+
+describe('a singer ends their own song early', () => {
+  // g1 sings s1, which is playing now; g2 is waiting.
+  const makePlaying = (base: Room = party()) => room(beginPlaying(room(startNext(base, HOST, ctx())), HOST, ctx()));
+  const asG = (uid: string) => roomRef(guestDb(uid));
+  let base: Room; // built once per test, so the seeded room and the requests share item ids
+  beforeEach(() => {
+    base = makePlaying();
+    return seed(base);
+  });
+
+  it('lets the singer of the playing song ask for a skip', async () => {
+    await assertSucceeds(updateDoc(asG('g1'), plain(room(stopMySong(base, G1, ctx())))));
+    expect((await getDoc(roomRef(hostDb()))).data()!.control).toMatchObject({ cmd: 'skip', by: 'g1' });
+  });
+
+  it("refuses someone else's song, with the singer as the positive control", async () => {
+    const asked = plain(room(stopMySong(base, G1, ctx())));
+    await assertFails(updateDoc(asG('g2'), { ...asked, control: { ...asked.control!, by: 'g2' } }));
+    await assertFails(updateDoc(asG('g2'), asked));
+    await assertSucceeds(updateDoc(asG('g1'), asked));
+  });
+
+  it('refuses a request that names another song, forges the sender or has a bad sequence number', async () => {
+    const asked = plain(room(stopMySong(base, G1, ctx())));
+    for (const control of [
+      { ...asked.control!, itemId: 'nope' },
+      { ...asked.control!, by: 'g2' },
+      { ...asked.control!, seq: asked.control!.seq + 5 },
+      { ...asked.control!, cmd: 'pause' },
+      { ...asked.control!, arg: 5 },
+    ]) {
+      await assertFails(updateDoc(asG('g1'), { ...asked, control }));
+    }
+    await assertSucceeds(updateDoc(asG('g1'), asked));
+  });
+
+  it('refuses a skip that also changes anything else', async () => {
+    const asked = plain(room(stopMySong(base, G1, ctx())));
+    await assertFails(updateDoc(asG('g1'), { ...asked, queue: asked.queue.slice(1) }));
+    await assertFails(updateDoc(asG('g1'), { ...asked, banned: ['g2'] }));
+    await assertFails(updateDoc(asG('g1'), { ...asked, now: null }));
+    await assertSucceeds(updateDoc(asG('g1'), asked));
+  });
+
+  it('refuses when the song is not playing, or the singer was banned, or is not a member', async () => {
+    const asked = plain(room(stopMySong(base, G1, ctx())));
+    await seed(party()); // nothing playing
+    await assertFails(updateDoc(asG('g1'), asked));
+
+    await seed(room(banGuest(base, HOST, 'g1', ctx())));
+    await assertFails(updateDoc(asG('g1'), { ...asked, rev: asked.rev + 1, control: { ...asked.control!, seq: asked.rev + 1 } }));
+
+    await env.clearFirestore();
+    await seed(base, { members: ['g2'] }); // g1 never presented the key
+    await assertFails(updateDoc(asG('g1'), asked));
+    await seed(base); // g1 is a member again: the same request now works
+    await assertSucceeds(updateDoc(asG('g1'), asked));
+  });
+
+  it('still keeps pause and seek to the host', async () => {
+    const paused = plain({ ...base, control: { cmd: 'pause', seq: base.rev + 1, by: 'g1' }, rev: base.rev + 1 });
+    await assertFails(updateDoc(asG('g1'), paused));
   });
 });

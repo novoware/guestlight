@@ -260,6 +260,16 @@ export function sendControl(
   return commit(room, { control }, ctx);
 }
 
+// The singer of the song on now may end it early. Guests cannot skip anyone else's song.
+// Stage carries it out like a host skip; the request names the song so a late one is ignored.
+export function stopMySong(room: Room, actor: Actor, ctx: Context): Result {
+  if (room.banned.includes(actor.uid)) return fail('banned');
+  const current = room.now && room.queue[0]?.id === room.now.itemId ? room.queue[0] : undefined;
+  if (!current) return fail('nothing-playing');
+  if (current.singerUid !== actor.uid) return fail('forbidden');
+  return commit(room, { control: { cmd: 'skip', itemId: current.id, seq: room.rev + 1, by: actor.uid } }, ctx);
+}
+
 // Stage: do what the host's phone asked, and clear it in the same write. positionSec is the
 // player's current position, which only Stage knows. A command that no longer makes sense
 // (pause while already paused) is just cleared.
@@ -270,7 +280,10 @@ export function applyControl(room: Room, actor: Actor, positionSec: number, ctx:
   const now = room.now && room.queue[0]?.id === room.now.itemId ? room.now : null;
 
   if (control.cmd === 'skip') {
-    if (!now) return commit(room, { control: null }, ctx);
+    // A skip aimed at a song that has already ended must not cut the next singer's song.
+    if (!now || (control.itemId !== undefined && control.itemId !== now.itemId)) {
+      return commit(room, { control: null }, ctx);
+    }
     const skipped = finishCurrent(room, actor, ctx, false);
     return skipped.ok ? { ok: true, room: { ...skipped.room, control: null } } : skipped;
   }

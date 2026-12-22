@@ -61,6 +61,7 @@ export interface NowPlaying {
 export interface ControlCommand {
   cmd: 'skip' | 'pause' | 'resume' | 'seek';
   arg?: number;
+  itemId?: string; // a skip aimed at one song: ignored if that song is no longer playing
   seq: number;
   by: string;
 }

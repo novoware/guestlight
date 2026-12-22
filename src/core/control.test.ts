@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { addSong, applyControl, beginPlaying, clearNow, createRoom, joinRoom, sendControl, startNext, type Context } from './commands';
+import { addSong, applyControl, banGuest, beginPlaying, clearNow, createRoom, joinRoom, sendControl, songEnded, startNext, stopMySong, type Context } from './commands';
 import type { Actor, Room } from './model';
 
 const HOST: Actor = { uid: 'host', isHost: true };
@@ -122,5 +122,58 @@ describe('clearNow (recovering a stuck Stage)', () => {
   it('is host-only and needs something marked as playing', () => {
     expect(clearNow(playingRoom(), A, ctx())).toEqual({ ok: false, error: 'forbidden' });
     expect(clearNow(createRoom('BCDF', 'host', ctx(0)), HOST, ctx())).toEqual({ ok: false, error: 'nothing-playing' });
+  });
+});
+
+describe('stopMySong (the singer ends their own song early)', () => {
+  const B: Actor = { uid: 'B', isHost: false };
+  const withB = (room: Room) => ok(joinRoom(room, 'B', { name: 'B', avatar: '🎸' }, ctx(0)));
+
+  it('asks Stage to skip, naming the song, when the singer of the playing song asks', () => {
+    const room = playingRoom();
+    const next = ok(stopMySong(room, A, ctx()));
+    expect(next.control).toEqual({ cmd: 'skip', itemId: room.queue[0]!.id, seq: room.rev + 1, by: 'A' });
+    expect(next.rev).toBe(room.rev + 1);
+  });
+
+  it('works during the Next up card too', () => {
+    let room = createRoom('BCDF', 'host', ctx(0));
+    room = ok(joinRoom(room, 'A', { name: 'A', avatar: '🎤' }, ctx(0)));
+    room = ok(addSong(room, A, { songId: 's1', source: 'library' }, ctx(0)));
+    room = ok(startNext(room, HOST, ctx(0)));
+    expect(stopMySong(room, A, ctx())).toMatchObject({ ok: true });
+  });
+
+  it("refuses someone else's song, and says when nothing is playing", () => {
+    expect(stopMySong(withB(playingRoom()), B, ctx())).toEqual({ ok: false, error: 'forbidden' });
+    let room = createRoom('BCDF', 'host', ctx(0));
+    room = ok(joinRoom(room, 'A', { name: 'A', avatar: '🎤' }, ctx(0)));
+    room = ok(addSong(room, A, { songId: 's1', source: 'library' }, ctx(0)));
+    expect(stopMySong(room, A, ctx())).toEqual({ ok: false, error: 'nothing-playing' });
+  });
+
+  it('refuses a banned singer', () => {
+    const room = ok(banGuest(playingRoom(), HOST, 'A', ctx()));
+    expect(stopMySong(room, A, ctx())).toEqual({ ok: false, error: 'banned' });
+  });
+});
+
+describe('applyControl with a named song', () => {
+  it('skips when the named song is still the one playing', () => {
+    const room = ok(stopMySong(playingRoom(), A, ctx()));
+    const next = ok(applyControl(room, HOST, 30, ctx()));
+    expect(next.queue.map((i) => i.songId)).toEqual(['s2']);
+    expect(next.control).toBeNull();
+  });
+
+  it('only clears the request when the song already ended, so the next singer is safe', () => {
+    const asked = ok(stopMySong(playingRoom(), A, ctx()));
+    // The song ended on its own before Stage saw the request, and s2 is up next.
+    const ended = ok(songEnded(asked, HOST, ctx()));
+    const afterEnd = ok(startNext(ended, HOST, ctx()));
+    expect(afterEnd.control).not.toBeNull();
+    const next = ok(applyControl(afterEnd, HOST, 0, ctx()));
+    expect(next.queue.map((i) => i.songId)).toEqual(['s2']);
+    expect(next.control).toBeNull();
   });
 });

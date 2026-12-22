@@ -270,6 +270,33 @@ describe('Now Playing', () => {
     expect(sync.get('BCDF')!.control).toMatchObject({ cmd: 'skip' });
   });
 
+  it('lets the singer of the song playing stop it, after a second tap, and nobody else', async () => {
+    const { sync } = setup({ user: { uid: 'mia', isHost: false }, room: withGuests('mia:vidQueen', 'sam:vidHalo') });
+    await flush();
+    const started = startNext(sync.get('BCDF')!, { uid: 'host', isHost: true }, ctx());
+    if (!started.ok) throw new Error(started.error);
+    act(() => sync.set({ ...started.room, now: { ...started.room.now!, state: 'playing' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop my song' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep singing' }));
+    expect(sync.get('BCDF')!.control).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop my song' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, stop my song' }));
+    await flush();
+    expect(sync.get('BCDF')!.control).toMatchObject({ cmd: 'skip', by: 'mia', itemId: sync.get('BCDF')!.queue[0]!.id });
+  });
+
+  it('does not offer Stop my song to someone whose song is not playing', async () => {
+    const { sync } = setup({ user: { uid: 'sam', isHost: false }, room: withGuests('mia:vidQueen', 'sam:vidHalo') });
+    await flush();
+    const started = startNext(sync.get('BCDF')!, { uid: 'host', isHost: true }, ctx());
+    if (!started.ok) throw new Error(started.error);
+    act(() => sync.set({ ...started.room, now: { ...started.room.now!, state: 'playing' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    expect(screen.queryByRole('button', { name: 'Stop my song' })).not.toBeInTheDocument();
+  });
+
   it('offers Sing again for songs that were sung', async () => {
     const { sync } = setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo') });
     await flush();

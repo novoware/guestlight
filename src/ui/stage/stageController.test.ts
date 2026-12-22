@@ -1,4 +1,4 @@
-import { addSong, joinRoom, sendControl, startNext, type Context } from '../../core/commands';
+import { addSong, joinRoom, sendControl, startNext, stopMySong, type Context } from '../../core/commands';
 import type { Room } from '../../core/model';
 import { createFakePlayer, type FakePlayer } from '../../adapters/fake-player';
 import { createFakeAuth } from '../../test/fakeAuth';
@@ -181,6 +181,26 @@ describe('commands from the host phone', () => {
     expect(room().control).toBeNull();
     expect(room().queue.map((q) => q.songId)).toEqual(['v2']);
     expect(room().history).toEqual([]);
+  });
+
+  it('skips when the singer ends their own song, and only that song', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    change((r) => {
+      const res = stopMySong(r, A, ctx());
+      if (!res.ok) throw new Error(res.error);
+      return res.room;
+    });
+    await advance(0);
+    expect(room().control).toBeNull();
+    expect(room().queue.map((q) => q.songId)).toEqual(['v2']);
+
+    // A late request for the first song must not cut B's song.
+    change((r) => ({ ...r, control: { cmd: 'skip', itemId: 'gone', seq: r.rev + 1, by: 'A' }, rev: r.rev + 1 }));
+    await advance(0);
+    expect(room().control).toBeNull();
+    expect(room().queue.map((q) => q.songId)).toEqual(['v2']);
   });
 
   it('pauses where the player is, and resumes', async () => {

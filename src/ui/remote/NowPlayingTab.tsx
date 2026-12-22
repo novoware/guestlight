@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { etaLabel, itemTimings, ordinal, placeInLine } from '../../core/eta';
 import { describeItem } from '../../core/library';
 import type { QueueItem, Room, Song } from '../../core/model';
@@ -19,6 +20,7 @@ export function NowPlayingTab({
   actions: RoomActions;
   nowMs: number;
 }) {
+  const [confirmStop, setConfirmStop] = useState(false);
   const duration = durationOf(songs);
   const timings = itemTimings(room, duration, nowMs);
   const mine = placeInLine(room, uid, duration, nowMs);
@@ -41,6 +43,19 @@ export function NowPlayingTab({
             ? "You're singing now!"
             : `You're ${ordinal(mine.next.place)}, ${etaLabel(mine.next.startsInSec)}.`}
       </p>
+
+      {playing && room.queue[0]!.singerUid === uid && !isHost && (
+        <div className="stop-song">
+          {confirmStop ? (
+            <>
+              <button onClick={() => { setConfirmStop(false); void actions.stopMySong(); }}>Yes, stop my song</button>
+              <button onClick={() => setConfirmStop(false)}>Keep singing</button>
+            </>
+          ) : (
+            <button onClick={() => setConfirmStop(true)}>Stop my song</button>
+          )}
+        </div>
+      )}
 
       {isHost && (
         <div className="host-controls" role="group" aria-label="Host controls">
