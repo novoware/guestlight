@@ -295,6 +295,7 @@ Studio's code (YouTube Data API and AI adapters) loads as a separate chunk, so g
 ### Remote-specific behavior
 
 - **Mobile-first, one-thumb layout** with three tabs: Find (search, lookups and Paste a YouTube link), Now Playing, Me.
+- **Waiting for the host.** Stage shows the QR before the host presses Start the party (browsers need a tap to go fullscreen and play), so guests can join and queue early. Remote shows "Waiting for the host to start" until the host-only `started` flag is set.
 - **Optimistic UI.** "Added" shows at once; the write reconciles on the next snapshot.
 - **iOS Safari** has no install prompt, so Remote shows a one-time "Add to Home Screen" tip; joining by QR works the same as on Android. iOS has no share-target, so iPhone guests copy the link in YouTube and tap Paste.
 
@@ -318,6 +319,7 @@ interface Room {
   control: null | { cmd: 'skip' | 'pause' | 'resume' | 'seek'; arg?: number; seq: number; by: string };
   settings: { rotation: 'round-robin' | 'fifo'; maxPerGuest: number; open: boolean };
   banned: string[];
+  started: boolean;          // Stage's Start the party was pressed; phones say "waiting for the host" until then
   rev: number;               // rules require rev == old.rev + 1
   expiresAt: Timestamp;      // 12 h after last activity
 }
