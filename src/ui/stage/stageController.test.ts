@@ -3,7 +3,7 @@ import type { Room } from '../../core/model';
 import { createFakePlayer, type FakePlayer } from '../../adapters/fake-player';
 import { createFakeAuth } from '../../test/fakeAuth';
 import { createMemoryRoomSync, type MemoryRoomSync } from '../../test/memoryRoom';
-import { ENDED_CONFIRM_MS, STALL_MS, StageController } from './stageController';
+import { StageController } from './stageController';
 
 const HOST = { uid: 'host', isHost: true };
 const A = { uid: 'A', isHost: false };
@@ -13,7 +13,6 @@ let sync: MemoryRoomSync;
 let player: FakePlayer;
 let controller: StageController;
 let code: string;
-let durations: Record<string, number> = {}; // known song lengths, by video id (none by default)
 let n = 0;
 const ctx = (): Context => ({ now: sync.clock.now, newId: () => `q${++n}` });
 
@@ -51,7 +50,6 @@ async function startController(p: FakePlayer = player) {
     code,
     player: p,
     now: () => sync.clock.now,
-    durationSec: (item) => durations[item.songId],
     schedule: (fn, ms) => {
       const id = setTimeout(fn, ms);
       return () => clearTimeout(id);
@@ -68,7 +66,6 @@ async function startController(p: FakePlayer = player) {
 beforeEach(async () => {
   vi.useFakeTimers();
   n = 0;
-  durations = {};
   const auth = createFakeAuth(HOST);
   sync = createMemoryRoomSync(auth);
   player = createFakePlayer();
@@ -281,52 +278,6 @@ describe('a Stage that reloads mid-song', () => {
   });
 });
 
-describe('a stuck video (watchdog)', () => {
-  async function playing() {
-    queueSongs('A:v1', 'B:v2');
-    await startController();
-    await advance(5_000);
-  }
-
-  it('does nothing when the video starts playing in time', async () => {
-    await playing();
-    await advance(15_000);
-    player.emit.playing();
-    await advance(60_000);
-    expect(player.loads).toHaveLength(1);
-    expect(room().queue).toHaveLength(2);
-  });
-
-  it('waits out a long ad without reloading the video, which would restart the ad', async () => {
-    await playing();
-    await advance(7 * 60_000); // a seven-minute ad: YouTube says nothing at all
-    expect(player.loads).toEqual([{ videoId: 'v1', startSec: 0 }]);
-    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
-    player.emit.playing(); // the song starts after the ad
-    await advance(STALL_MS * 2);
-    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
-  });
-
-  it('gives up on a video that shows no sign of playing for ten minutes, and skips it', async () => {
-    await playing();
-    await advance(STALL_MS - 100);
-    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
-    await advance(200);
-    expect(room().history).toEqual([]);
-    expect(room().queue.map((q) => q.songId)).toEqual(['v2']);
-    expect(player.loads.filter((l) => l.videoId === 'v1')).toHaveLength(1); // never reloaded
-  });
-
-  it('is calmed by a buffering song that then plays', async () => {
-    await playing();
-    player.emit.buffering();
-    await advance(10_000);
-    player.emit.playing();
-    await advance(60_000);
-    expect(player.loads).toHaveLength(1);
-  });
-});
-
 describe('autoplay blocked', () => {
   it('tells the screen, and clears when playback resumes', async () => {
     queueSongs('A:v1');
@@ -348,36 +299,16 @@ describe('autoplay blocked', () => {
     await advance(5_000);
     player.emit.buffering();
     player.emit.autoplayBlocked(); // the browser refused to start the video
-    await advance(STALL_MS * 3); // nobody taps for six minutes
+    await advance(60 * 60_000); // nobody taps for an hour
     expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
     expect(controller.status.autoplayBlocked).toBe(true);
     expect(controller.log.at(-1)!.text).toBe('autoplay blocked');
-  });
-
-  it('plays after the tap, and still gives up on a video that then shows no sign of playing', async () => {
-    queueSongs('A:v1', 'B:v2');
-    await startController();
-    await advance(5_000);
-    player.emit.autoplayBlocked();
-    await advance(60_000);
     controller.resumePlayback();
     expect(controller.log.at(-1)!.text).toBe('tap to resume');
-    player.emit.playing();
-    await advance(STALL_MS * 2);
-    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']); // playing, so no watchdog
-
-    // A second song that is tapped but never plays is skipped as before.
-    player.position = 199;
-    player.emit.ended();
-    await advance(5_000);
-    player.emit.autoplayBlocked();
-    controller.resumePlayback();
-    await advance(STALL_MS + 100);
-    expect(room().queue).toHaveLength(0);
+    expect(player.state).toBe('playing');
   });
 
-  it('forgets the block when the next song loads, so it does not hide a real stall', async () => {
-    durations = { v1: 200, v2: 180 };
+  it('forgets the block when the next song loads', async () => {
     queueSongs('A:v1', 'B:v2');
     await startController();
     await advance(5_000);
@@ -390,8 +321,38 @@ describe('autoplay blocked', () => {
     await advance(100); // the skip is applied and v2's Next up card starts
     await advance(6_000); // the card ends and v2 loads
     expect(controller.status.autoplayBlocked).toBe(false);
-    await advance(STALL_MS + 100); // v2 never plays and nobody was blocked: skipped
-    expect(room().queue).toHaveLength(0);
+  });
+});
+
+describe('a video that says nothing', () => {
+  // An ad is silent to us: YouTube sends no "playing" while it runs, and one lasted 7 minutes.
+  // Stage never skips on silence; a video that cannot play reports an error, and the host can Skip.
+  it('is never skipped for being quiet, however long', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    await advance(3 * 60 * 60_000); // three hours without a word from the player
+    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
+    expect(player.loads).toEqual([{ videoId: 'v1', startSec: 0 }]); // and never reloaded
+  });
+
+  it('still moves on at once when the video reports an error', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    player.emit.error(150);
+    await advance(0);
+    expect(room().queue.map((q) => q.songId)).toEqual(['v2']);
+  });
+
+  it('ends the song when the player says ended, wherever it is, even early', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    player.position = 15; // an ad of 15 seconds, or the video really stopped: Stage cannot tell
+    player.emit.ended();
+    await advance(0);
+    expect(room().queue.map((q) => q.songId)).toEqual(['v2']);
   });
 });
 
@@ -421,112 +382,7 @@ describe('dispose', () => {
   });
 });
 
-describe('ads that look like the song ending', () => {
-  beforeEach(() => {
-    durations = { v1: 200, v2: 180 };
-  });
-  const queued = () => room().queue.map((q) => q.songId);
-
-  async function startFirstSong() {
-    queueSongs('A:v1', 'B:v2');
-    await startController();
-    await advance(5_000); // the Next up card, then v1 plays
-  }
-
-  it('ignores an ended event that arrives early when the video carries on playing', async () => {
-    await startFirstSong();
-    player.position = 15; // an ad of 15 seconds just finished
-    player.emit.ended();
-    await advance(1_000);
-    player.emit.playing(); // the song itself starts
-    await advance(ENDED_CONFIRM_MS * 2);
-    expect(queued()).toEqual(['v1', 'v2']);
-    expect(player.loads).toEqual([{ videoId: 'v1', startSec: 0 }]); // not reloaded, not replaced
-  });
-
-  it('still ends the song at its real end afterwards', async () => {
-    await startFirstSong();
-    player.position = 15;
-    player.emit.ended();
-    player.emit.playing();
-    await advance(1_000);
-    player.position = 199;
-    player.emit.ended();
-    await advance(0);
-    expect(queued()).toEqual(['v2']);
-    expect(room().history.map((h) => h.songId)).toEqual(['v1']);
-  });
-
-  it('counts buffering after an early ended as the video carrying on', async () => {
-    await startFirstSong();
-    player.position = 15;
-    player.emit.ended();
-    await advance(500);
-    player.emit.buffering();
-    await advance(ENDED_CONFIRM_MS);
-    expect(queued()).toEqual(['v1', 'v2']);
-  });
-
-  it('waits through a pair of ads: an early ended, then a long silence, then the song', async () => {
-    await startFirstSong();
-    player.position = 15; // the first ad ended
-    player.emit.ended();
-    await advance(25_000); // the second ad is still playing, with no events
-    expect(queued()).toEqual(['v1', 'v2']);
-    player.emit.buffering();
-    player.emit.playing();
-    await advance(STALL_MS * 2);
-    expect(queued()).toEqual(['v1', 'v2']);
-  });
-
-  it('moves on if nothing plays after an early ended, since the video really stopped', async () => {
-    await startFirstSong();
-    player.position = 40;
-    player.emit.ended();
-    await advance(ENDED_CONFIRM_MS - 100);
-    expect(queued()).toEqual(['v1', 'v2']); // still waiting
-    await advance(200);
-    expect(queued()).toEqual(['v2']);
-  });
-
-  it('accepts an ended at the real end at once, within a few seconds of the length', async () => {
-    await startFirstSong();
-    player.position = 195;
-    player.emit.ended();
-    await advance(0);
-    expect(queued()).toEqual(['v2']);
-  });
-
-  it('does not let a late check end the next song after the host skipped', async () => {
-    await startFirstSong();
-    player.position = 15;
-    player.emit.ended();
-    await advance(1_000);
-    change((r) => {
-      const res = sendControl(r, HOST, { cmd: 'skip' }, ctx());
-      if (!res.ok) throw new Error(res.error);
-      return res.room;
-    });
-    await advance(0);
-    expect(queued()).toEqual(['v2']);
-    await advance(5_000 + ENDED_CONFIRM_MS * 2); // v2 plays through the old check's deadline
-    expect(queued()).toEqual(['v2']);
-  });
-
-  it('keeps the old behavior for a song whose length is not known', async () => {
-    durations = {};
-    await startFirstSong();
-    player.position = 15;
-    player.emit.ended();
-    await advance(0);
-    expect(queued()).toEqual(['v2']);
-  });
-});
-
 describe('the event log (for /stage?debug=1)', () => {
-  beforeEach(() => {
-    durations = { v1: 200, v2: 180 };
-  });
   const texts = () => controller.log.map((e) => e.text);
 
   it('records what the player said, in order, with seconds since the song loaded', async () => {
@@ -542,26 +398,19 @@ describe('the event log (for /stage?debug=1)', () => {
     expect(controller.log.at(-1)!.sec).toBe(12);
   });
 
-  it('says why an ended event was believed or doubted', async () => {
+  it('records an ended event with where the player was', async () => {
     queueSongs('A:v1', 'B:v2');
     await startController();
     await advance(5_000);
-    player.position = 15;
-    player.emit.ended();
-    expect(texts().at(-1)).toBe(`ended at 15s of 200s: doubted, waiting ${ENDED_CONFIRM_MS / 1000}s for the video to carry on`);
-    player.emit.playing();
-    expect(texts().at(-1)).toBe('playing at 15s');
     player.position = 199;
     player.emit.ended();
-    expect(texts().at(-1)).toBe('ended at 199s of 200s: song over');
+    expect(texts().at(-1)).toBe('ended at 199s');
   });
 
-  it('says when it gave up on a silent video, and keeps only the last 20 lines', async () => {
+  it('keeps only the last 20 lines', async () => {
     queueSongs('A:v1', 'B:v2');
     await startController();
     await advance(5_000);
-    await advance(STALL_MS + 100);
-    expect(texts().some((t) => t.includes('no sign of playing'))).toBe(true);
     for (let i = 0; i < 40; i++) player.emit.buffering();
     expect(controller.log.length).toBeLessThanOrEqual(20);
   });

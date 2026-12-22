@@ -157,8 +157,6 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
       code: session.code,
       player: createPlayer(mountRef.current),
       now: Date.now,
-      durationSec: (item) =>
-        item.source === 'link' ? item.meta?.durationSec : useLibraryStore.getState().byId.get(item.songId)?.durationSec,
       schedule: (fn, ms) => {
         const id = setTimeout(fn, ms);
         return () => clearTimeout(id);
