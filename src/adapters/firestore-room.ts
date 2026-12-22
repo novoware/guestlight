@@ -17,7 +17,7 @@ import { createRoom as newRoom, joinRoom, type Context, type Result } from '../c
 import type { Actor, Room } from '../core/model';
 import { isValidJoinKey, makeJoinKey, makeRoomCode, normalizeRoomCode, type RandomInt } from '../core/roomCode';
 import type { Auth } from '../ports/Auth';
-import type { CreatedRoom, JoinError, RoomCommand, RoomSync, RunError } from '../ports/RoomSync';
+import { NotAllowedToHostError, type CreatedRoom, type JoinError, type RoomCommand, type RoomSync, type RunError } from '../ports/RoomSync';
 import { secureRandomInt, sha256Hex } from './random';
 
 export interface RoomSyncDeps {
@@ -100,6 +100,13 @@ export function createFirestoreRoomSync(deps: RoomSyncDeps): RoomSync {
     async createRoom(): Promise<CreatedRoom> {
       const user = auth.current();
       if (!user?.isHost) throw new Error('Only a host signed in with Google can create a room');
+
+      // Ask first. A refusal for this reason would otherwise look like a taken code and be retried.
+      const entry = await getDoc(doc(db, 'hosts', user.uid)).catch((error: unknown) => {
+        if (errorCode(error) === 'permission-denied') return null;
+        throw error;
+      });
+      if (entry?.data()?.['enabled'] !== true) throw new NotAllowedToHostError();
 
       for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
         const code = makeRoomCode(random);

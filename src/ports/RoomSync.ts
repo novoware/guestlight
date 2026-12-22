@@ -9,6 +9,14 @@ export type { Unsubscribe };
 // A core command, ready to run on the latest room. The adapter supplies the clock, ids and who is acting.
 export type RoomCommand = (room: Room, ctx: Context, actor: Actor) => Result;
 
+// The signed-in Google account is not on the owner's list of hosts, so it cannot create a party.
+export class NotAllowedToHostError extends Error {
+  constructor() {
+    super('This Google account is not allowed to host parties.');
+    this.name = 'NotAllowedToHostError';
+  }
+}
+
 export interface CreatedRoom {
   code: string;
   joinKey: string; // goes in the QR link's #k= fragment; the room keeps only its hash
@@ -24,7 +32,8 @@ export type JoinError = 'invalid-code' | 'rejected' | 'invalid-name' | 'not-sign
 export type RunError = 'no-such-room' | 'not-signed-in' | 'conflict' | 'offline' | 'denied';
 
 export interface RoomSync {
-  // Host only: claims a free 4-letter code and creates the room.
+  // Host only: claims a free 4-letter code and creates the room. Throws NotAllowedToHostError if the
+  // account is not on the owner's list.
   createRoom(): Promise<CreatedRoom>;
   // The room's live state; null if it does not exist (or the caller may not read it).
   watch(code: string, onRoom: (room: Room | null) => void, onError: (error: Error) => void): Unsubscribe;

@@ -30,6 +30,10 @@ Do these in order. Tick each when done.
       `npx firebase login` (first time), then
       `npx firebase deploy --only firestore:rules --project <your-project-id>`.
       Hugo reviews the rules before this. The default rules would block everything or allow too much.
+- [ ] **Put yourself on the list of hosts.** Signing in is not enough to create a party. Follow
+      "Add a host" in `docs/firebase-setup.md`: sign in once on `/stage`, copy your UID from
+      Authentication → Users, and add the Firestore document `hosts/<your-uid>` with
+      `enabled` = true. Stage shows "not allowed to host" until you do.
 - [ ] **Merge to `main`.** The Deploy workflow builds with the secrets and publishes to Pages.
       Open https://novoware.github.io/guestlight/stage and check you see "Sign in with Google" and
       not "This build has no Firebase configuration".

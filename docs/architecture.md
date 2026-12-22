@@ -371,6 +371,7 @@ A guest reads the index plus 1 to 3 chunks, once per library version. Studio edi
 ### Identity flow
 
 - **Host:** Google sign-in through Firebase Auth (`signInWithPopup`, or `signInWithRedirect` on iOS Safari). The same account works on the TV, laptop and phone.
+- **Who may host:** signing in with Google is not enough to create a party. The owner lists each host by hand: a Firestore document `hosts/{uid}` with `enabled: true`, made in the Firebase console. Rules check it on every party creation. Clients cannot write or list `hosts`; a user may read only their own entry, so Stage can show "not allowed to host" and not retry codes. See `docs/firebase-setup.md`.
 - **Guest:** `signInAnonymously()` on first visit, cached so a reload keeps the same singer.
 - **Drive backup:** asked for separately in Studio, with the narrow `drive.appdata` scope. That gives a hidden per-app folder and no access to the host's other files.
 - **API keys** (YouTube and Gemini) are typed in Studio and stored only in that browser's IndexedDB. They are never written to Firestore or sent anywhere but the API they belong to.
@@ -421,6 +422,7 @@ With no server code, Firestore security rules are the security boundary. The cur
 | --- | --- |
 | Stranger guesses a room code | Joining needs the 8-character key from the QR, unless the host opened the room. Rules compare it with a hash stored in a host-only document. |
 | Guest adds an unsuitable video by link | The host can turn links off or require approval. Rules accept link items only when links are allowed and cap the size of their metadata. Stage re-checks embeddability before playing, and the host can skip and ban from their phone. |
+| A stranger signs in with Google and creates parties | Rules require a `hosts/{uid}` document with `enabled: true` for a code claim, a room and its key hash. The owner adds and removes hosts in the console. Running parties are unaffected. |
 | Guest floods Now Playing | A guest write may add at most 1 item, must bump `rev` by 1, and must keep `counts[uid]` at or under `maxPerGuest`. |
 | Guest skips other people's songs | Only the host's UID may write `control`, with one exception: the singer of the song playing now may write a skip that names that song. Rules check the singer, the song and that nothing else changes. Reordering and removing waiting songs is open to every guest (guests are trusted). |
 | Guest edits the library | Library documents are writable only by `hostUid`. |

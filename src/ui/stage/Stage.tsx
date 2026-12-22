@@ -4,6 +4,7 @@ import { describeItem } from '../../core/library';
 import type { Room } from '../../core/model';
 import { joinPath } from '../../core/roomCode';
 import { connectAuth, connectRoom, loadLibrary, useAuthStore, useLibraryStore, useRoomStore } from '../hooks/stores';
+import { NotAllowedToHostError } from '../../ports/RoomSync';
 import { usePorts } from '../ports';
 import { QrCode } from './QrCode';
 import { clearSession, loadSession, saveSession, type StageSession } from './session';
@@ -47,9 +48,10 @@ export default function Stage() {
 
 // Finds the party to run: the saved one if it is still ours and alive, otherwise a new one.
 function StageRoom({ hostUid }: { hostUid: string }) {
-  const { sync } = usePorts();
+  const { sync, auth } = usePorts();
   const [session, setSession] = useState<StageSession | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notAllowed, setNotAllowed] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [ended, setEnded] = useState(false);
   const starting = useRef<number | null>(null);
@@ -70,7 +72,8 @@ function StageRoom({ hostUid }: { hostUid: string }) {
         saveSession(fresh);
         setSession(fresh);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not start a party');
+        if (e instanceof NotAllowedToHostError) setNotAllowed(true);
+        else setError(e instanceof Error ? e.message : 'Could not start a party');
       }
     })();
   }, [sync, hostUid, generation, ended]);
@@ -88,6 +91,15 @@ function StageRoom({ hostUid }: { hostUid: string }) {
         <h1>Party ended</h1>
         <p>Thanks for singing!</p>
         <button autoFocus className="big-button" onClick={newParty}>Start a new party</button>
+      </main>
+    );
+  }
+  if (notAllowed) {
+    return (
+      <main className="screen" data-testid="stage">
+        <h1>GuestLight Stage</h1>
+        <p role="alert">This Google account is not allowed to host parties. Ask the owner to add you, then reload this page.</p>
+        <button className="big-button" onClick={() => void auth.signOut()}>Use a different account</button>
       </main>
     );
   }

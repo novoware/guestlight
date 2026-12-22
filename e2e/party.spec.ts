@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addSongs, joinParty, openWindow, player, resetEmulators, signInWithFakeGoogle } from './helpers';
+import { addEveryGoogleUserAsHost, addSongs, joinParty, openWindow, player, resetEmulators, signInWithFakeGoogle } from './helpers';
 
 // A whole party, the way the real TV test will go: one TV, three phones plus the host's phone,
 // ten songs, and nobody touches the TV after Start. The player is scripted; songs end when the
@@ -37,9 +37,15 @@ test('a ten-song party with three singers runs without touching the TV', async (
   const [leo, mia, sam, host] = [leoWin!.page, miaWin!.page, samWin!.page, hostWin!.page];
 
   // --- The host opens Stage and gets a party -------------------------------------------------
-  await test.step('the host signs in on the TV and a party appears', async () => {
+  await test.step('the host signs in on the TV, is added by the owner, and a party appears', async () => {
     await tv.goto('stage');
     await signInWithFakeGoogle(tv, () => tv.getByRole('button', { name: 'Sign in with Google' }).click());
+    // A new Google account is not on the owner's list yet, so Stage says so and makes no party.
+    await expect(tv.getByRole('alert')).toContainText('not allowed to host');
+    await expect(tv.getByLabel('Room code')).toHaveCount(0);
+    // The owner adds it in the Firebase console (here: the emulators' REST API), and Stage is reloaded.
+    await addEveryGoogleUserAsHost();
+    await tv.reload();
     await expect(tv.getByLabel('Room code')).toHaveText(/^[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
     await expect(tv.getByAltText('QR code to join the party')).toBeVisible();
     await expect(tv.getByRole('button', { name: 'End party' })).toHaveCount(0); // not started yet

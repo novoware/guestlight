@@ -6,6 +6,26 @@ export async function resetEmulators() {
   await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-guestlight/accounts', { method: 'DELETE' });
 }
 
+// What the owner does in the Firebase console: look up a Google user's UID (Authentication → Users)
+// and add the document hosts/<uid> with enabled: true (Firestore). The emulators' REST APIs with the
+// "owner" token do the same, skipping the security rules.
+export async function addEveryGoogleUserAsHost() {
+  const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-guestlight/accounts:batchGet?maxResults=100', {
+    headers: { Authorization: 'Bearer owner' },
+  });
+  const { users = [] } = (await res.json()) as { users?: { localId: string; providerUserInfo?: { providerId: string }[] }[] };
+  const google = users.filter((u) => u.providerUserInfo?.some((p) => p.providerId === 'google.com'));
+  expect(google.length).toBeGreaterThan(0);
+  for (const user of google) {
+    const put = await fetch(`http://127.0.0.1:8080/v1/projects/demo-guestlight/databases/(default)/documents/hosts/${user.localId}`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { enabled: { booleanValue: true } } }),
+    });
+    expect(put.ok).toBe(true);
+  }
+}
+
 // Clicks `trigger`, which opens the Auth emulator's fake Google page, and signs in there.
 // The first time it makes a new account; later it picks the one that exists (the same host).
 export async function signInWithFakeGoogle(page: Page, trigger: () => Promise<void>) {

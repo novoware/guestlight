@@ -24,11 +24,11 @@ function song(id: string, title: string, artist: string): Song {
   };
 }
 
-function setup(options: { signedIn?: boolean } = {}) {
+function setup(options: { signedIn?: boolean; canHost?: boolean } = {}) {
   resetStores();
   localStorage.clear();
   const auth = createFakeAuth(options.signedIn === false ? null : HOST);
-  const sync = createMemoryRoomSync(auth, { now: Date.now });
+  const sync = createMemoryRoomSync(auth, { now: Date.now, canHost: options.canHost });
   const player: FakePlayer = createFakePlayer();
   const createPlayer = vi.fn((container: HTMLElement) => {
     container.appendChild(document.createElement('iframe'));
@@ -93,6 +93,22 @@ describe('signing in', () => {
     const { auth } = setup({ signedIn: false });
     auth.set({ uid: 'guest', isHost: false });
     await flush();
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
+  });
+});
+
+describe('an account that is not allowed to host', () => {
+  it('says so plainly, makes no party, and offers a different account', async () => {
+    const { auth, sync } = setup({ canHost: false });
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent(/not allowed to host/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/ask the owner/i);
+    expect(sync.get('BCDF')).toBeUndefined();
+    expect(screen.queryByLabelText('Room code')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different account' }));
+    await flush();
+    expect(auth.current()).toBeNull();
     expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
   });
 });
