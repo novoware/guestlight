@@ -1,0 +1,320 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { addSong, createRoom, joinRoom, startNext, type Context } from '../../core/commands';
+import type { Room, Song } from '../../core/model';
+import { createFakePlayer } from '../../adapters/fake-player';
+import { createStaticLibrary } from '../../adapters/static-library';
+import { createFakeAuth } from '../../test/fakeAuth';
+import { createMemoryRoomSync, type MemoryRoomSync } from '../../test/memoryRoom';
+import { resetStores } from '../hooks/stores';
+import { PortsProvider } from '../ports';
+import Remote from './Remote';
+
+vi.mock('virtual:pwa-register/react', () => ({
+  useRegisterSW: () => ({ needRefresh: [false, vi.fn()], offlineReady: [false, vi.fn()], updateServiceWorker: vi.fn() }),
+}));
+
+const flush = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+let ids = 0;
+const ctx = (): Context => ({ now: Date.now(), newId: () => `seed${++ids}` });
+
+function song(id: string, title: string, artist: string, language = 'English', durationSec = 200): Song {
+  return {
+    id, title, artist, artistKey: artist.toLowerCase(), language, genres: ['Pop'], durationSec,
+    channel: 'Karaoke Co', addedAt: 0, addedBy: 'host', status: 'live', refreshedAt: Date.now(),
+  };
+}
+const SONGS = [
+  song('vidHalo', 'Halo', 'Beyoncé'),
+  song('vidQueen', 'Bohemian Rhapsody', 'Queen'),
+  song('vidIkaw', 'Ikaw', 'Yeng Constantino', 'Tagalog'),
+];
+
+interface Options {
+  user?: { uid: string; isHost: boolean } | null;
+  room?: (room: Room) => Room;
+  noRoom?: boolean;
+  path?: string;
+  keepStorage?: boolean;
+}
+
+function setup(options: Options = {}) {
+  resetStores();
+  if (!options.keepStorage) localStorage.clear();
+  const auth = createFakeAuth(options.user === undefined ? null : options.user);
+  const sync: MemoryRoomSync = createMemoryRoomSync(auth, { now: Date.now });
+  if (!options.noRoom) {
+    let room = createRoom('BCDF', 'host', ctx());
+    room = options.room ? options.room(room) : room;
+    sync.set(room);
+  }
+  const ports = {
+    auth,
+    sync,
+    library: createStaticLibrary({ version: 1, songs: SONGS, lists: [] }, Date.now),
+    createPlayer: () => createFakePlayer(),
+  };
+  render(
+    <PortsProvider ports={ports}>
+      <MemoryRouter initialEntries={[options.path ?? '/r/BCDF#k=ABCDEFGH']}>
+        <Routes>
+          <Route path="/r/:code" element={<Remote />} />
+        </Routes>
+      </MemoryRouter>
+    </PortsProvider>,
+  );
+  return { auth, sync };
+}
+
+async function join(name = 'Leo') {
+  await flush();
+  fireEvent.change(screen.getByLabelText('Your name'), { target: { value: name } });
+  fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+  await flush();
+}
+
+// Other guests already in the room, with songs queued.
+function withGuests(...entries: string[]) {
+  return (room: Room): Room => {
+    for (const entry of entries) {
+      const [who, songId] = entry.split(':') as [string, string];
+      if (!room.singers[who]) {
+        const j = joinRoom(room, who, { name: who, avatar: '🎸' }, ctx());
+        if (j.ok) room = j.room;
+      }
+      const a = addSong(room, { uid: who, isHost: false }, { songId, source: 'library' }, ctx());
+      if (a.ok) room = a.room;
+    }
+    return room;
+  };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('joining', () => {
+  it('asks for a name and an icon, then shows the party', async () => {
+    const { sync } = setup();
+    await flush();
+    expect(screen.getByRole('heading', { name: 'Join the party' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Join' })).toBeDisabled(); // no name yet
+    fireEvent.click(screen.getByRole('button', { name: 'Icon 🦄' }));
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: '  Leo ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await flush();
+    expect(sync.get('BCDF')!.singers['guest']).toMatchObject({ name: 'Leo', avatar: '🦄' });
+    expect(screen.getByRole('tab', { name: 'Find' })).toBeInTheDocument();
+    expect(screen.getByText('Room BCDF')).toBeInTheDocument();
+  });
+
+  it('remembers the name on this phone for next time', async () => {
+    setup();
+    await join('Mia');
+    cleanup();
+    setup({ keepStorage: true });
+    await flush();
+    expect(screen.getByLabelText('Your name')).toHaveValue('Mia');
+  });
+
+  it('goes straight to the party for a guest who already joined', async () => {
+    setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo') });
+    await flush();
+    expect(screen.queryByRole('heading', { name: 'Join the party' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Now Playing' })).toBeInTheDocument();
+  });
+
+  it('says it could not join when there is no such party, without saying why', async () => {
+    setup({ noRoom: true });
+    await join();
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not join/i);
+  });
+
+  it('shows a clear message for a link with a bad code', async () => {
+    setup({ path: '/r/ABCD' });
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent(/does not look right/i);
+  });
+});
+
+describe('waiting for the host', () => {
+  it('says so until Stage starts the party, and still lets guests add songs', async () => {
+    const { sync } = setup();
+    await join();
+    expect(screen.getByRole('status')).toHaveTextContent(/waiting for the host/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Halo' }));
+    await flush();
+    expect(sync.get('BCDF')!.queue).toHaveLength(1);
+
+    act(() => sync.set({ ...sync.get('BCDF')!, started: true, rev: sync.get('BCDF')!.rev + 1 }));
+    await flush();
+    expect(screen.queryByText(/waiting for the host/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('Find', () => {
+  it('lists the library and adds a song to the room in the guest’s name', async () => {
+    const { sync } = setup();
+    await join();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Bohemian Rhapsody' }));
+    await flush();
+    const queued = sync.get('BCDF')!.queue;
+    expect(queued).toMatchObject([{ songId: 'vidQueen', singerUid: 'guest', source: 'library' }]);
+    expect(screen.getByRole('button', { name: 'Bohemian Rhapsody added' })).toBeDisabled();
+  });
+
+  it('searches by title or singer, ignoring accents', async () => {
+    setup();
+    await join();
+    fireEvent.change(screen.getByLabelText('Search songs'), { target: { value: 'beyonce' } });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('Halo')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search songs'), { target: { value: 'zzz' } });
+    expect(screen.getByText(/No songs match/)).toBeInTheDocument();
+  });
+
+  it('narrows by language', async () => {
+    setup();
+    await join();
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'Tagalog' } });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('Ikaw')).toBeInTheDocument();
+  });
+
+  it('explains the limit in plain words when a guest asks for too many', async () => {
+    const { sync } = setup();
+    await join();
+    const room = sync.get('BCDF')!;
+    sync.set({ ...room, settings: { ...room.settings, maxPerGuest: 1 }, rev: room.rev + 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Halo' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Ikaw' }));
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent('You can have 1 songs in the list at once');
+    expect(sync.get('BCDF')!.queue).toHaveLength(1);
+  });
+});
+
+describe('Now Playing', () => {
+  const open = async (options: Options = {}) => {
+    const r = setup(options);
+    await join();
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    return r;
+  };
+
+  it('tells a guest where they are in line and about when they sing', async () => {
+    await open({ room: withGuests('mia:vidQueen', 'sam:vidHalo') });
+    fireEvent.click(screen.getByRole('tab', { name: 'Find' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Ikaw' }));
+    await flush();
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    // Nothing is playing: mia's 200 s song and sam's 200 s song, plus a 5 s card each, come first.
+    expect(screen.getByTestId('my-place')).toHaveTextContent("You're 3rd, in about 7 min.");
+  });
+
+  it('says "singing now" for the song that is playing', async () => {
+    const { sync } = setup({ user: { uid: 'mia', isHost: false }, room: withGuests('mia:vidQueen') });
+    await flush();
+    const started = startNext(sync.get('BCDF')!, { uid: 'host', isHost: true }, ctx());
+    if (!started.ok) throw new Error(started.error);
+    act(() => sync.set({ ...started.room, now: { ...started.room.now!, state: 'playing' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    expect(screen.getByTestId('my-place')).toHaveTextContent("You're singing now!");
+  });
+
+  it('lets a guest move and remove any waiting song, never the one playing', async () => {
+    const { sync } = setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo', 'mia:vidQueen', 'sam:vidIkaw') });
+    await flush();
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    const titles = () => within(screen.getByRole('list')).getAllByRole('listitem').map((li) => li.querySelector('strong')!.textContent);
+    expect(titles()).toEqual(['Halo', 'Bohemian Rhapsody', 'Ikaw']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Ikaw up' }));
+    await flush();
+    expect(titles()).toEqual(['Halo', 'Ikaw', 'Bohemian Rhapsody']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bohemian Rhapsody' })); // someone else's
+    await flush();
+    expect(titles()).toEqual(['Halo', 'Ikaw']);
+    expect(sync.get('BCDF')!.counts).toEqual({ guest: 1, sam: 1 });
+
+    const started = startNext(sync.get('BCDF')!, { uid: 'host', isHost: true }, ctx());
+    if (!started.ok) throw new Error(started.error);
+    act(() => sync.set(started.room));
+    expect(screen.queryByRole('button', { name: 'Remove Halo' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move Ikaw up' })).toBeDisabled(); // cannot go in front of the song playing
+  });
+
+  it('shows no host controls to a guest', async () => {
+    await open();
+    expect(screen.queryByRole('group', { name: 'Host controls' })).not.toBeInTheDocument();
+  });
+
+  it('gives the host’s phone pause, resume and skip', async () => {
+    const { sync } = setup({ user: { uid: 'host', isHost: true }, room: withGuests('mia:vidQueen') });
+    await join('Host');
+    const started = startNext(sync.get('BCDF')!, { uid: 'host', isHost: true }, ctx());
+    if (!started.ok) throw new Error(started.error);
+    act(() => sync.set({ ...started.room, now: { ...started.room.now!, state: 'playing' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    const group = screen.getByRole('group', { name: 'Host controls' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Pause' }));
+    await flush();
+    expect(sync.get('BCDF')!.control).toMatchObject({ cmd: 'pause', by: 'host' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Skip' }));
+    await flush();
+    expect(sync.get('BCDF')!.control).toMatchObject({ cmd: 'skip' });
+  });
+
+  it('offers Sing again for songs that were sung', async () => {
+    const { sync } = setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo') });
+    await flush();
+    const room = sync.get('BCDF')!;
+    act(() =>
+      sync.set({
+        ...room,
+        queue: [],
+        counts: {},
+        history: [{ songId: 'vidQueen', singerUid: 'mia', endedAt: 1 }],
+        rev: room.rev + 1,
+      }),
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sing Bohemian Rhapsody again' }));
+    await flush();
+    expect(sync.get('BCDF')!.queue).toMatchObject([{ songId: 'vidQueen', singerUid: 'guest' }]);
+  });
+
+  it('warns when the TV looks offline', async () => {
+    const { sync } = setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo') });
+    await flush();
+    const started = startNext(sync.get('BCDF')!, { uid: 'host', isHost: true }, ctx());
+    if (!started.ok) throw new Error(started.error);
+    const long = Date.now() - 20 * 60_000;
+    act(() => sync.set({ ...started.room, started: true, now: { ...started.room.now!, state: 'playing', startedAt: long } }));
+    await flush(10_000); // the clock ticks
+    expect(screen.getByRole('status')).toHaveTextContent(/TV looks offline/i);
+  });
+});
+
+describe('Me', () => {
+  it('changes the name and icon in the room, and lists my songs', async () => {
+    const { sync } = setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo') });
+    await flush();
+    fireEvent.click(screen.getByRole('tab', { name: 'Me' }));
+    expect(screen.getByText('1 of 10 in the list')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Leo B' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Icon 🐯' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await flush();
+    expect(sync.get('BCDF')!.singers['guest']).toMatchObject({ name: 'Leo B', avatar: '🐯' });
+    expect(screen.getByText('Saved.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Halo from my songs' }));
+    await flush();
+    expect(sync.get('BCDF')!.queue).toHaveLength(0);
+  });
+});

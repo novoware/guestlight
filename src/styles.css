@@ -124,3 +124,155 @@ a {
   display: flex;
   gap: 0.5rem;
 }
+
+/* ---- Remote: one-thumb layout for phones ---- */
+.remote {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 5rem;
+  box-sizing: border-box;
+  font-size: 1.05rem;
+}
+.remote header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.remote h1 {
+  font-size: 1.3rem;
+  margin: 0.25rem 0;
+}
+.remote h2 {
+  font-size: 1.05rem;
+  margin: 1.25rem 0 0.25rem;
+}
+.remote button,
+.remote select,
+.remote input {
+  font: inherit;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #4a4175;
+  background: #1c1638;
+  color: inherit;
+  padding: 0 0.75rem;
+}
+.remote input[type='search'],
+.remote .join input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.remote button.primary {
+  background: #ffd166;
+  color: #1a1330;
+  border-color: #ffd166;
+  font-weight: 600;
+  width: 100%;
+  margin-top: 0.75rem;
+}
+.remote button:disabled {
+  opacity: 0.5;
+}
+.muted {
+  color: #b8b0d8;
+  font-size: 0.9rem;
+}
+.remote label {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+  margin: 0.75rem 0;
+}
+.tabs button[aria-selected='true'] {
+  background: #ffd166;
+  color: #1a1330;
+  font-weight: 600;
+}
+.banner {
+  background: #2b2350;
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  margin: 0.5rem 0;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.banner.error {
+  background: #5a1f35;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 0.75rem;
+}
+.songs,
+.queue {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.songs li,
+.queue li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #2b2350;
+}
+.songs li > div,
+.queue li > div {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.queue li.mine {
+  background: #231c45;
+}
+.place-no {
+  width: 1.5rem;
+  text-align: center;
+  color: #b8b0d8;
+}
+.row-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+.place {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.host-controls {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.avatars {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.4rem;
+}
+.avatars button {
+  font-size: 1.5rem;
+  padding: 0;
+}
+.avatars button[aria-pressed='true'] {
+  border-color: #ffd166;
+  background: #3a2f6b;
+}
+.remote fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+.home-join {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+}

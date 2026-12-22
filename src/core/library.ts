@@ -1,5 +1,5 @@
 // Library logic that runs on the phone: artist and title normalization, lookups (facets and
-// filters) and duplicate detection. Free-text search is MiniSearch's job (Phase 5).
+// filters) and duplicate detection. searchSongs is a plain word match; Phase 5 swaps in MiniSearch.
 
 import type { QueueItem, Song, SongList, Vocal } from './model';
 
@@ -58,6 +58,17 @@ export function normalizeTitle(title: string): string {
 export function decadeLabel(year: number): string | undefined {
   if (!Number.isInteger(year) || year < 1900 || year > 2099) return undefined;
   return `${Math.floor(year / 10) * 10}s`;
+}
+
+// Every word of the query must appear in the title, singer, an alias, a genre or the language.
+// Accents and case are ignored. Broken songs are never returned.
+export function searchSongs(songs: readonly Song[], query: string): Song[] {
+  const words = squash(fold(query)).split(' ').filter(Boolean);
+  return songs.filter((s) => {
+    if (s.status !== 'live') return false;
+    const haystack = squash(fold([s.title, s.artist, ...(s.aliases ?? []), ...s.genres, s.language].join(' ')));
+    return words.every((w) => haystack.includes(w));
+  });
 }
 
 export interface LibraryFilter {
