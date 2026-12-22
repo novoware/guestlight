@@ -4,7 +4,7 @@
 import { createRoom as newRoom, joinRoom, type Context } from '../core/commands';
 import type { Room } from '../core/model';
 import type { Auth } from '../ports/Auth';
-import type { CreatedRoom, RoomCommand, RoomSync } from '../ports/RoomSync';
+import { NotAllowedToHostError, type CreatedRoom, type RoomCommand, type RoomSync } from '../ports/RoomSync';
 
 export interface MemoryRoomSync extends RoomSync {
   get(code: string): Room | undefined;
@@ -12,7 +12,10 @@ export interface MemoryRoomSync extends RoomSync {
   clock: { now: number };
 }
 
-export function createMemoryRoomSync(auth: Auth, options: { start?: number; now?: () => number } = {}): MemoryRoomSync {
+export function createMemoryRoomSync(
+  auth: Auth,
+  options: { start?: number; now?: () => number; canHost?: boolean } = {},
+): MemoryRoomSync {
   const rooms = new Map<string, Room>();
   const listeners = new Map<string, Set<(room: Room | null) => void>>();
   const clock = { now: options.start ?? 1_000_000 };
@@ -32,6 +35,7 @@ export function createMemoryRoomSync(auth: Auth, options: { start?: number; now?
     async createRoom(): Promise<CreatedRoom> {
       const user = auth.current();
       if (!user?.isHost) throw new Error('Only a host signed in with Google can create a room');
+      if (options.canHost === false) throw new NotAllowedToHostError();
       const code = 'BCDF';
       const room = newRoom(code, user.uid, ctx());
       rooms.set(code, room);

@@ -8,7 +8,7 @@ import { createFirebaseAuth } from '../src/adapters/firebase-auth';
 import { EMULATOR_CONFIG, createFirebase, type FirebaseHandles } from '../src/adapters/firebase-app';
 import { createFirestoreRoomSync } from '../src/adapters/firestore-room';
 import { isValidJoinKey, isValidRoomCode } from '../src/core/roomCode';
-import type { RoomSync } from '../src/ports/RoomSync';
+import { NotAllowedToHostError, type RoomSync } from '../src/ports/RoomSync';
 
 const opened: FirebaseHandles[] = [];
 let appCount = 0;
@@ -22,10 +22,23 @@ function client(random?: (max: number) => number) {
   return { fb, auth, sync };
 }
 
-// The Auth emulator accepts a JSON string as a Google ID token.
-async function signInAsHost(c: ReturnType<typeof client>, sub = 'host-1') {
+// The owner puts a host on the list by hand in the Firebase console. The emulator's REST API
+// with the "owner" bearer token does the same thing, skipping the security rules.
+async function allowHost(uid: string, enabled = true) {
+  const res = await fetch(`http://127.0.0.1:8080/v1/projects/demo-guestlight/databases/(default)/documents/hosts/${uid}`, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { enabled: { booleanValue: enabled } } }),
+  });
+  if (!res.ok) throw new Error(`could not add the host: ${res.status}`);
+}
+
+// The Auth emulator accepts a JSON string as a Google ID token. By default the account is also
+// put on the list of hosts; pass listed: false to test someone who is not.
+async function signInAsHost(c: ReturnType<typeof client>, sub = 'host-1', listed = true) {
   const token = JSON.stringify({ sub, email: `${sub}@example.com`, email_verified: true });
   await signInWithCredential(c.fb.auth, GoogleAuthProvider.credential(token));
+  if (listed) await allowHost(c.auth.current()!.uid);
 }
 
 async function newParty() {
@@ -84,6 +97,24 @@ describe('creating a room', () => {
     const { host, code, joinKey } = await newParty();
     const seen = await waitForRoom(host.sync, code, (r) => r !== null);
     expect(JSON.stringify(seen)).not.toContain(joinKey);
+  });
+
+  it('tells a Google account that is not on the list, without retrying codes', async () => {
+    const stranger = client();
+    await signInAsHost(stranger, 'stranger', false);
+    await expect(stranger.sync.createRoom()).rejects.toBeInstanceOf(NotAllowedToHostError);
+  });
+
+  it('works for the same account once the owner adds it, and not after it is switched off', async () => {
+    const sam = client();
+    await signInAsHost(sam, 'sam', false);
+    await expect(sam.sync.createRoom()).rejects.toBeInstanceOf(NotAllowedToHostError);
+
+    await allowHost(sam.auth.current()!.uid);
+    await expect(sam.sync.createRoom()).resolves.toMatchObject({ room: { hostUid: sam.auth.current()!.uid } });
+
+    await allowHost(sam.auth.current()!.uid, false);
+    await expect(sam.sync.createRoom()).rejects.toBeInstanceOf(NotAllowedToHostError);
   });
 
   it('refuses a guest who is not signed in with Google', async () => {

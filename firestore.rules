@@ -10,7 +10,8 @@ rules_version = '2';
 // the singer of the song playing now (and nobody else) may ask Stage to skip it.
 //
 // Documents:
-//   codes/{code}                   claim on a room code (host only, Google sign-in)
+//   hosts/{uid}                    who may host: made by hand in the console, one per host
+//   codes/{code}                   claim on a room code (listed hosts only)
 //   rooms/{code}                   the live room: Now Playing, singers, settings
 //   rooms/{code}/members/{uid}     proof that a guest presented the join key
 //   rooms/{code}/private/keys      the join key's SHA-256 (host only)
@@ -28,6 +29,19 @@ service cloud.firestore {
       return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
+    function hostPath(uid) {
+      return /databases/$(database)/documents/hosts/$(uid);
+    }
+
+    // Only Google users the owner has put on the list (a document hosts/{their uid} with
+    // enabled == true, made by hand in the Firebase console) may create a party. Anyone else can
+    // still sign in, but cannot claim a code or make a room.
+    function isHost() {
+      return isGoogle()
+        && exists(hostPath(request.auth.uid))
+        && get(hostPath(request.auth.uid)).data.get('enabled', false) == true;
+    }
+
     function roomPath(code) {
       return /databases/$(database)/documents/rooms/$(code);
     }
@@ -40,11 +54,20 @@ service cloud.firestore {
       return signedIn() && get(roomPath(code)).data.hostUid == request.auth.uid;
     }
 
+    // ---- Who may host -----------------------------------------------------------------
+
+    match /hosts/{uid} {
+      // A user may read their own entry (Stage checks it to give a clear message). Nobody can
+      // list it, read anyone else's, or write it from a client: the owner edits it in the console.
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
     // ---- Room codes -------------------------------------------------------------------
 
     match /codes/{code} {
       // Claiming a code that exists is an update, which is denied: that is how collisions show up.
-      allow create: if isGoogle()
+      allow create: if isHost()
         && code.matches('^[BCDFGHJKLMNPQRSTVWXZ]{4}$')
         && request.resource.data.keys().hasOnly(['hostUid', 'expiresAt'])
         && request.resource.data.hostUid == request.auth.uid
@@ -62,7 +85,7 @@ service cloud.firestore {
                 && !(request.auth.uid in resource.data.banned)));
 
       // The room, its code claim and its key hash are written in one batch.
-      allow create: if isGoogle()
+      allow create: if isHost()
         && request.resource.data.code == code
         && request.resource.data.hostUid == request.auth.uid
         && request.resource.data.rev == 0
@@ -140,7 +163,7 @@ service cloud.firestore {
 
       match /private/{doc} {
         allow read: if isHostOf(code);
-        allow create: if isGoogle()
+        allow create: if isHost()
           && request.resource.data.keys().hasOnly(['keyHash'])
           && request.resource.data.keyHash is string
           && request.resource.data.keyHash.size() == 64
