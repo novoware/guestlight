@@ -7,9 +7,20 @@ import { createFirebaseAuth } from './adapters/firebase-auth';
 import { createFirestoreRoomSync } from './adapters/firestore-room';
 import { createStaticLibrary } from './adapters/static-library';
 import { createYouTubePlayer } from './adapters/yt-player';
-import type { LibrarySnapshot } from './ports/LibraryStore';
+import type { LibrarySnapshot, LibraryStore } from './ports/LibraryStore';
 import starter from './data/starter-library.json';
 import type { Ports } from './ui/ports';
+
+// The fixture library for end-to-end runs. Imported lazily, and only when __E2E__ is true, so it
+// is not in the production bundle.
+function createE2eLibrary(): LibraryStore {
+  return {
+    async load() {
+      const fixture = (await import('./data/e2e-library.json')).default as unknown as LibrarySnapshot;
+      return createStaticLibrary(fixture).load();
+    },
+  };
+}
 
 let ports: Ports | undefined;
 
@@ -20,10 +31,16 @@ export function getPorts(): Ports {
   ports = {
     auth,
     sync: createFirestoreRoomSync({ db: firebase.db, auth }),
-    library: createStaticLibrary(starter as unknown as LibrarySnapshot),
-    // VITE_FAKE_PLAYER=true swaps YouTube for a scriptable player, for end-to-end tests.
-    createPlayer: (container) =>
-      import.meta.env['VITE_FAKE_PLAYER'] === 'true' ? createFakePlayer() : createYouTubePlayer(container),
+    library: __E2E__ ? createE2eLibrary() : createStaticLibrary(starter as unknown as LibrarySnapshot),
+    createPlayer: (container) => {
+      if (__E2E__) {
+        // The end-to-end build swaps YouTube for a scripted player the test can reach.
+        const fake = createFakePlayer();
+        window.__guestlightPlayer = fake;
+        return fake;
+      }
+      return createYouTubePlayer(container);
+    },
   };
   return ports;
 }

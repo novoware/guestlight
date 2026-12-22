@@ -1,0 +1,222 @@
+{
+ "version": 1,
+ "lists": [],
+ "songs": [
+  {
+   "id": "e2eQueen0001",
+   "title": "Bohemian Rhapsody",
+   "artist": "Queen",
+   "artistKey": "queen",
+   "language": "English",
+   "genres": [
+    "Rock"
+   ],
+   "decade": "1970s",
+   "vocal": "group",
+   "durationSec": 200,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eHalo00001",
+   "title": "Halo",
+   "artist": "Beyoncé",
+   "artistKey": "beyonce",
+   "language": "English",
+   "genres": [
+    "Pop"
+   ],
+   "decade": "2000s",
+   "vocal": "female",
+   "durationSec": 210,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eSweetCar1",
+   "title": "Sweet Caroline",
+   "artist": "Neil Diamond",
+   "artistKey": "neil diamond",
+   "language": "English",
+   "genres": [
+    "Pop"
+   ],
+   "decade": "1960s",
+   "vocal": "male",
+   "durationSec": 190,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eShallow01",
+   "title": "Shallow",
+   "artist": "Lady Gaga",
+   "artistKey": "lady gaga",
+   "language": "English",
+   "genres": [
+    "Pop"
+   ],
+   "decade": "2010s",
+   "vocal": "duet",
+   "durationSec": 215,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eDancing01",
+   "title": "Dancing Queen",
+   "artist": "ABBA",
+   "artistKey": "abba",
+   "language": "English",
+   "genres": [
+    "Disco"
+   ],
+   "decade": "1970s",
+   "vocal": "group",
+   "durationSec": 230,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eIkaw00001",
+   "title": "Ikaw",
+   "artist": "Yeng Constantino",
+   "artistKey": "yeng constantino",
+   "language": "Tagalog",
+   "genres": [
+    "OPM"
+   ],
+   "decade": "2000s",
+   "vocal": "female",
+   "durationSec": 250,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eTorete001",
+   "title": "Torete",
+   "artist": "Moonstar88",
+   "artistKey": "moonstar88",
+   "language": "Tagalog",
+   "genres": [
+    "OPM"
+   ],
+   "decade": "2000s",
+   "vocal": "group",
+   "durationSec": 240,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eNarda0001",
+   "title": "Narda",
+   "artist": "Kamikazee",
+   "artistKey": "kamikazee",
+   "language": "Tagalog",
+   "genres": [
+    "OPM"
+   ],
+   "decade": "2000s",
+   "vocal": "male",
+   "durationSec": 245,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eDespacit1",
+   "title": "Despacito",
+   "artist": "Luis Fonsi",
+   "artistKey": "luis fonsi",
+   "language": "Spanish",
+   "genres": [
+    "Latin"
+   ],
+   "decade": "2010s",
+   "vocal": "male",
+   "durationSec": 235,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eGangnam01",
+   "title": "Gangnam Style",
+   "artist": "PSY",
+   "artistKey": "psy",
+   "language": "Korean",
+   "genres": [
+    "K-pop"
+   ],
+   "decade": "2010s",
+   "vocal": "male",
+   "durationSec": 250,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eLemon0001",
+   "title": "Lemon",
+   "artist": "Kenshi Yonezu",
+   "artistKey": "kenshi yonezu",
+   "language": "Japanese",
+   "genres": [
+    "J-pop"
+   ],
+   "decade": "2010s",
+   "vocal": "male",
+   "durationSec": 255,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  },
+  {
+   "id": "e2eCountry01",
+   "title": "Take Me Home, Country Roads",
+   "artist": "John Denver",
+   "artistKey": "john denver",
+   "language": "English",
+   "genres": [
+    "Country"
+   ],
+   "decade": "1970s",
+   "vocal": "male",
+   "durationSec": 195,
+   "channel": "E2E Karaoke",
+   "addedAt": 0,
+   "addedBy": "host",
+   "status": "live",
+   "refreshedAt": 4102444800000
+  }
+ ]
+}

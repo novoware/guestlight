@@ -68,4 +68,16 @@ for (const name of ['Stage', 'Remote']) {
   }
 }
 
+// The end-to-end test hooks must never ship: no scripted player global, no fixture library.
+import { readdirSync } from 'node:fs';
+const jsFiles = readdirSync('dist/assets').filter((f) => f.endsWith('.js'));
+for (const marker of ['__guestlightPlayer', 'E2E Karaoke']) {
+  const hit = jsFiles.find((f) => readFileSync(`dist/assets/${f}`, 'utf8').includes(marker));
+  if (hit) {
+    console.log(`FAIL test-only code "${marker}" is in the production bundle (${hit})`);
+    failed = true;
+  }
+}
+if (!failed) console.log('ok   no end-to-end test hooks in the production bundle');
+
 process.exit(failed ? 1 : 0);
