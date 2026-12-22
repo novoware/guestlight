@@ -86,6 +86,7 @@ export interface Room {
   control: ControlCommand | null;
   settings: RoomSettings;
   banned: string[];
+  started: boolean; // Stage's Start the party was pressed; Remote shows "waiting for the host" until then
   rev: number; // +1 on every change
   expiresAt: number; // 12 h after last activity
 }
