@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useAuthStore } from '../hooks/stores';
 import type { JoinError } from '../../ports/RoomSync';
 import { usePorts } from '../ports';
 import { AVATARS, MAX_NAME, loadProfile, saveProfile } from './profile';
@@ -12,7 +13,8 @@ const MESSAGES: Record<JoinError, string> = {
 };
 
 export function JoinForm({ code, joinKey, onJoined }: { code: string; joinKey: string | null; onJoined: () => void }) {
-  const { sync } = usePorts();
+  const { sync, auth } = usePorts();
+  const isHost = useAuthStore((st) => st.user?.isHost === true);
   const [profile, setProfile] = useState(loadProfile);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,6 +70,21 @@ export function JoinForm({ code, joinKey, onJoined }: { code: string; joinKey: s
         </button>
         {error && <p role="alert">{error}</p>}
       </form>
+      {!isHost && (
+        <p className="host-signin">
+          Hosting this party?{' '}
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setError(null);
+              auth.signInHost().catch((e: unknown) => setError(e instanceof Error ? e.message : 'Sign-in failed'));
+            }}
+          >
+            Sign in with Google
+          </button>
+        </p>
+      )}
     </main>
   );
 }

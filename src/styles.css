@@ -276,3 +276,15 @@ a {
   gap: 0.5rem;
   justify-content: center;
 }
+.remote button.link {
+  background: none;
+  border: 0;
+  min-height: 0;
+  padding: 0;
+  color: #ffd166;
+  text-decoration: underline;
+}
+.host-signin {
+  margin-top: 1.5rem;
+  text-align: center;
+}
