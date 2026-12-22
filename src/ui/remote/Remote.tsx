@@ -31,6 +31,7 @@ export default function Remote() {
   const status = useRoomStore((s) => s.status);
   const [attempt, setAttempt] = useState(0); // bumped after joining, to listen to the room again
   const signingIn = useRef(false);
+  const wasIn = useRef(false); // true once this phone has been inside the party
 
   useEffect(() => connectAuth(auth), [auth]);
   useEffect(() => {
@@ -50,6 +51,16 @@ export default function Remote() {
       <main className="remote" data-testid="remote">
         <h1>GuestLight</h1>
         <p role="alert">That party link does not look right. Scan the QR code on the TV again.</p>
+        <UpdatePrompt />
+      </main>
+    );
+  }
+  if (room && user?.uid && room.singers[user.uid]) wasIn.current = true;
+  if (!room && wasIn.current && status !== 'idle' && status !== 'loading') {
+    return (
+      <main className="remote" data-testid="remote">
+        <h1>This party has ended</h1>
+        <p>Thanks for singing!</p>
         <UpdatePrompt />
       </main>
     );

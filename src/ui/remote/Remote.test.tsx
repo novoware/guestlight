@@ -139,6 +139,49 @@ describe('joining', () => {
   });
 });
 
+describe('the host on their phone', () => {
+  it('can sign in with Google from the join screen to get host controls', async () => {
+    const { sync, auth } = setup({ room: withGuests('mia:vidQueen') });
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: /sign in with google/i }));
+    await flush();
+    expect(auth.current()).toEqual({ uid: 'host', isHost: true });
+    // Now the room opens as the host's: join as a singer to add songs, and the controls are there.
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Host' } });
+    expect(screen.queryByRole('button', { name: /sign in with google/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    await flush();
+    const started = startNext(sync.get('BCDF')!, { uid: 'host', isHost: true }, ctx());
+    if (!started.ok) throw new Error(started.error);
+    act(() => sync.set({ ...started.room, now: { ...started.room.now!, state: 'playing' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    expect(screen.getByRole('group', { name: 'Host controls' })).toBeInTheDocument();
+  });
+
+  it('says so when Google sign-in does not work', async () => {
+    const { auth } = setup();
+    vi.spyOn(auth, 'signInHost').mockRejectedValue(new Error('popup closed'));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: /sign in with google/i }));
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent('popup closed');
+  });
+});
+
+describe('when the party ends', () => {
+  it('tells a guest who was in it, instead of showing the join screen again', async () => {
+    const { sync } = setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo') });
+    await flush();
+    expect(screen.getByRole('tab', { name: 'Find' })).toBeInTheDocument();
+    await act(async () => {
+      await sync.endRoom('BCDF');
+    });
+    await flush();
+    expect(screen.getByRole('heading', { name: 'This party has ended' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument();
+  });
+});
+
 describe('waiting for the host', () => {
   it('says so until Stage starts the party, and still lets guests add songs', async () => {
     const { sync } = setup();

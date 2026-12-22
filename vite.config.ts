@@ -7,7 +7,10 @@ import { VitePWA } from 'vite-plugin-pwa';
 // GitHub Pages serves the site at /guestlight/.
 const base = '/guestlight/';
 
-export default defineConfig({
+// `vite build --mode e2e` is the build Playwright drives: emulators, a scripted player and a small
+// fixture library. __E2E__ is a constant, so none of that is in the production bundle.
+export default defineConfig(({ mode }) => ({
+  define: { __E2E__: JSON.stringify(mode === 'e2e') },
   base,
   build: { manifest: true },
   plugins: [
@@ -45,4 +48,4 @@ export default defineConfig({
     setupFiles: ['src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },
-});
+}));

@@ -57,7 +57,7 @@ npm run typecheck    # tsc --noEmit
 npm test             # Vitest unit tests
 npm run build        # typecheck + production build into dist/
 npm run test:size    # after build: size budget and Studio-not-in-Stage/Remote check
-npm run test:e2e     # Playwright (builds, serves dist/, TV and mobile viewports)
+npm run test:e2e     # Playwright against the emulators: builds in e2e mode, runs the whole-party test; needs the emulator ports free
 npm run emulators    # Firebase Emulator Suite (project demo-guestlight); needs JDK 25+
 npm run test:emulator # security-rules and room-sync tests against the emulators (starts and stops them)
 ```
