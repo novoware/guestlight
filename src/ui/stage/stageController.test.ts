@@ -3,7 +3,7 @@ import type { Room } from '../../core/model';
 import { createFakePlayer, type FakePlayer } from '../../adapters/fake-player';
 import { createFakeAuth } from '../../test/fakeAuth';
 import { createMemoryRoomSync, type MemoryRoomSync } from '../../test/memoryRoom';
-import { StageController } from './stageController';
+import { ENDED_CONFIRM_MS, StageController } from './stageController';
 
 const HOST = { uid: 'host', isHost: true };
 const A = { uid: 'A', isHost: false };
@@ -13,6 +13,7 @@ let sync: MemoryRoomSync;
 let player: FakePlayer;
 let controller: StageController;
 let code: string;
+let durations: Record<string, number> = {}; // known song lengths, by video id (none by default)
 let n = 0;
 const ctx = (): Context => ({ now: sync.clock.now, newId: () => `q${++n}` });
 
@@ -50,6 +51,7 @@ async function startController(p: FakePlayer = player) {
     code,
     player: p,
     now: () => sync.clock.now,
+    durationSec: (item) => durations[item.songId],
     schedule: (fn, ms) => {
       const id = setTimeout(fn, ms);
       return () => clearTimeout(id);
@@ -66,6 +68,7 @@ async function startController(p: FakePlayer = player) {
 beforeEach(async () => {
   vi.useFakeTimers();
   n = 0;
+  durations = {};
   const auth = createFakeAuth(HOST);
   sync = createMemoryRoomSync(auth);
   player = createFakePlayer();
@@ -360,5 +363,95 @@ describe('dispose', () => {
     await advance(60_000);
     expect(room().now).toMatchObject({ state: 'next-up' });
     expect(player.loads).toEqual([]);
+  });
+});
+
+describe('ads that look like the song ending', () => {
+  beforeEach(() => {
+    durations = { v1: 200, v2: 180 };
+  });
+  const queued = () => room().queue.map((q) => q.songId);
+
+  async function startFirstSong() {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000); // the Next up card, then v1 plays
+  }
+
+  it('ignores an ended event that arrives early when the video carries on playing', async () => {
+    await startFirstSong();
+    player.position = 15; // an ad of 15 seconds just finished
+    player.emit.ended();
+    await advance(1_000);
+    player.emit.playing(); // the song itself starts
+    await advance(ENDED_CONFIRM_MS * 2);
+    expect(queued()).toEqual(['v1', 'v2']);
+    expect(player.loads).toEqual([{ videoId: 'v1', startSec: 0 }]); // not reloaded, not replaced
+  });
+
+  it('still ends the song at its real end afterwards', async () => {
+    await startFirstSong();
+    player.position = 15;
+    player.emit.ended();
+    player.emit.playing();
+    await advance(1_000);
+    player.position = 199;
+    player.emit.ended();
+    await advance(0);
+    expect(queued()).toEqual(['v2']);
+    expect(room().history.map((h) => h.songId)).toEqual(['v1']);
+  });
+
+  it('counts buffering after an early ended as the video carrying on', async () => {
+    await startFirstSong();
+    player.position = 15;
+    player.emit.ended();
+    await advance(500);
+    player.emit.buffering();
+    await advance(ENDED_CONFIRM_MS);
+    expect(queued()).toEqual(['v1', 'v2']);
+  });
+
+  it('moves on if nothing plays after an early ended, since the video really stopped', async () => {
+    await startFirstSong();
+    player.position = 40;
+    player.emit.ended();
+    await advance(ENDED_CONFIRM_MS - 100);
+    expect(queued()).toEqual(['v1', 'v2']); // still waiting
+    await advance(200);
+    expect(queued()).toEqual(['v2']);
+  });
+
+  it('accepts an ended at the real end at once, within a few seconds of the length', async () => {
+    await startFirstSong();
+    player.position = 195;
+    player.emit.ended();
+    await advance(0);
+    expect(queued()).toEqual(['v2']);
+  });
+
+  it('does not let a late check end the next song after the host skipped', async () => {
+    await startFirstSong();
+    player.position = 15;
+    player.emit.ended();
+    await advance(1_000);
+    change((r) => {
+      const res = sendControl(r, HOST, { cmd: 'skip' }, ctx());
+      if (!res.ok) throw new Error(res.error);
+      return res.room;
+    });
+    await advance(0);
+    expect(queued()).toEqual(['v2']);
+    await advance(5_000 + ENDED_CONFIRM_MS * 2); // v2 plays through the old check's deadline
+    expect(queued()).toEqual(['v2']);
+  });
+
+  it('keeps the old behavior for a song whose length is not known', async () => {
+    durations = {};
+    await startFirstSong();
+    player.position = 15;
+    player.emit.ended();
+    await advance(0);
+    expect(queued()).toEqual(['v2']);
   });
 });

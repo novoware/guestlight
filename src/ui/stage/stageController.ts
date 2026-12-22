@@ -4,12 +4,17 @@
 // browser or a YouTube player.
 
 import { applyControl, beginPlaying, clearNow, skip, songEnded, startNext, type Context, type Result } from '../../core/commands';
-import type { Actor, Room } from '../../core/model';
+import type { Actor, QueueItem, Room } from '../../core/model';
 import { desiredPlayback, nextStageAction } from '../../core/stage';
 import type { Player } from '../../ports/Player';
 import type { RoomSync } from '../../ports/RoomSync';
 
 export const STALL_MS = 20_000;
+// YouTube can report "ended" when an ad finishes, with the song still to come. An ended that
+// arrives this far (seconds) before the song's known end is not believed at once.
+export const ENDED_SLACK_SEC = 10;
+// How long to wait for the video to carry on before believing an early "ended".
+export const ENDED_CONFIRM_MS = 6_000;
 const RETRY_MS = 2_000;
 
 export interface StageStatus {
@@ -21,6 +26,9 @@ export interface StageControllerDeps {
   code: string;
   player: Player;
   now: () => number;
+  // How long the song is, when known (library songs and pasted links). Used to tell an ad ending
+  // from the song ending.
+  durationSec?: (item: QueueItem) => number | undefined;
   // Calls fn after ms; returns a function that cancels it.
   schedule: (fn: () => void, ms: number) => () => void;
 }
@@ -40,6 +48,7 @@ export class StageController {
   private dirty = false; // the room changed while a command was being written
   private cancelWake: (() => void) | null = null;
   private cancelWatchdog: (() => void) | null = null;
+  private cancelEndedCheck: (() => void) | null = null;
   private readonly reloaded = new Set<string>();
   private readonly finished = new Set<string>();
   private readonly listeners = new Set<(status: StageStatus) => void>();
@@ -49,11 +58,15 @@ export class StageController {
   constructor(private readonly deps: StageControllerDeps) {
     this.stopPlayerEvents = deps.player.subscribe({
       onPlaying: () => {
+        this.clearEndedCheck(); // the video carried on: that "ended" was an ad
         this.clearWatchdog();
         this.setAutoplayBlocked(false);
       },
-      onBuffering: () => this.startWatchdog(),
-      onEnded: () => this.finishCurrent(songEnded),
+      onBuffering: () => {
+        this.clearEndedCheck();
+        this.startWatchdog();
+      },
+      onEnded: () => this.onPlayerEnded(),
       onError: () => this.finishCurrent(skip),
       onAutoplayBlocked: () => this.setAutoplayBlocked(true),
     });
@@ -82,6 +95,7 @@ export class StageController {
     this.disposed = true;
     this.cancelWake?.();
     this.clearWatchdog();
+    this.clearEndedCheck();
     this.stopPlayerEvents();
     this.listeners.clear();
   }
@@ -142,6 +156,7 @@ export class StageController {
 
     if (this.loadedItemId !== want.item.id) {
       this.loadedItemId = want.item.id;
+      this.clearEndedCheck();
       this.lastMark = markOf(room);
       this.paused = want.paused;
       player.load(want.item.songId, want.startSec);
@@ -166,12 +181,35 @@ export class StageController {
     }
   }
 
+  // The player says the video ended. Believe it at once when it is near the song's known end.
+  // Far from the end it is probably an ad finishing, so wait: if the video plays or buffers again
+  // it was an ad; if nothing happens, the video really stopped and the song is over.
+  private onPlayerEnded(): void {
+    const item = this.room?.queue[0];
+    const total = item && item.id === this.loadedItemId ? this.deps.durationSec?.(item) : undefined;
+    if (total === undefined || total <= 0 || this.deps.player.positionSec() >= total - ENDED_SLACK_SEC) {
+      this.finishCurrent(songEnded);
+      return;
+    }
+    this.clearEndedCheck();
+    this.cancelEndedCheck = this.deps.schedule(() => {
+      this.cancelEndedCheck = null;
+      this.finishCurrent(songEnded);
+    }, ENDED_CONFIRM_MS);
+  }
+
+  private clearEndedCheck(): void {
+    this.cancelEndedCheck?.();
+    this.cancelEndedCheck = null;
+  }
+
   // The song on screen ended, or could not play. Written once per song.
   private finishCurrent(command: Command): void {
     const now = this.room?.now;
     if (!now || now.state === 'next-up' || now.itemId !== this.loadedItemId) return;
     if (this.finished.has(now.itemId)) return;
     this.finished.add(now.itemId);
+    this.clearEndedCheck();
     this.clearWatchdog();
     this.run(command);
   }
