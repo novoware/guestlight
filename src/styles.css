@@ -293,3 +293,12 @@ a {
 .stage .avatar {
   font-size: 1.15em;
 }
+
+.stage-log ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.8rem;
+  max-height: 14rem;
+  overflow: hidden;
+}

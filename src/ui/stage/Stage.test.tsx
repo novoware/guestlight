@@ -323,6 +323,34 @@ describe('playing songs', () => {
   });
 });
 
+describe('the player log (/stage?debug=1)', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'));
+
+  it('is hidden normally', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    expect(screen.queryByLabelText('Player log')).not.toBeInTheDocument();
+  });
+
+  it('lists what the player said when the address has ?debug=1, in the side rail', async () => {
+    window.history.replaceState({}, '', '/?debug=1');
+    const { sync, player } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    player.position = 12;
+    act(() => player.emit.playing());
+    const log = screen.getByLabelText('Player log');
+    expect(log).toHaveTextContent('load vidHalo');
+    expect(log).toHaveTextContent('playing at 12s');
+    expect(screen.getByTestId('player-frame').contains(log)).toBe(false); // never over the player
+  });
+});
+
 describe('telling the phones the party has started', () => {
   it('marks the room as started when the host presses Start the party', async () => {
     const { sync } = setup();
