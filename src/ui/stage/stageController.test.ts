@@ -299,7 +299,7 @@ describe('a stuck video (watchdog)', () => {
 
   it('waits out a long ad without reloading the video, which would restart the ad', async () => {
     await playing();
-    await advance(90_000); // a long ad: YouTube says nothing for a minute and a half
+    await advance(7 * 60_000); // a seven-minute ad: YouTube says nothing at all
     expect(player.loads).toEqual([{ videoId: 'v1', startSec: 0 }]);
     expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
     player.emit.playing(); // the song starts after the ad
@@ -307,7 +307,7 @@ describe('a stuck video (watchdog)', () => {
     expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
   });
 
-  it('gives up on a video that shows no sign of playing for two minutes, and skips it', async () => {
+  it('gives up on a video that shows no sign of playing for ten minutes, and skips it', async () => {
     await playing();
     await advance(STALL_MS - 100);
     expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
@@ -340,6 +340,58 @@ describe('autoplay blocked', () => {
     expect(player.state).toBe('playing');
     expect(controller.status.autoplayBlocked).toBe(false);
     expect(seen).toEqual([true, false]);
+  });
+
+  it('waits for the tap and does not skip the song, however long it takes', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    player.emit.buffering();
+    player.emit.autoplayBlocked(); // the browser refused to start the video
+    await advance(STALL_MS * 3); // nobody taps for six minutes
+    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
+    expect(controller.status.autoplayBlocked).toBe(true);
+    expect(controller.log.at(-1)!.text).toBe('autoplay blocked');
+  });
+
+  it('plays after the tap, and still gives up on a video that then shows no sign of playing', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    player.emit.autoplayBlocked();
+    await advance(60_000);
+    controller.resumePlayback();
+    expect(controller.log.at(-1)!.text).toBe('tap to resume');
+    player.emit.playing();
+    await advance(STALL_MS * 2);
+    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']); // playing, so no watchdog
+
+    // A second song that is tapped but never plays is skipped as before.
+    player.position = 199;
+    player.emit.ended();
+    await advance(5_000);
+    player.emit.autoplayBlocked();
+    controller.resumePlayback();
+    await advance(STALL_MS + 100);
+    expect(room().queue).toHaveLength(0);
+  });
+
+  it('forgets the block when the next song loads, so it does not hide a real stall', async () => {
+    durations = { v1: 200, v2: 180 };
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    player.emit.autoplayBlocked();
+    change((r) => {
+      const res = sendControl(r, HOST, { cmd: 'skip' }, ctx());
+      if (!res.ok) throw new Error(res.error);
+      return res.room;
+    });
+    await advance(100); // the skip is applied and v2's Next up card starts
+    await advance(6_000); // the card ends and v2 loads
+    expect(controller.status.autoplayBlocked).toBe(false);
+    await advance(STALL_MS + 100); // v2 never plays and nobody was blocked: skipped
+    expect(room().queue).toHaveLength(0);
   });
 });
 

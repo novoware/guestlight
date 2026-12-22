@@ -10,9 +10,10 @@ import type { Player } from '../../ports/Player';
 import type { RoomSync } from '../../ports/RoomSync';
 
 // A video that shows no sign of playing for this long is given up on and skipped. It is long
-// because an ad is silent to us: YouTube sends no "playing" while a pod of ads runs, and reloading
-// the video would only restart the ad. Videos that cannot play report an error at once instead.
-export const STALL_MS = 120_000;
+// because an ad is silent to us: YouTube sends no "playing" while ads run, and a real one lasted
+// 7 minutes. Reloading would only restart the ad. A video that cannot play reports an error at
+// once instead, and the host can always press Skip.
+export const STALL_MS = 600_000;
 // YouTube can report "ended" when an ad finishes, with the song still to come. An ended that
 // arrives this far (seconds) before the song's known end is not believed at once.
 export const ENDED_SLACK_SEC = 10;
@@ -87,6 +88,7 @@ export class StageController {
       },
       onAutoplayBlocked: () => {
         this.note('autoplay blocked');
+        this.clearWatchdog(); // waiting for a tap is not a stall
         this.setAutoplayBlocked(true);
       },
     });
@@ -123,8 +125,10 @@ export class StageController {
 
   // The "tap to resume" button, shown when the browser blocked autoplay.
   resumePlayback(): void {
+    this.note('tap to resume');
     this.deps.player.resume();
     this.setAutoplayBlocked(false);
+    if (this.loadedItemId) this.startWatchdog(); // if it still does not play, the usual limit applies
   }
 
   dispose(): void {
@@ -196,6 +200,7 @@ export class StageController {
       this.loadedAt = this.deps.now();
       this.note(`load ${want.item.songId}${want.startSec > 0 ? ` from ${Math.round(want.startSec)}s` : ''}`);
       this.clearEndedCheck();
+      this.setAutoplayBlocked(false); // a block belongs to the song it happened on
       this.lastMark = markOf(room);
       this.paused = want.paused;
       player.load(want.item.songId, want.startSec);
@@ -260,7 +265,7 @@ export class StageController {
   // If the video shows no sign of playing for STALL_MS and has not reported an error, give up and
   // skip it. No reload: that would restart an ad, and an ad looks the same as a stall from here.
   private startWatchdog(): void {
-    if (this.cancelWatchdog) return;
+    if (this.cancelWatchdog || this.status.autoplayBlocked) return; // a blocked video waits for its tap
     this.cancelWatchdog = this.deps.schedule(() => {
       this.cancelWatchdog = null;
       const item = this.room?.queue[0];
