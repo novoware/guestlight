@@ -209,6 +209,8 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
 
   const joinUrl = new URL(`${import.meta.env.BASE_URL}${joinPath(session.code, session.joinKey)}`, window.location.origin).href;
   const nameOf = (uid: string) => room.singers[uid]?.name ?? 'Someone';
+  // The icon they picked on their phone. Decorative: the name already says who it is.
+  const iconOf = (uid: string) => room.singers[uid]?.avatar;
   const label = (item: Room['queue'][number]) => describeItem(item, songs);
   const nowItem = room.now ? room.queue[0] : undefined;
   const upNext = room.queue.slice(room.now ? 1 : 0);
@@ -237,7 +239,9 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
         {nowItem && room.now && (
           <section className="now-card" data-testid="now-card">
             <h2>{room.now.state === 'next-up' ? 'Next up' : room.now.state === 'paused' ? 'Paused' : 'Now singing'}</h2>
-            <p className="singer">{nameOf(nowItem.singerUid)}</p>
+            <p className="singer">
+              <span className="avatar" aria-hidden="true">{iconOf(nowItem.singerUid)}</span> {nameOf(nowItem.singerUid)}
+            </p>
             <p className="song">{label(nowItem).title}</p>
           </section>
         )}
@@ -256,7 +260,7 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
             <ol>
               {upNext.slice(0, 8).map((item) => (
                 <li key={item.id}>
-                  <strong>{nameOf(item.singerUid)}</strong> · {label(item).title}
+                  <span className="avatar" aria-hidden="true">{iconOf(item.singerUid)}</span> <strong>{nameOf(item.singerUid)}</strong> · {label(item).title}
                 </li>
               ))}
               {upNext.length > 8 && <li className="muted">and {upNext.length - 8} more</li>}

@@ -47,6 +47,9 @@ function setup(options: { signedIn?: boolean; canHost?: boolean } = {}) {
   return { auth, sync, player, createPlayer, ports, view };
 }
 
+// Each guest picked their own icon on their phone.
+const ICONS: Record<string, string> = { Leo: '🎸', Mia: '🥁' };
+
 // Guests join and queue songs, as other phones would.
 function queue(sync: ReturnType<typeof setup>['sync'], ...entries: string[]) {
   let room = sync.get('BCDF')!;
@@ -55,7 +58,7 @@ function queue(sync: ReturnType<typeof setup>['sync'], ...entries: string[]) {
     const [name, songId] = entry.split(':') as [string, string];
     const actor = { uid: name, isHost: false };
     if (!room.singers[name]) {
-      const j = joinRoom(room, name, { name, avatar: '🎤' }, ctx);
+      const j = joinRoom(room, name, { name, avatar: ICONS[name] ?? '🎤' }, ctx);
       if (j.ok) room = j.room;
     }
     const res = addSong(room, actor, { songId, source: 'library' }, ctx);
@@ -165,6 +168,18 @@ describe('the party screen', () => {
     expect(within(list).getByText('Mia')).toBeInTheDocument();
     expect(within(list).getByText(/Bohemian Rhapsody/)).toBeInTheDocument();
     expect(within(list).queryByText('Leo')).not.toBeInTheDocument();
+  });
+
+  it('shows each singer\'s icon from their phone beside their name, on the card and in the list', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen');
+    await startParty();
+    expect(screen.getByTestId('now-card')).toHaveTextContent('🎸');
+    expect(screen.getByTestId('now-card')).not.toHaveTextContent('🥁');
+    const mia = within(screen.getByRole('list')).getByText('Mia').closest('li')!;
+    expect(mia).toHaveTextContent('🥁');
+    expect(mia).not.toHaveTextContent('🎸');
   });
 
   it('invites guests to scan when nothing is queued', async () => {
