@@ -40,7 +40,7 @@ Put your keys in `.env.local`, which git ignores (copy `.env.local.example`). Ne
 npm install
 npm run dev        # http://localhost:5173/guestlight/
 npm test           # unit tests
-npm run test:e2e   # Playwright smoke tests
+npm run test:e2e   # Playwright: route tests plus a whole ten-song party, against the emulators
 npm run emulators  # Firebase emulators (needs JDK 25 or newer)
 npm run test:emulator  # security rules and room sync, against the emulators
 ```

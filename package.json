@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:size": "node scripts/check-bundle.mjs",
-    "test:e2e": "playwright test",
+    "test:e2e": "firebase emulators:exec --only firestore,auth --project demo-guestlight \"playwright test\"",
     "emulators": "firebase emulators:start --project demo-guestlight",
     "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-guestlight \"vitest run --config vitest.emulator.config.ts\"",
     "build:starter-library": "node --env-file=.env.local scripts/build-starter-library.mjs"
