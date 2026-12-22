@@ -347,6 +347,8 @@ describe('the player log (/stage?debug=1)', () => {
     const log = screen.getByLabelText('Player log');
     expect(log).toHaveTextContent('load vidHalo');
     expect(log).toHaveTextContent('playing at 12s');
+    // The newest line comes first, so it is never the one clipped off the bottom of the rail.
+    expect(within(log).getAllByRole('listitem')[0]).toHaveTextContent('playing at 12s');
     expect(screen.getByTestId('player-frame').contains(log)).toBe(false); // never over the player
   });
 });

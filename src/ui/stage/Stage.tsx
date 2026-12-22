@@ -274,9 +274,9 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
 
         {debug && (
           <section className="stage-log" aria-label="Player log">
-            <h2>Player log</h2>
+            <h2>Player log (newest first)</h2>
             <ol>
-              {log.map((line, i) => (
+              {[...log].reverse().map((line, i) => (
                 <li key={i}>
                   <span className="muted">+{line.sec}s</span> {line.text}
                 </li>
