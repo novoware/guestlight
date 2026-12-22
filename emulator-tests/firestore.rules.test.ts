@@ -3,7 +3,7 @@
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import {
   addSong,
   banGuest,
@@ -66,6 +66,13 @@ async function seed(r: Room = party(), opts: { members?: string[] } = {}) {
   });
 }
 
+// The owner adds a host in the Firebase console; rules never let a client do it.
+async function allowHost(uid = 'host', enabled = true) {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'hosts', uid), { enabled, note: 'test' });
+  });
+}
+
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-guestlight',
@@ -76,6 +83,7 @@ afterAll(() => env.cleanup());
 beforeEach(() => env.clearFirestore());
 
 describe('creating a room', () => {
+  beforeEach(() => allowHost());
   const newRoom = () => plain(createRoom(CODE, 'host', ctx(0)));
   const create = (db: ReturnType<typeof hostDb>, over: Partial<Record<'code' | 'room' | 'keys', unknown>> = {}) => {
     const batch = writeBatch(db);
@@ -506,5 +514,76 @@ describe('a singer ends their own song early', () => {
   it('still keeps pause and seek to the host', async () => {
     const paused = plain({ ...base, control: { cmd: 'pause', seq: base.rev + 1, by: 'g1' }, rev: base.rev + 1 });
     await assertFails(updateDoc(asG('g1'), paused));
+  });
+});
+
+describe('who may host', () => {
+  const batchFor = (db: ReturnType<typeof hostDb>, uid: string) => {
+    const r = plain(createRoom(CODE, uid, ctx(0)));
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'codes', CODE), { hostUid: uid, expiresAt: 5 });
+    batch.set(doc(db, 'rooms', CODE), r);
+    batch.set(doc(db, 'rooms', CODE, 'private', 'keys'), { keyHash: sha256(KEY) });
+    return batch.commit();
+  };
+  const googleDb = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'google.com' } }).firestore();
+
+  it('lets a Google user on the list create a party', async () => {
+    await allowHost('sam');
+    await assertSucceeds(batchFor(googleDb('sam'), 'sam'));
+  });
+
+  it('refuses a Google user who is not on the list', async () => {
+    await allowHost('sam'); // someone else is on the list; that does not help eve
+    await assertFails(batchFor(googleDb('eve'), 'eve'));
+    await assertSucceeds(batchFor(googleDb('sam'), 'sam')); // positive control
+  });
+
+  it('refuses a host who has been switched off, and works again when switched back on', async () => {
+    await allowHost('sam', false);
+    await assertFails(batchFor(googleDb('sam'), 'sam'));
+    await allowHost('sam', true);
+    await assertSucceeds(batchFor(googleDb('sam'), 'sam'));
+  });
+
+  it('refuses an anonymous guest even if a hosts document exists for their uid', async () => {
+    await allowHost('g1');
+    await assertFails(batchFor(guestDb('g1'), 'g1'));
+    await assertSucceeds(batchFor(googleDb('g1'), 'g1')); // the same uid with Google works
+  });
+
+  it('refuses a hosts document that does not say enabled: true', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'hosts', 'sam'), { enabled: 'yes' });
+      await setDoc(doc(c.firestore(), 'hosts', 'ann'), { note: 'no flag' });
+    });
+    await assertFails(batchFor(googleDb('sam'), 'sam'));
+    await assertFails(batchFor(googleDb('ann'), 'ann'));
+  });
+
+  it('refuses claiming a room code alone when not on the list', async () => {
+    await allowHost('sam');
+    const claim = (db: ReturnType<typeof hostDb>, uid: string) => setDoc(doc(db, 'codes', 'CCCC'), { hostUid: uid, expiresAt: 5 });
+    await assertFails(claim(googleDb('eve'), 'eve'));
+    await assertSucceeds(claim(googleDb('sam'), 'sam'));
+  });
+
+  it('lets a user read only their own hosts document, and nobody change it', async () => {
+    await allowHost('sam');
+    await allowHost('ann');
+    const sam = googleDb('sam');
+    await assertSucceeds(getDoc(doc(sam, 'hosts', 'sam')));
+    await assertFails(getDoc(doc(sam, 'hosts', 'ann')));
+    await assertFails(getDocs(collection(sam, 'hosts')));
+    await assertFails(getDoc(doc(anonymousDb(), 'hosts', 'sam')));
+    await assertFails(setDoc(doc(sam, 'hosts', 'sam'), { enabled: true }));
+    await assertFails(updateDoc(doc(sam, 'hosts', 'sam'), { enabled: false }));
+    await assertFails(deleteDoc(doc(sam, 'hosts', 'sam')));
+    await assertFails(setDoc(doc(googleDb('eve'), 'hosts', 'eve'), { enabled: true })); // cannot add themselves
+  });
+
+  it('does not touch a party that is already running', async () => {
+    await seed(); // host is not on the list here, but the room exists
+    await assertSucceeds(updateDoc(roomRef(hostDb()), plain(room(updateSettings(party(), HOST, { maxPerGuest: 3 }, ctx())))));
   });
 });
