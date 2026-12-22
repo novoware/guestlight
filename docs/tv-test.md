@@ -65,7 +65,7 @@ for Remote, ideally one iPhone and one Android. A fourth device is optional: it 
 | Which of the 30 songs did not play (error, blocked, wrong video)? | |
 | Any song that was the wrong version or had bad sound? | |
 | Did the TV browser go fullscreen? Did the screen stay awake? | |
-| Did any song show an ad? Did the song carry on after it, or jump to the next one? How long was the delay? | |
+| Did any song show an ad? Did the song carry on after it, or jump to the next one? How long was the ad? Open `/stage?debug=1` on the TV to see a log of what the player reported (it appears in the side rail); copy the lines if it went wrong. | |
 | Did adding songs feel slow with all three phones at once? | |
 | Anything that was hard to read from the sofa? | |
 | Did any phone show "The party is busy. Try again."? | |

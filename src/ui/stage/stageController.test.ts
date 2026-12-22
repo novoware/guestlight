@@ -3,7 +3,7 @@ import type { Room } from '../../core/model';
 import { createFakePlayer, type FakePlayer } from '../../adapters/fake-player';
 import { createFakeAuth } from '../../test/fakeAuth';
 import { createMemoryRoomSync, type MemoryRoomSync } from '../../test/memoryRoom';
-import { ENDED_CONFIRM_MS, StageController } from './stageController';
+import { ENDED_CONFIRM_MS, STALL_MS, StageController } from './stageController';
 
 const HOST = { uid: 'host', isHost: true };
 const A = { uid: 'A', isHost: false };
@@ -297,21 +297,24 @@ describe('a stuck video (watchdog)', () => {
     expect(room().queue).toHaveLength(2);
   });
 
-  it('reloads the video once after 20 seconds without playing, then skips it', async () => {
+  it('waits out a long ad without reloading the video, which would restart the ad', async () => {
     await playing();
-    player.position = 12;
-    await advance(19_900);
-    expect(player.loads).toHaveLength(1);
-    await advance(200);
-    expect(player.loads).toEqual([
-      { videoId: 'v1', startSec: 0 },
-      { videoId: 'v1', startSec: 12 },
-    ]);
-    expect(room().queue).toHaveLength(2);
+    await advance(90_000); // a long ad: YouTube says nothing for a minute and a half
+    expect(player.loads).toEqual([{ videoId: 'v1', startSec: 0 }]);
+    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
+    player.emit.playing(); // the song starts after the ad
+    await advance(STALL_MS * 2);
+    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
+  });
 
-    await advance(20_100);
+  it('gives up on a video that shows no sign of playing for two minutes, and skips it', async () => {
+    await playing();
+    await advance(STALL_MS - 100);
+    expect(room().queue.map((q) => q.songId)).toEqual(['v1', 'v2']);
+    await advance(200);
     expect(room().history).toEqual([]);
     expect(room().queue.map((q) => q.songId)).toEqual(['v2']);
+    expect(player.loads.filter((l) => l.videoId === 'v1')).toHaveLength(1); // never reloaded
   });
 
   it('is calmed by a buffering song that then plays', async () => {
@@ -412,6 +415,18 @@ describe('ads that look like the song ending', () => {
     expect(queued()).toEqual(['v1', 'v2']);
   });
 
+  it('waits through a pair of ads: an early ended, then a long silence, then the song', async () => {
+    await startFirstSong();
+    player.position = 15; // the first ad ended
+    player.emit.ended();
+    await advance(25_000); // the second ad is still playing, with no events
+    expect(queued()).toEqual(['v1', 'v2']);
+    player.emit.buffering();
+    player.emit.playing();
+    await advance(STALL_MS * 2);
+    expect(queued()).toEqual(['v1', 'v2']);
+  });
+
   it('moves on if nothing plays after an early ended, since the video really stopped', async () => {
     await startFirstSong();
     player.position = 40;
@@ -453,5 +468,61 @@ describe('ads that look like the song ending', () => {
     player.emit.ended();
     await advance(0);
     expect(queued()).toEqual(['v2']);
+  });
+});
+
+describe('the event log (for /stage?debug=1)', () => {
+  beforeEach(() => {
+    durations = { v1: 200, v2: 180 };
+  });
+  const texts = () => controller.log.map((e) => e.text);
+
+  it('records what the player said, in order, with seconds since the song loaded', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    await advance(12_000);
+    player.emit.buffering();
+    player.position = 12;
+    player.emit.playing();
+    expect(texts()[0]).toMatch(/load .*v1/);
+    expect(texts().slice(-2)).toEqual(['buffering', 'playing at 12s']);
+    expect(controller.log.at(-1)!.sec).toBe(12);
+  });
+
+  it('says why an ended event was believed or doubted', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    player.position = 15;
+    player.emit.ended();
+    expect(texts().at(-1)).toBe(`ended at 15s of 200s: doubted, waiting ${ENDED_CONFIRM_MS / 1000}s for the video to carry on`);
+    player.emit.playing();
+    expect(texts().at(-1)).toBe('playing at 15s');
+    player.position = 199;
+    player.emit.ended();
+    expect(texts().at(-1)).toBe('ended at 199s of 200s: song over');
+  });
+
+  it('says when it gave up on a silent video, and keeps only the last 20 lines', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    await advance(STALL_MS + 100);
+    expect(texts().some((t) => t.includes('no sign of playing'))).toBe(true);
+    for (let i = 0; i < 40; i++) player.emit.buffering();
+    expect(controller.log.length).toBeLessThanOrEqual(20);
+  });
+
+  it('tells a listener each time a line is added', async () => {
+    queueSongs('A:v1');
+    await startController();
+    const seen: number[] = [];
+    const stop = controller.onLog((log) => seen.push(log.length));
+    player.emit.buffering();
+    player.emit.playing();
+    stop();
+    player.emit.buffering();
+    expect(seen).toEqual([seen[0], seen[0]! + 1]);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sendControl, startParty } from '../../core/commands';
 import { describeItem } from '../../core/library';
 import type { Room } from '../../core/model';
@@ -8,7 +8,7 @@ import { NotAllowedToHostError } from '../../ports/RoomSync';
 import { usePorts } from '../ports';
 import { QrCode } from './QrCode';
 import { clearSession, loadSession, saveSession, type StageSession } from './session';
-import { StageController } from './stageController';
+import { StageController, type LogLine } from './stageController';
 import { useWakeLock } from './useWakeLock';
 
 export default function Stage() {
@@ -140,6 +140,9 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
   const [started, setStarted] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [log, setLog] = useState<readonly LogLine[]>([]);
+  // Open /stage?debug=1 to see what the player says, for finding out why a song went wrong.
+  const debug = useMemo(() => new URLSearchParams(window.location.search).has('debug'), []);
   const mountRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<StageController | null>(null);
 
@@ -163,9 +166,10 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
     });
     controllerRef.current = controller;
     controller.subscribe((s) => setAutoplayBlocked(s.autoplayBlocked));
+    if (debug) controller.onLog(setLog);
     const current = useRoomStore.getState().room;
     if (current) controller.onRoom(current);
-  }, [started, sync, session.code, createPlayer]);
+  }, [started, sync, session.code, createPlayer, debug]);
 
   useEffect(() => {
     if (room) controllerRef.current?.onRoom(room);
@@ -267,6 +271,19 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
             </ol>
           )}
         </section>
+
+        {debug && (
+          <section className="stage-log" aria-label="Player log">
+            <h2>Player log (newest first)</h2>
+            <ol>
+              {[...log].reverse().map((line, i) => (
+                <li key={i}>
+                  <span className="muted">+{line.sec}s</span> {line.text}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         {started && (
           <section className="end">
