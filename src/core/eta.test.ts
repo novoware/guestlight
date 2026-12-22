@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { CARD_SEC, OFFLINE_GRACE_MS, isStageOffline, itemTimings, placeInLine } from './eta';
+import { CARD_SEC, OFFLINE_GRACE_MS, isStageOffline, etaLabel, itemTimings, ordinal, placeInLine } from './eta';
 import type { QueueItem, Room } from './model';
 
 const T0 = 1_000_000;
@@ -147,5 +147,23 @@ describe('placeInLine', () => {
   it('says there is nothing when the singer has no songs queued', () => {
     const r = room([item('a', 'A')], playing('a', T0));
     expect(placeInLine(r, 'Z', duration, T0)).toEqual({ queued: 0, next: null });
+  });
+});
+
+describe('ordinal', () => {
+  it('writes 1st, 2nd, 3rd, 4th and the teens correctly', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 112].map(ordinal)).toEqual([
+      '1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '101st', '112th',
+    ]);
+  });
+});
+
+describe('etaLabel', () => {
+  it('says now, under a minute, or about N minutes', () => {
+    expect(etaLabel(0)).toBe('now');
+    expect(etaLabel(20)).toBe('in under a minute');
+    expect(etaLabel(60)).toBe('in about 1 min');
+    expect(etaLabel(14 * 60 + 20)).toBe('in about 14 min');
+    expect(etaLabel(14 * 60 + 40)).toBe('in about 15 min');
   });
 });

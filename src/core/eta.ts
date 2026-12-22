@@ -80,3 +80,15 @@ export function isStageOffline(room: Room, durationSec: (item: QueueItem) => num
       : now.startedAt + (durationSec(current) - now.offsetSec) * 1000;
   return nowMs > dueMs + OFFLINE_GRACE_MS;
 }
+
+export function ordinal(n: number): string {
+  const tail = n % 100;
+  if (tail >= 11 && tail <= 13) return `${n}th`;
+  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+}
+
+export function etaLabel(startsInSec: number): string {
+  if (startsInSec <= 0) return 'now';
+  if (startsInSec < 60) return 'in under a minute';
+  return `in about ${Math.round(startsInSec / 60)} min`;
+}
