@@ -12,6 +12,7 @@ import {
   removeItem,
   reorder,
   startNext,
+  startParty,
   updateSettings,
   type Context,
   type Result,
@@ -268,6 +269,23 @@ describe('host changes to the room', () => {
     await assertSucceeds(updateDoc(roomRef(hostDb()), plain(r)));
   });
 
+  it('lets the host mark the party as started, and a guest cannot', async () => {
+    const started = room(startParty(party(), HOST, ctx()));
+    expect(started.started).toBe(true);
+    await assertFails(updateDoc(roomRef(guestDb('g1')), plain(started)));
+    await assertFails(updateDoc(roomRef(guestDb('g2')), plain(started)));
+    expect((await getDoc(roomRef(hostDb()))).data()!.started).toBe(false);
+    await assertSucceeds(updateDoc(roomRef(hostDb()), plain(started)));
+    expect((await getDoc(roomRef(hostDb()))).data()!.started).toBe(true);
+  });
+
+  it('keeps a started party started when a guest adds a song', async () => {
+    await seed(room(startParty(party(), HOST, ctx())));
+    const added = room(addSong(room(startParty(party(), HOST, ctx())), G2, { songId: 's9', source: 'library' }, ctx()));
+    await assertSucceeds(updateDoc(roomRef(guestDb('g2')), plain(added)));
+    expect((await getDoc(roomRef(hostDb()))).data()!.started).toBe(true);
+  });
+
   it('refuses a write that does not bump rev by exactly 1', async () => {
     const next = room(updateSettings(party(), HOST, { maxPerGuest: 3 }, ctx()));
     await assertFails(updateDoc(roomRef(hostDb()), plain({ ...next, rev: next.rev + 1 })));
@@ -382,6 +400,7 @@ describe('guest changes to the room', () => {
       { control: { cmd: 'skip', seq: 1, by: 'g1' } },
       { history: [{ songId: 's', singerUid: 'g1', endedAt: 0 }] },
       { libraryVersion: 7 },
+      { started: true },
       { hostUid: 'g1' },
     ]) {
       await assertFails(updateDoc(asG1(), { ...base, ...over }));
