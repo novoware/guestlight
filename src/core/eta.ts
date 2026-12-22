@@ -45,6 +45,28 @@ export function itemTimings(
   return timings;
 }
 
+export interface Place {
+  queued: number; // how many of the singer's songs are in Now Playing
+  next: { itemId: string; place: number; startsInSec: number } | null; // their earliest one
+}
+
+// "You're 4th, about 14 min" for one guest.
+export function placeInLine(
+  room: Room,
+  uid: string,
+  durationSec: (item: QueueItem) => number,
+  nowMs: number,
+): Place {
+  const timings = itemTimings(room, durationSec, nowMs);
+  const mine = room.queue.filter((item) => item.singerUid === uid);
+  const first = mine[0];
+  const timing = first && timings.get(first.id);
+  return {
+    queued: mine.length,
+    next: first && timing ? { itemId: first.id, place: timing.place, startsInSec: timing.startsInSec } : null,
+  };
+}
+
 // A song should have ended more than a minute ago (or the card has been up that long) and
 // the room has not moved on: Stage has probably closed or lost its connection.
 export function isStageOffline(room: Room, durationSec: (item: QueueItem) => number, nowMs: number): boolean {
@@ -57,4 +79,16 @@ export function isStageOffline(room: Room, durationSec: (item: QueueItem) => num
       ? now.startedAt + CARD_SEC * 1000
       : now.startedAt + (durationSec(current) - now.offsetSec) * 1000;
   return nowMs > dueMs + OFFLINE_GRACE_MS;
+}
+
+export function ordinal(n: number): string {
+  const tail = n % 100;
+  if (tail >= 11 && tail <= 13) return `${n}th`;
+  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+}
+
+export function etaLabel(startsInSec: number): string {
+  if (startsInSec <= 0) return 'now';
+  if (startsInSec < 60) return 'in under a minute';
+  return `in about ${Math.round(startsInSec / 60)} min`;
 }

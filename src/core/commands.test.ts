@@ -9,6 +9,7 @@ import {
   reorder,
   singAgain,
   skip,
+  startParty,
   songEnded,
   startNext,
   unbanGuest,
@@ -69,6 +70,7 @@ describe('createRoom and joinRoom', () => {
       now: null,
       control: null,
       banned: [],
+      started: false,
       rev: 0,
       settings: { rotation: 'round-robin', maxPerGuest: 10, open: false },
       expiresAt: 5_000 + 12 * 60 * 60 * 1000,
@@ -189,11 +191,21 @@ describe('removeItem', () => {
     expect(next.rev).toBe(room.rev + 1);
   });
 
-  it("refuses to remove someone else's song, but the host can", () => {
+  it("lets any guest in the room remove someone else's song (guests are trusted)", () => {
     const room = withQueue(party(), 'A:s1', 'B:s2');
     const id = room.queue[1]!.id;
-    expect(removeItem(room, A, id, ctx())).toEqual({ ok: false, error: 'forbidden' });
+    const next = ok(removeItem(room, A, id, ctx())).room;
+    expect(order(next)).toBe('A:s1');
+    expect(next.counts).toEqual({ A: 1 });
     expect(order(ok(removeItem(room, HOST, id, ctx())).room)).toBe('A:s1');
+  });
+
+  it('refuses a stranger and a banned guest', () => {
+    const room = withQueue(party(), 'A:s1', 'B:s2');
+    const id = room.queue[1]!.id;
+    expect(removeItem(room, { uid: 'Z', isHost: false }, id, ctx())).toEqual({ ok: false, error: 'not-joined' });
+    const banned = ok(banGuest(room, HOST, 'C', ctx())).room;
+    expect(removeItem(banned, C, id, ctx())).toEqual({ ok: false, error: 'banned' });
   });
 
   it('does not touch the order of the other songs', () => {
@@ -287,9 +299,18 @@ describe('reorder', () => {
     expect(moved.rev).toBe(room.rev + 1);
   });
 
-  it('is host-only', () => {
-    const room = withQueue(party(), 'A:s1', 'B:s2');
-    expect(reorder(room, A, room.queue[1]!.id, 0, ctx())).toEqual({ ok: false, error: 'forbidden' });
+  it('lets a guest in the room move a waiting song too', () => {
+    const room = withQueue(party(), 'A:s1', 'B:s2', 'C:s3');
+    const moved = ok(reorder(room, A, room.queue[2]!.id, 1, ctx())).room;
+    expect(order(moved)).toBe('A:s1 C:s3 B:s2');
+  });
+
+  it('refuses a stranger and a banned guest', () => {
+    const room = withQueue(party(), 'A:s1', 'B:s2', 'C:s3');
+    const id = room.queue[2]!.id;
+    expect(reorder(room, { uid: 'Z', isHost: false }, id, 1, ctx())).toEqual({ ok: false, error: 'not-joined' });
+    const banned = ok(banGuest(room, HOST, 'C', ctx())).room;
+    expect(reorder(banned, C, id, 1, ctx())).toEqual({ ok: false, error: 'banned' });
   });
 
   it('never moves the song that is playing or puts another song in front of it', () => {
@@ -390,5 +411,22 @@ describe('singAgain', () => {
     let room = ok(updateSettings(afterOneSong(), HOST, { maxPerGuest: 1 }, ctx())).room;
     room = withQueue(room, 'B:s9');
     expect(singAgain(room, B, 's1', { source: 'library' }, ctx())).toEqual({ ok: false, error: 'limit-reached' });
+  });
+});
+
+describe('startParty', () => {
+  it('starts out not started', () => {
+    expect(createRoom('KQ7M', HOST.uid, ctx(0)).started).toBe(false);
+  });
+
+  it('lets the host mark the party as started', () => {
+    const room = party();
+    const next = ok(startParty(room, HOST, ctx())).room;
+    expect(next.started).toBe(true);
+    expect(next.rev).toBe(room.rev + 1);
+  });
+
+  it('is host-only', () => {
+    expect(startParty(party(), A, ctx())).toEqual({ ok: false, error: 'forbidden' });
   });
 });

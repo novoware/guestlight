@@ -9,6 +9,7 @@ import {
   isStale,
   normalizeArtist,
   normalizeTitle,
+  searchSongs,
 } from './library';
 import type { Song, SongList } from './model';
 
@@ -279,5 +280,37 @@ describe('describeItem', () => {
 
   it('copes with a song that is no longer in the library', () => {
     expect(describeItem({ songId: 'gone', source: 'library' }, byId)).toEqual({ title: 'Unknown song', artist: '' });
+  });
+});
+
+describe('searchSongs', () => {
+  const songs = [
+    song({ title: 'Bohemian Rhapsody', artist: 'Queen' }),
+    song({ title: 'Halo', artist: 'Beyoncé', aliases: ['Beyonce Knowles'] }),
+    song({ title: 'Ikaw', artist: 'Yeng Constantino', language: 'Tagalog' }),
+    song({ title: 'Old Song', artist: 'Someone', status: 'broken' }),
+  ];
+  const titles = (q: string) => searchSongs(songs, q).map((s) => s.title);
+
+  it('finds a song from part of its title, ignoring case', () => {
+    expect(titles('bohem')).toEqual(['Bohemian Rhapsody']);
+    expect(titles('BOHEMIAN')).toEqual(['Bohemian Rhapsody']);
+  });
+
+  it('matches the singer, an alias and the language, ignoring accents', () => {
+    expect(titles('queen')).toEqual(['Bohemian Rhapsody']);
+    expect(titles('beyonce')).toEqual(['Halo']);
+    expect(titles('knowles')).toEqual(['Halo']);
+    expect(titles('tagalog')).toEqual(['Ikaw']);
+  });
+
+  it('needs every word to match, in any order', () => {
+    expect(titles('queen rhapsody')).toEqual(['Bohemian Rhapsody']);
+    expect(titles('rhapsody halo')).toEqual([]);
+  });
+
+  it('gives everything live for an empty search and never shows broken songs', () => {
+    expect(titles('')).toEqual(['Bohemian Rhapsody', 'Halo', 'Ikaw']);
+    expect(titles('old song')).toEqual([]);
   });
 });

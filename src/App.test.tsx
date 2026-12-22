@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakePlayer } from './adapters/fake-player';
 import { createStaticLibrary } from './adapters/static-library';
@@ -36,8 +36,23 @@ describe('routes', () => {
   });
 
   it('renders Remote with the room code at /r/:code', async () => {
-    renderAt('/r/ABCD');
-    expect(await screen.findByTestId('remote')).toHaveTextContent('ABCD');
+    renderAt('/r/BCDF');
+    expect(await screen.findByText('Room BCDF')).toBeInTheDocument();
+    expect(screen.getByTestId('remote')).toBeInTheDocument();
+  });
+
+  it('joins by typing a party code on the home page', async () => {
+    renderAt('/');
+    fireEvent.change(screen.getByLabelText('Party code'), { target: { value: 'bcdf' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    expect(await screen.findByText('Room BCDF')).toBeInTheDocument();
+  });
+
+  it('rejects a code that cannot be a party code', () => {
+    renderAt('/');
+    fireEvent.change(screen.getByLabelText('Party code'), { target: { value: 'ab1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/does not look right/);
   });
 
   it('renders Studio at /studio', async () => {

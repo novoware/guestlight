@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { CARD_SEC, OFFLINE_GRACE_MS, isStageOffline, itemTimings } from './eta';
+import { CARD_SEC, OFFLINE_GRACE_MS, isStageOffline, etaLabel, itemTimings, ordinal, placeInLine } from './eta';
 import type { QueueItem, Room } from './model';
 
 const T0 = 1_000_000;
@@ -26,6 +26,7 @@ function room(queue: QueueItem[], now: Room['now']): Room {
     control: null,
     settings: { rotation: 'round-robin', maxPerGuest: 10, open: false },
     banned: [],
+    started: true,
     rev: 1,
     expiresAt: 0,
   };
@@ -125,5 +126,44 @@ describe('isStageOffline', () => {
     const next: Room['now'] = { itemId: 'a', state: 'next-up', startedAt: T0, offsetSec: 0 };
     expect(isStageOffline(r(next), duration, T0 + CARD_SEC * 1000 + OFFLINE_GRACE_MS)).toBe(false);
     expect(isStageOffline(r(next), duration, T0 + CARD_SEC * 1000 + OFFLINE_GRACE_MS + 1)).toBe(true);
+  });
+});
+
+describe('placeInLine', () => {
+  it('finds the singer\'s next song, its place and when it starts', () => {
+    const r = room([item('a', 'A'), item('b', 'B'), item('c', 'C')], playing('a', T0));
+    const mine = placeInLine(r, 'B', duration, T0 + 30_000);
+    expect(mine.queued).toBe(1);
+    expect(mine.next).toEqual({ itemId: 'b', place: 2, startsInSec: 170 + CARD_SEC });
+  });
+
+  it('picks the earliest of several songs and counts them all', () => {
+    const r = room([item('a', 'A'), item('b', 'B'), item('c', 'A')], playing('a', T0));
+    const mine = placeInLine(r, 'A', duration, T0);
+    expect(mine.queued).toBe(2);
+    expect(mine.next).toMatchObject({ itemId: 'a', place: 1, startsInSec: 0 });
+  });
+
+  it('says there is nothing when the singer has no songs queued', () => {
+    const r = room([item('a', 'A')], playing('a', T0));
+    expect(placeInLine(r, 'Z', duration, T0)).toEqual({ queued: 0, next: null });
+  });
+});
+
+describe('ordinal', () => {
+  it('writes 1st, 2nd, 3rd, 4th and the teens correctly', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 112].map(ordinal)).toEqual([
+      '1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '101st', '112th',
+    ]);
+  });
+});
+
+describe('etaLabel', () => {
+  it('says now, under a minute, or about N minutes', () => {
+    expect(etaLabel(0)).toBe('now');
+    expect(etaLabel(20)).toBe('in under a minute');
+    expect(etaLabel(60)).toBe('in about 1 min');
+    expect(etaLabel(14 * 60 + 20)).toBe('in about 14 min');
+    expect(etaLabel(14 * 60 + 40)).toBe('in about 15 min');
   });
 });

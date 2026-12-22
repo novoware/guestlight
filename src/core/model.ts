@@ -61,6 +61,7 @@ export interface NowPlaying {
 export interface ControlCommand {
   cmd: 'skip' | 'pause' | 'resume' | 'seek';
   arg?: number;
+  itemId?: string; // a skip aimed at one song: ignored if that song is no longer playing
   seq: number;
   by: string;
 }
@@ -86,6 +87,7 @@ export interface Room {
   control: ControlCommand | null;
   settings: RoomSettings;
   banned: string[];
+  started: boolean; // Stage's Start the party was pressed; Remote shows "waiting for the host" until then
   rev: number; // +1 on every change
   expiresAt: number; // 12 h after last activity
 }

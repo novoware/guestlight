@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { sendControl } from '../../core/commands';
+import { sendControl, startParty } from '../../core/commands';
 import { describeItem } from '../../core/library';
 import type { Room } from '../../core/model';
 import { joinPath } from '../../core/roomCode';
@@ -161,7 +161,11 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
   const start = useCallback(() => {
     void document.documentElement.requestFullscreen?.().catch(() => {});
     setStarted(true);
-  }, []);
+    // Tell the phones, once. A reload of a party that already started has nothing to say.
+    if (!useRoomStore.getState().room?.started) {
+      void sync.run(session.code, (r, ctx, actor) => startParty(r, actor, ctx));
+    }
+  }, [sync, session.code]);
 
   // TV remote keys: Enter starts the party; the media keys pause and skip.
   useEffect(() => {

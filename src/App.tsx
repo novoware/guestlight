@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes, useNavigate } from 'react-router-dom';
+import { normalizeRoomCode } from './core/roomCode';
 import { PortsProvider, type Ports } from './ui/ports';
 
 // One lazy chunk per screen, so Stage and Remote never download Studio code.
@@ -8,10 +9,26 @@ const Remote = lazy(() => import('./ui/remote/Remote'));
 const Studio = lazy(() => import('./ui/studio/Studio'));
 
 function Home() {
+  const navigate = useNavigate();
+  const [code, setCode] = useState('');
+  const [bad, setBad] = useState(false);
   return (
     <main className="screen">
       <h1>GuestLight</h1>
       <p>Party karaoke powered by YouTube.</p>
+      <form
+        className="home-join"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const clean = normalizeRoomCode(code);
+          setBad(!clean);
+          if (clean) navigate(`/r/${clean}`);
+        }}
+      >
+        <input aria-label="Party code" placeholder="Party code" maxLength={4} value={code} onChange={(e) => setCode(e.target.value)} />
+        <button type="submit">Join</button>
+      </form>
+      {bad && <p role="alert">That code does not look right. It has 4 letters.</p>}
       <nav>
         <Link to="/stage">Stage</Link> · <Link to="/studio">Studio</Link>
       </nav>
@@ -58,7 +75,7 @@ export function App({ ports }: { ports?: Ports } = {}) {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/stage" element={<WithPorts ports={ports}><Stage /></WithPorts>} />
-        <Route path="/r/:code" element={<Remote />} />
+        <Route path="/r/:code" element={<WithPorts ports={ports}><Remote /></WithPorts>} />
         <Route path="/studio" element={<Studio />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

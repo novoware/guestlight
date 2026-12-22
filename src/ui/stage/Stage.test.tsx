@@ -276,6 +276,29 @@ describe('playing songs', () => {
   });
 });
 
+describe('telling the phones the party has started', () => {
+  it('marks the room as started when the host presses Start the party', async () => {
+    const { sync } = setup();
+    await flush();
+    expect(sync.get('BCDF')!.started).toBe(false);
+    await startParty();
+    expect(sync.get('BCDF')!.started).toBe(true);
+  });
+
+  it('does not write again when the room is already started (a reload)', async () => {
+    const { sync } = setup();
+    await flush();
+    await startParty();
+    cleanup();
+    const run = vi.spyOn(sync, 'run');
+    const ports = { auth: createFakeAuth(HOST), sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), createPlayer: () => createFakePlayer() };
+    render(<PortsProvider ports={ports}><Stage /></PortsProvider>);
+    await flush();
+    await startParty();
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
 describe('ending the party', () => {
   it('asks twice, then ends the room and forgets the saved party', async () => {
     const { sync } = setup();

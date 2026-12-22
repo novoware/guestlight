@@ -19,6 +19,7 @@ function room(queue: QueueItem[], now: Room['now'], control: Room['control'] = n
     control,
     settings: { rotation: 'round-robin', maxPerGuest: 10, open: false },
     banned: [],
+    started: true,
     rev: 1,
     expiresAt: 0,
   };

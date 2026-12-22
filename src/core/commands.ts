@@ -69,6 +69,13 @@ function withoutItems(room: Room, drop: (item: QueueItem) => boolean): Pick<Room
   return { queue, counts };
 }
 
+// Guests are trusted: anyone in the room may remove or move any waiting song. The host always may.
+function notAllowedToEditQueue(room: Room, actor: Actor): CommandError | null {
+  if (actor.isHost) return null;
+  if (room.banned.includes(actor.uid)) return 'banned';
+  return room.singers[actor.uid] ? null : 'not-joined';
+}
+
 export function createRoom(code: string, hostUid: string, ctx: Context): Room {
   return {
     code,
@@ -82,6 +89,7 @@ export function createRoom(code: string, hostUid: string, ctx: Context): Room {
     control: null,
     settings: { ...DEFAULT_SETTINGS },
     banned: [],
+    started: false,
     rev: 0,
     expiresAt: ctx.now + ROOM_TTL_MS,
   };
@@ -129,9 +137,10 @@ export function addSong(room: Room, actor: Actor, input: SongInput, ctx: Context
 }
 
 export function removeItem(room: Room, actor: Actor, itemId: string, ctx: Context): Result {
+  const denied = notAllowedToEditQueue(room, actor);
+  if (denied) return fail(denied);
   const item = room.queue.find((i) => i.id === itemId);
   if (!item) return fail('not-found');
-  if (!actor.isHost && item.singerUid !== actor.uid) return fail('forbidden');
   if (isPlayingItem(room, itemId)) return fail('is-playing'); // use skip
   return commit(room, withoutItems(room, (i) => i.id === itemId), ctx);
 }
@@ -173,12 +182,19 @@ export function songEnded(room: Room, actor: Actor, ctx: Context): Result {
 }
 
 // Skipped or unplayable: remove it without adding it to Recently sung.
+// Stage: the host pressed Start the party, so phones stop saying "waiting for the host".
+export function startParty(room: Room, actor: Actor, ctx: Context): Result {
+  if (!actor.isHost) return fail('forbidden');
+  return commit(room, { started: true }, ctx);
+}
+
 export function skip(room: Room, actor: Actor, ctx: Context): Result {
   return finishCurrent(room, actor, ctx, false);
 }
 
 export function reorder(room: Room, actor: Actor, itemId: string, toIndex: number, ctx: Context): Result {
-  if (!actor.isHost) return fail('forbidden');
+  const denied = notAllowedToEditQueue(room, actor);
+  if (denied) return fail(denied);
   const from = room.queue.findIndex((i) => i.id === itemId);
   if (from === -1) return fail('not-found');
   if (isPlayingItem(room, itemId)) return fail('is-playing');
@@ -244,6 +260,16 @@ export function sendControl(
   return commit(room, { control }, ctx);
 }
 
+// The singer of the song on now may end it early. Guests cannot skip anyone else's song.
+// Stage carries it out like a host skip; the request names the song so a late one is ignored.
+export function stopMySong(room: Room, actor: Actor, ctx: Context): Result {
+  if (room.banned.includes(actor.uid)) return fail('banned');
+  const current = room.now && room.queue[0]?.id === room.now.itemId ? room.queue[0] : undefined;
+  if (!current) return fail('nothing-playing');
+  if (current.singerUid !== actor.uid) return fail('forbidden');
+  return commit(room, { control: { cmd: 'skip', itemId: current.id, seq: room.rev + 1, by: actor.uid } }, ctx);
+}
+
 // Stage: do what the host's phone asked, and clear it in the same write. positionSec is the
 // player's current position, which only Stage knows. A command that no longer makes sense
 // (pause while already paused) is just cleared.
@@ -254,7 +280,10 @@ export function applyControl(room: Room, actor: Actor, positionSec: number, ctx:
   const now = room.now && room.queue[0]?.id === room.now.itemId ? room.now : null;
 
   if (control.cmd === 'skip') {
-    if (!now) return commit(room, { control: null }, ctx);
+    // A skip aimed at a song that has already ended must not cut the next singer's song.
+    if (!now || (control.itemId !== undefined && control.itemId !== now.itemId)) {
+      return commit(room, { control: null }, ctx);
+    }
     const skipped = finishCurrent(room, actor, ctx, false);
     return skipped.ok ? { ok: true, room: { ...skipped.room, control: null } } : skipped;
   }

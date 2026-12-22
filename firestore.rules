@@ -6,7 +6,8 @@ rules_version = '2';
 // they may add, remove and reorder songs (rules cannot loop over the queue array, so they do
 // not police which item a guest touched). What rules do enforce: who may create rooms, who
 // may join, that guests only touch the queue, their own count and their own singer entry,
-// the per-guest limit on adds, one added song per write, and that every write bumps rev by 1.
+// the per-guest limit on adds, one added song per write, that every write bumps rev by 1, and that
+// the singer of the song playing now (and nobody else) may ask Stage to skip it.
 //
 // Documents:
 //   codes/{code}                   claim on a room code (host only, Google sign-in)
@@ -73,9 +74,29 @@ service cloud.firestore {
         && request.resource.data.rev == resource.data.rev + 1
         && request.resource.data.hostUid == resource.data.hostUid
         && request.resource.data.code == resource.data.code
-        && (resource.data.hostUid == request.auth.uid || guestChange(code));
+        && (resource.data.hostUid == request.auth.uid || guestChange(code) || stopOwnSong(code));
 
       allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+
+      // The singer of the song playing now may ask Stage to skip it, and nothing else in the same
+      // write. The request names the song, so one that arrives late cannot cut the next singer's.
+      function stopOwnSong(code) {
+        let uid = request.auth.uid;
+        let before = resource.data;
+        let after = request.resource.data;
+        return exists(memberPath(code, uid))
+          && !(uid in before.banned)
+          && after.diff(before).affectedKeys().hasOnly(['control', 'rev', 'expiresAt'])
+          && before.now != null
+          && before.queue.size() > 0
+          && before.queue[0].id == before.now.itemId
+          && before.queue[0].singerUid == uid
+          && after.control.keys().hasOnly(['cmd', 'itemId', 'seq', 'by'])
+          && after.control.cmd == 'skip'
+          && after.control.itemId == before.now.itemId
+          && after.control.by == uid
+          && after.control.seq == after.rev;
+      }
 
       // What a member (not the host) may change.
       function guestChange(code) {

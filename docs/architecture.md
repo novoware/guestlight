@@ -295,6 +295,7 @@ Studio's code (YouTube Data API and AI adapters) loads as a separate chunk, so g
 ### Remote-specific behavior
 
 - **Mobile-first, one-thumb layout** with three tabs: Find (search, lookups and Paste a YouTube link), Now Playing, Me.
+- **Waiting for the host.** Stage shows the QR before the host presses Start the party (browsers need a tap to go fullscreen and play), so guests can join and queue early. Remote shows "Waiting for the host to start" until the host-only `started` flag is set.
 - **Optimistic UI.** "Added" shows at once; the write reconciles on the next snapshot.
 - **iOS Safari** has no install prompt, so Remote shows a one-time "Add to Home Screen" tip; joining by QR works the same as on Android. iOS has no share-target, so iPhone guests copy the link in YouTube and tap Paste.
 
@@ -318,6 +319,7 @@ interface Room {
   control: null | { cmd: 'skip' | 'pause' | 'resume' | 'seek'; arg?: number; seq: number; by: string };
   settings: { rotation: 'round-robin' | 'fifo'; maxPerGuest: number; open: boolean };
   banned: string[];
+  started: boolean;          // Stage's Start the party was pressed; phones say "waiting for the host" until then
   rev: number;               // rules require rev == old.rev + 1
   expiresAt: Timestamp;      // 12 h after last activity
 }
@@ -420,7 +422,7 @@ With no server code, Firestore security rules are the security boundary. The cur
 | Stranger guesses a room code | Joining needs the 8-character key from the QR, unless the host opened the room. Rules compare it with a hash stored in a host-only document. |
 | Guest adds an unsuitable video by link | The host can turn links off or require approval. Rules accept link items only when links are allowed and cap the size of their metadata. Stage re-checks embeddability before playing, and the host can skip and ban from their phone. |
 | Guest floods Now Playing | A guest write may add at most 1 item, must bump `rev` by 1, and must keep `counts[uid]` at or under `maxPerGuest`. |
-| Guest skips or reorders other songs | Only the host's UID may write `control`, reorder or remove others' items. |
+| Guest skips other people's songs | Only the host's UID may write `control`, with one exception: the singer of the song playing now may write a skip that names that song. Rules check the singer, the song and that nothing else changes. Reordering and removing waiting songs is open to every guest (guests are trusted). |
 | Guest edits the library | Library documents are writable only by `hostUid`. |
 | Leaked API keys | YouTube and Gemini keys live only in the host's browser. The Firebase web config is public by design and protected by referrer limits and App Check. |
 | Unwanted guest | The host removes them and adds the UID to `banned`; rules reject further writes. |
