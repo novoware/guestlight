@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { isStageOffline } from '../../core/eta';
+import { maxLinkSec } from '../../core/linkSongs';
 import { keyFromHash, normalizeRoomCode } from '../../core/roomCode';
 import { connectAuth, connectRoom, loadLibrary, refreshLibrary, useAuthStore, useLibraryStore, useRoomStore } from '../hooks/stores';
 import { UpdatePrompt } from '../hooks/UpdatePrompt';
@@ -81,7 +82,7 @@ function Party({ code, uid, isHost }: { code: string; uid: string; isHost: boole
   const [tab, setTab] = useState<Tab>('find');
   const nowMs = useNow();
   const actions = useRoomActions(code, room);
-  const offline = isStageOffline(room, durationOf(songs), nowMs);
+  const offline = isStageOffline(room, durationOf(songs, maxLinkSec(room.settings)), nowMs);
 
   return (
     <main className="remote" data-testid="remote">

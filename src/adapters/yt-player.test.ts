@@ -5,6 +5,7 @@ function fakeYT() {
   const created: { element: HTMLElement; options: any }[] = [];
   const calls: [string, ...unknown[]][] = [];
   let time = 0;
+  let length = 0;
   const api: YTApi = {
     Player: class {
       constructor(element: HTMLElement, options: any) {
@@ -26,13 +27,16 @@ function fakeYT() {
       getCurrentTime() {
         return time;
       }
+      getDuration() {
+        return length;
+      }
       setVolume(v: number) {
         calls.push(['volume', v]);
       }
       destroy() {}
     } as unknown as YTApi['Player'],
   };
-  return { api, created, calls, setTime: (t: number) => (time = t) };
+  return { api, created, calls, setTime: (t: number) => (time = t), setLength: (n: number) => (length = n) };
 }
 
 async function setup() {
@@ -103,6 +107,14 @@ describe('createYouTubePlayer', () => {
   it('is at 0 before the player exists', () => {
     const player = createYouTubePlayer(document.createElement('div'), { loadApi: () => new Promise(() => {}) });
     expect(player.positionSec()).toBe(0);
+    expect(player.durationSec()).toBe(0);
+  });
+
+  it('reports the length of the video on screen, 0 until the player knows it', async () => {
+    const { yt, player } = await setup();
+    expect(player.durationSec()).toBe(0);
+    yt.setLength(213);
+    expect(player.durationSec()).toBe(213);
   });
 
   it("turns YouTube's states and errors into player events", async () => {

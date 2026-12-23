@@ -145,7 +145,7 @@ function roomIsOurs(sync: ReturnType<typeof usePorts>['sync'], code: string, hos
 }
 
 function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnded: () => void; onGone: () => void }) {
-  const { sync, createPlayer } = usePorts();
+  const { sync, createPlayer, picks } = usePorts();
   const room = useRoomStore((s) => s.room);
   const status = useRoomStore((s) => s.status);
   const songs = useLibraryStore((s) => s.byId);
@@ -174,13 +174,18 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
         const id = setTimeout(fn, ms);
         return () => clearTimeout(id);
       },
+      // A nicety for the host's inbox: if it cannot be saved, the party carries on.
+      onLinkSung: (pick) => {
+        const host = useRoomStore.getState().room?.hostUid;
+        if (host) void picks.record(host, pick).catch(() => undefined);
+      },
     });
     controllerRef.current = controller;
     controller.subscribe((s) => setAutoplayBlocked(s.autoplayBlocked));
     if (debug) controller.onLog(setLog);
     const current = useRoomStore.getState().room;
     if (current) controller.onRoom(current);
-  }, [started, sync, session.code, createPlayer, debug]);
+  }, [started, sync, session.code, createPlayer, picks, debug]);
 
   useEffect(() => {
     if (room) controllerRef.current?.onRoom(room);

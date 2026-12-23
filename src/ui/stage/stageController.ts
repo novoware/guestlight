@@ -4,7 +4,8 @@
 // browser or a YouTube player.
 
 import { applyControl, beginPlaying, clearNow, skip, songEnded, startNext, type Context, type Result } from '../../core/commands';
-import type { Actor, Room } from '../../core/model';
+import { linkTooLong, makePick, type GuestPick } from '../../core/linkSongs';
+import type { Actor, QueueItem, Room } from '../../core/model';
 import { desiredPlayback, nextStageAction } from '../../core/stage';
 import type { Player } from '../../ports/Player';
 import type { RoomSync } from '../../ports/RoomSync';
@@ -29,6 +30,8 @@ export interface StageControllerDeps {
   now: () => number;
   // Calls fn after ms; returns a function that cancels it.
   schedule: (fn: () => void, ms: number) => () => void;
+  // A song a guest brought by link was sung to the end. Stage passes it on to the host's inbox.
+  onLinkSung?: (pick: GuestPick) => void;
 }
 
 const markOf = (room: Room) => `${room.now?.startedAt}:${room.now?.offsetSec}`;
@@ -58,11 +61,17 @@ export class StageController {
       onPlaying: () => {
         this.note(`playing at ${Math.round(this.deps.player.positionSec())}s`);
         this.setAutoplayBlocked(false);
+        this.skipIfTooLong();
       },
       onBuffering: () => this.note('buffering'),
       onEnded: () => {
         this.note(`ended at ${Math.round(this.deps.player.positionSec())}s`);
-        this.finishCurrent(songEnded);
+        const length = this.deps.player.durationSec();
+        const item = this.finishCurrent(songEnded);
+        if (item?.source === 'link') {
+          const pick = makePick(item, length, this.deps.now());
+          if (pick) this.deps.onLinkSung?.(pick);
+        }
       },
       onError: (code) => {
         this.note(`error ${code}: skipping`);
@@ -200,13 +209,27 @@ export class StageController {
     }
   }
 
-  // The song on screen ended, or could not play. Written once per song.
-  private finishCurrent(command: Command): void {
+  // The song on screen ended, or could not play. Written once per song. Gives back the song it
+  // finished, or null when there was nothing to finish.
+  private finishCurrent(command: Command): QueueItem | null {
     const now = this.room?.now;
-    if (!now || now.state === 'next-up' || now.itemId !== this.loadedItemId) return;
-    if (this.finished.has(now.itemId)) return;
+    if (!now || now.state === 'next-up' || now.itemId !== this.loadedItemId) return null;
+    if (this.finished.has(now.itemId)) return null;
     this.finished.add(now.itemId);
+    const item = this.room!.queue.find((i) => i.id === now.itemId) ?? null;
     this.run(command);
+    return item;
+  }
+
+  // A link song's length is unknown until it plays. Past the host's limit, it is skipped.
+  private skipIfTooLong(): void {
+    const room = this.room;
+    const playing = room?.now && room.now.state !== 'next-up' ? room.queue.find((i) => i.id === room.now!.itemId) : undefined;
+    if (!room || !playing || playing.source !== 'link' || playing.id !== this.loadedItemId) return;
+    const length = this.deps.player.durationSec();
+    if (!linkTooLong(room.settings, length)) return;
+    this.note(`too long (${Math.round(length)}s): skipping`);
+    this.finishCurrent(skip);
   }
 
   private setAutoplayBlocked(blocked: boolean): void {

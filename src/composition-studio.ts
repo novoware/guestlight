@@ -2,6 +2,7 @@
 // /studio opens, so the code that writes libraries never reaches Stage or Remote phones.
 
 import { defaultFirebase } from './adapters/firebase-app';
+import { createFirestoreGuestPicks } from './adapters/firestore-guest-picks';
 import { createFirestoreLibraryWriter } from './adapters/firestore-library-writer';
 import { createIndexedDbSettings } from './adapters/local-settings';
 import { createYouTubePlayer } from './adapters/yt-player';
@@ -34,6 +35,7 @@ export function getStudioPorts(): StudioPorts {
     now: () => Date.now(),
     download,
     // Loaded on demand: the starter songs are only needed by a host with an empty library.
+    picks: createFirestoreGuestPicks(defaultFirebase().db),
     settings: createIndexedDbSettings(),
     youtube: (apiKey) => createYouTubeData(apiKey),
     createPlayer: (container) => createYouTubePlayer(container),

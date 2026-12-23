@@ -18,6 +18,8 @@ export interface Player {
   resume(): void;
   seekTo(sec: number): void;
   positionSec(): number;
+  // How long the video on screen is, in seconds; 0 until the player knows.
+  durationSec(): number;
   setVolume(percent: number): void;
   subscribe(events: PlayerEvents): Unsubscribe;
 }

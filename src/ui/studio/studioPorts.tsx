@@ -3,6 +3,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Auth } from '../../ports/Auth';
+import type { GuestPicks } from '../../ports/GuestPicks';
 import type { LibraryWriter } from '../../ports/LibraryWriter';
 import type { LocalSettings } from '../../ports/LocalSettings';
 import type { Player } from '../../ports/Player';
@@ -15,6 +16,7 @@ export interface StudioPorts {
   now(): number;
   download(filename: string, text: string, mime: string): void; // saves text as a file
   loadStarter(): Promise<string>; // the bundled starter library, as JSON text
+  picks: GuestPicks; // link songs the room sang, for the host to review
   settings: LocalSettings; // this browser's private values: API key, search count
   youtube(apiKey: string): YouTubeData; // the Data API, called with the host's own key
   createPlayer(container: HTMLElement): Player; // the preview player

@@ -1,18 +1,10 @@
 import { useState } from 'react';
 import { findExisting } from '../../core/library';
 import type { LibraryData } from '../../core/libraryEdit';
-import { parseYouTubeLink, type LinkFailure } from '../../core/links';
+import { describeLinkFailure, parseYouTubeLink } from '../../core/links';
 import { describeProblem, draftFromVideo, looksLikeKaraoke, videoProblem, type YouTubeVideo } from '../../core/youtubeVideo';
 import { usePreview } from './Preview';
 import { describeYouTubeError, useYouTube } from './useYouTube';
-
-const LINK_MESSAGES: Record<LinkFailure, string> = {
-  empty: 'Paste a YouTube link first.',
-  'not-a-url': 'That does not look like a link.',
-  'not-youtube': 'That link is not from YouTube.',
-  'no-video': 'That link is not a single video. It may be a playlist or a channel.',
-  'invalid-id': 'That YouTube link looks cut off.',
-};
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
@@ -62,7 +54,7 @@ export function VideoFinder({
     e.preventDefault();
     const parsed = parseYouTubeLink(link);
     if (!parsed.ok) {
-      setError(LINK_MESSAGES[parsed.reason]);
+      setError(describeLinkFailure(parsed.reason));
       return;
     }
     void guard(async () => {

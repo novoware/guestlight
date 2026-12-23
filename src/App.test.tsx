@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakePlayer } from './adapters/fake-player';
 import { createStaticLibrary } from './adapters/static-library';
+import { createFakeLinks } from './test/fakeLinks';
+import { createMemoryGuestPicks } from './test/memoryPicks';
 import { createFakeYouTube, createMemorySettings } from './test/fakeYouTube';
 import { createMemoryLibraryWriter } from './test/memoryLibrary';
 import { App } from './App';
@@ -22,13 +24,15 @@ function renderAt(path: string) {
     auth,
     sync: createMemoryRoomSync(auth),
     library: createStaticLibrary({ version: 1, songs: [], lists: [] }),
+    links: createFakeLinks(),
+    picks: createMemoryGuestPicks(),
     createPlayer: () => createFakePlayer(),
   };
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App
         ports={ports}
-        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}
+        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}
       />
     </MemoryRouter>,
   );

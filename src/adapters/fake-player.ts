@@ -7,6 +7,7 @@ export interface FakePlayer extends Player {
   loads: { videoId: string; startSec: number }[];
   state: 'idle' | 'playing' | 'paused';
   position: number;
+  duration: number; // what durationSec() reports; scripted by the test
   volume: number;
   // Scripting helpers: what YouTube would report.
   emit: {
@@ -27,6 +28,7 @@ export function createFakePlayer(): FakePlayer {
     loads: [],
     state: 'idle',
     position: 0,
+    duration: 0,
     volume: 100,
     ready: async () => {},
     load(videoId, startSec = 0) {
@@ -38,6 +40,7 @@ export function createFakePlayer(): FakePlayer {
     resume: () => void (player.state = 'playing'),
     seekTo: (sec) => void (player.position = sec),
     positionSec: () => player.position,
+    durationSec: () => player.duration,
     setVolume: (percent) => void (player.volume = percent),
     subscribe(events): Unsubscribe {
       listeners.add(events);

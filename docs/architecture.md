@@ -16,7 +16,7 @@ One TypeScript PWA serves all three screens. Firebase's free tier holds the libr
 - Guests can find a song in seconds by name, singer, language, genre or decade.
 - The Now Playing list runs the party by itself: auto-play, auto-clear, live updates on every phone.
 - Building a library of hundreds of songs takes an evening, not weeks, thanks to the AI curator.
-- No in-app YouTube search, so the API quota is never the bottleneck. A pasted link costs 1 quota unit.
+- No in-app YouTube search, so the API quota is never the bottleneck. A pasted link needs no key and no quota: it is checked with YouTube's oEmbed address.
 - Free to run, with no backend code beyond Firestore security rules.
 
 ### Non-goals
@@ -94,18 +94,23 @@ Filters combine, for example Tagalog + 1990s + Duet. Every row has a one-tap **A
 
 ### Adding a song by YouTube link
 
-A guest who wants a song outside the library searches for it in their own YouTube app and pastes the link. The app still never runs a YouTube search itself; each link costs one `videos.list` call (1 quota unit).
+A guest who wants a song outside the library searches for it in their own YouTube app and pastes the link. The app never runs a YouTube search itself, and a pasted link needs **no API key and no quota**: Remote asks YouTube's oEmbed address (`youtube.com/oembed`), which browsers may call directly and which answers with the title and channel, or says the video does not exist (400 or 404) or may not be embedded (401).
 
-1. In YouTube, the guest taps **Share > Copy link**. On Android they can tap **Share > GuestLight** instead, which opens Remote with the link filled in.
-2. In Remote's Find tab, they tap **Paste a YouTube link**. Remote reads the clipboard after the tap and accepts `youtube.com/watch`, `youtu.be`, `m.youtube.com` and Shorts links.
+1. In YouTube, the guest taps **Share > Copy link**.
+2. In Remote's Find tab, they tap **Paste a YouTube link**. Remote reads the clipboard after the tap (and there is a box to paste into if the browser refuses) and accepts `youtube.com/watch`, `youtu.be`, `m.youtube.com` and Shorts links.
 3. If the video is already in the library, the library song is added as usual.
-4. Otherwise Remote fetches title, channel, duration and embeddability. It refuses videos that can't be embedded, are age-restricted, or run past the host's length limit (default 10 minutes), with a plain message.
-5. If the title has no "karaoke", "KTV", "music", "instrumental" or "lyrics" wording in english, traditional/simplified chinese, japanese or korean, Remote asks "This may not be a karaoke version. Add anyway?"
-6. The song joins Now Playing like any other, marked **from link** so the host can spot it.
+4. Otherwise Remote asks oEmbed. A video that does not exist, is private, or cannot be embedded is refused with a plain message. Otherwise Remote shows the title and channel and the guest taps **Add to Now Playing**.
+5. The song joins Now Playing like any other, marked **from link**.
 
-**Host settings:** allow links (on by default), require host approval for links (off by default; approved from the host's phone), maximum video length.
+There is deliberately **no check on the title's wording** (karaoke, lyrics and so on): it cannot be done reliably across languages, so the guest judges by the title shown.
 
-**Growing the library:** every link song sung to the end appears in Studio's review inbox as a **Guest pick**, with AI tags filled in, so the host can keep it with one tap.
+What oEmbed cannot say is how long a video is or whether it is age-restricted. **Stage** finds out when the song plays: once the player reports the video's length, a link song longer than the host's limit is skipped (it may show for a second or two first), and a video that will not play is skipped as for any unplayable video. Until then a link song's length is unknown, so ETAs assume a typical song and the "TV looks offline" check assumes the host's limit.
+
+**Host settings** (the Me tab on the host's phone): allow links (on by default) and the longest link song (10 minutes by default). Rooms made before these existed behave as if links are on with 10 minutes. There is no host approval step.
+
+**Rules do not police a link's title.** Security rules cannot pick out the one item a guest added to the queue array, so a link song is an ordinary queue item. Remote trims the title and channel to size, the room document's size limit bounds the rest, the host can turn links off, and the room is shared only by people holding the join key.
+
+**Growing the library:** every link song sung to the end is saved as a **Guest pick** under the host's own library (`libraries/{hostUid}/picks/{videoId}`: title, channel, length, last time sung, how many times). Studio's **Guest picks** tab lists them (read when the tab opens), with a preview. **Keep** asks YouTube for the video's facts with the host's own key and opens the usual Add form; **Dismiss** removes the pick. Only the host can read or write picks.
 
 ### Song record
 
@@ -191,7 +196,7 @@ The AI returns structured JSON validated against a schema. Song suggestions are 
 
 ## YouTube constraints
 
-During a party the app never calls YouTube search. Playback uses the IFrame player, which draws no quota, and a guest's pasted link costs a single 1-unit videos.list call. Heavier API use happens only in Studio, while the host curates. That matters because a project's default allowance is just 100 `search.list` calls a day, in a separate bucket from 10,000 daily units for other methods such as `videos.list` at 1 unit ([quota costs](https://developers.google.com/youtube/v3/determine_quota_cost)).
+During a party the app never calls YouTube search. Playback uses the IFrame player, which draws no quota, and a guest's pasted link uses no quota (oEmbed needs no key). Heavier API use happens only in Studio, while the host curates. That matters because a project's default allowance is just 100 `search.list` calls a day, in a separate bucket from 10,000 daily units for other methods such as `videos.list` at 1 unit ([quota costs](https://developers.google.com/youtube/v3/determine_quota_cost)).
 
 ### Curation quota budget
 
@@ -436,7 +441,7 @@ The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, th
 | GitHub Pages ([limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)) | 1 GB site; 100 GB/month soft bandwidth | App about 300 KB gzipped, cached by the service worker | Not a concern |
 | Firestore, Spark plan ([pricing](https://firebase.google.com/pricing.md.txt)) | 1 GiB stored; 50K reads, 20K writes, 20K deletes a day | About 4,000 reads per 15-phone party | Reads, at about 12 parties a day per deployment |
 | Firebase Auth | 50K monthly active users | One host account, anonymous guests | Not a concern |
-| YouTube Data API ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)) | 100 searches a day; 10,000 units a day for other calls | Mostly Studio; 1 unit per guest link during parties | Searches: about 100 new AI-curated songs a day |
+| YouTube Data API ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)) | 100 searches a day; 10,000 units a day for other calls | Studio only; guest links use no Data API quota | Searches: about 100 new AI-curated songs a day |
 | Gemini API ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)) | Free tier, limits per project | A few hundred requests per build session | Daily requests on a very large build; Chrome's built-in model is the fallback |
 | Google Drive | The host's own storage | Library snapshots of a few hundred KB | Not a concern |
 
@@ -466,7 +471,7 @@ With no server code, Firestore security rules are the security boundary. The cur
 | Threat | Control |
 | --- | --- |
 | Stranger guesses a room code | Joining needs the 8-character key from the QR, unless the host opened the room. Rules compare it with a hash stored in a host-only document. |
-| Guest adds an unsuitable video by link | The host can turn links off or require approval. Rules accept link items only when links are allowed and cap the size of their metadata. Stage re-checks embeddability before playing, and the host can skip and ban from their phone. |
+| Guest adds an unsuitable video by link | The host can turn links off or lower the length limit. Remote refuses videos YouTube says do not exist or cannot be embedded, and trims a link's title to size. Stage skips a link song that will not play or is longer than the limit, and the host can skip and ban from their phone. Rules cannot police the title inside the queue. |
 | A stranger signs in with Google and creates parties | Rules require a `hosts/{uid}` document with `enabled: true` for a code claim, a room and its key hash. The owner adds and removes hosts in the console. Running parties are unaffected. |
 | Guest floods Now Playing | A guest write may add at most 1 item, must bump `rev` by 1, and must keep `counts[uid]` at or under `maxPerGuest`. |
 | Guest skips other people's songs | Only the host's UID may write `control`, with one exception: the singer of the song playing now may write a skip that names that song. Rules check the singer, the song and that nothing else changes. Reordering and removing waiting songs is open to every guest (guests are trusted). |

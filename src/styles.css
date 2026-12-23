@@ -618,6 +618,64 @@ a {
   accent-color: #ffd166;
 }
 
+/* ---- Guest links ---- */
+.link-button {
+  width: 100%;
+  margin: 0.25rem 0 0.5rem;
+}
+.link-adder {
+  background: #1c1638;
+  border: 1px solid #4a4175;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0.25rem 0 0.75rem;
+}
+.link-adder .row {
+  display: flex;
+  gap: 0.5rem;
+}
+.link-found {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.link-found img {
+  border-radius: 0.4rem;
+  background: #0b0818;
+  max-width: 100%;
+  height: auto;
+}
+.link-found p {
+  margin: 0;
+}
+.link-settings {
+  margin: 1.25rem 0 0;
+}
+.link-settings legend {
+  padding: 0;
+  font-weight: 600;
+}
+.remote .link-settings label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  margin: 0;
+}
+.remote .link-settings input[type='checkbox'] {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: #ffd166;
+}
+.remote .link-settings select {
+  margin-left: auto;
+  width: auto;
+}
+
 /* ---- Brand: the GuestLight logo ---- */
 .brand-wordmark {
   display: block;

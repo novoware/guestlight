@@ -19,6 +19,8 @@ export function describeFailure(error: CommandError | RunError, room: Room | nul
   switch (error) {
     case 'limit-reached':
       return `You can have ${room?.settings.maxPerGuest ?? 'a few'} songs in the list at once. Wait for one to play.`;
+    case 'links-off':
+      return 'The host has turned off adding songs by link.';
     case 'already-queued':
       return 'You already have that song in the list.';
     case 'banned':
@@ -67,6 +69,8 @@ export function useRoomActions(code: string, room: Room | null) {
     message,
     dismiss: () => setMessage(null),
     add: (song: Song) => act((r, ctx, actor) => addSong(r, actor, { songId: song.id, source: 'library' }, ctx)),
+    addLink: (videoId: string, meta: { title: string; channel: string }) =>
+      act((r, ctx, actor) => addSong(r, actor, { songId: videoId, source: 'link', meta }, ctx)),
     remove: (itemId: string) => act((r, ctx, actor) => removeItem(r, actor, itemId, ctx)),
     move: (itemId: string, toIndex: number) => act((r, ctx, actor) => reorder(r, actor, itemId, toIndex, ctx)),
     singAgain: (songId: string) =>

@@ -4,6 +4,8 @@ import type { Song } from '../../core/model';
 import { createFakePlayer, type FakePlayer } from '../../adapters/fake-player';
 import { createStaticLibrary } from '../../adapters/static-library';
 import { createFakeAuth } from '../../test/fakeAuth';
+import { createFakeLinks } from '../../test/fakeLinks';
+import { createMemoryGuestPicks } from '../../test/memoryPicks';
 import { createMemoryRoomSync } from '../../test/memoryRoom';
 import { resetStores } from '../hooks/stores';
 import { PortsProvider, type Ports } from '../ports';
@@ -39,13 +41,15 @@ function setup(options: { signedIn?: boolean; canHost?: boolean } = {}) {
     Date.now,
   );
   const loads = vi.spyOn(library, 'load');
-  const ports: Ports = { auth, sync, library, createPlayer };
+  const links = createFakeLinks();
+  const picks = createMemoryGuestPicks();
+  const ports: Ports = { auth, sync, library, links, picks, createPlayer };
   const view = render(
     <PortsProvider ports={ports}>
       <Stage />
     </PortsProvider>,
   );
-  return { auth, sync, player, createPlayer, ports, view, loads };
+  return { auth, sync, player, createPlayer, ports, view, loads, picks };
 }
 
 // Each guest picked their own icon on their phone.
@@ -155,7 +159,7 @@ describe('the party screen', () => {
     saveSession({ code: created.code, joinKey: created.joinKey });
     const createRoom = vi.spyOn(sync, 'createRoom');
     const ports: Ports = {
-      auth, sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), createPlayer: () => createFakePlayer(),
+      auth, sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), links: createFakeLinks(), picks: createMemoryGuestPicks(), createPlayer: () => createFakePlayer(),
     };
     render(<PortsProvider ports={ports}><Stage /></PortsProvider>);
     await flush();
@@ -170,7 +174,7 @@ describe('the party screen', () => {
     const sync = createMemoryRoomSync(auth, { now: Date.now });
     const createRoom = vi.spyOn(sync, 'createRoom');
     render(
-      <PortsProvider ports={{ auth, sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), createPlayer: () => createFakePlayer() }}>
+      <PortsProvider ports={{ auth, sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), links: createFakeLinks(), picks: createMemoryGuestPicks(), createPlayer: () => createFakePlayer() }}>
         <Stage />
       </PortsProvider>,
     );
@@ -247,6 +251,68 @@ describe('Start the party', () => {
     expect(frame).not.toHaveTextContent(/\S/);
     expect(frame.contains(screen.getByAltText('QR code to join the party'))).toBe(false);
     expect(frame.contains(screen.getByTestId('now-card'))).toBe(false);
+  });
+});
+
+describe('songs brought by link', () => {
+  function queueLink(sync: ReturnType<typeof setup>['sync'], name: string, songId: string, title: string) {
+    let room = sync.get('BCDF')!;
+    const ctx: Context = { now: Date.now(), newId: () => `link${Math.random()}` };
+    const j = joinRoom(room, name, { name, avatar: '🎤' }, ctx);
+    if (j.ok) room = j.room;
+    const res = addSong(room, { uid: name, isHost: false }, { songId, source: 'link', meta: { title, channel: 'Chan' } }, ctx);
+    if (!res.ok) throw new Error(res.error);
+    sync.set(res.room);
+  }
+
+  it('shows a link song by its title and plays it', async () => {
+    const { sync, player } = setup();
+    await flush();
+    queueLink(sync, 'Leo', 'linkvideo01', 'A Song From A Link');
+    await startParty();
+    expect(screen.getByTestId('now-card')).toHaveTextContent('A Song From A Link');
+    await flush(5_000);
+    expect(player.loads).toEqual([{ videoId: 'linkvideo01', startSec: 0 }]);
+  });
+
+  it('saves a link song that was sung to the end in the host\'s inbox, under the host\'s own id', async () => {
+    const { sync, player, picks } = setup();
+    await flush();
+    queueLink(sync, 'Leo', 'linkvideo01', 'A Song From A Link');
+    await startParty();
+    await flush(5_000);
+    player.duration = 187;
+    player.emit.playing();
+    player.emit.ended();
+    await flush();
+    expect(picks.recorded).toEqual([
+      { hostUid: 'host', pick: { id: 'linkvideo01', title: 'A Song From A Link', channel: 'Chan', durationSec: 187, sungAt: expect.any(Number), times: 1 } },
+    ]);
+  });
+
+  it('carries on with the party when the inbox cannot be written', async () => {
+    const { sync, player, picks } = setup();
+    picks.failWith(new Error('offline'));
+    await flush();
+    queueLink(sync, 'Leo', 'linkvideo01', 'A Song From A Link');
+    queue(sync, 'Mia:vidQueen');
+    await startParty();
+    await flush(5_000);
+    player.emit.ended();
+    await flush();
+    await flush(5_000);
+    expect(player.loads.map((l) => l.videoId)).toEqual(['linkvideo01', 'vidQueen']);
+  });
+
+  it('does not save a library song', async () => {
+    const { sync, player, picks } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    player.emit.ended();
+    await flush();
+    expect(picks.recorded).toEqual([]);
   });
 });
 
@@ -374,7 +440,7 @@ describe('telling the phones the party has started', () => {
     await startParty();
     cleanup();
     const run = vi.spyOn(sync, 'run');
-    const ports = { auth: createFakeAuth(HOST), sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), createPlayer: () => createFakePlayer() };
+    const ports = { auth: createFakeAuth(HOST), sync, library: createStaticLibrary({ version: 1, songs: [], lists: [] }), links: createFakeLinks(), picks: createMemoryGuestPicks(), createPlayer: () => createFakePlayer() };
     render(<PortsProvider ports={ports}><Stage /></PortsProvider>);
     await flush();
     await startParty();
