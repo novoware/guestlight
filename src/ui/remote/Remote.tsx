@@ -37,9 +37,11 @@ export default function Remote() {
   const wasIn = useRef(false); // true once this phone has been inside the party
 
   useEffect(() => connectAuth(auth), [auth]);
+  // The library belongs to the host, so a phone loads it once it is in the room and knows whose it is.
+  const hostUid = room?.hostUid;
   useEffect(() => {
-    void loadLibrary(library);
-  }, [library]);
+    if (hostUid) void loadLibrary(library, hostUid);
+  }, [library, hostUid]);
   // Guests need no account: sign in anonymously, quietly. The host's phone keeps its Google sign-in.
   useEffect(() => {
     if (ready && !user && !signingIn.current) {

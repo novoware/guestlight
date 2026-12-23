@@ -1,4 +1,6 @@
-// The host's song library. Phone and Stage read it; only Studio writes (Phase 5).
+// The host's song library. Phone and Stage read it; only Studio writes (Phase 5b). A library
+// belongs to one host, so loading it takes the host's uid (the room's hostUid on a phone,
+// the signed-in host's own uid on Stage).
 
 import type { Song, SongList } from '../core/model';
 
@@ -9,5 +11,5 @@ export interface LibrarySnapshot {
 }
 
 export interface LibraryStore {
-  load(): Promise<LibrarySnapshot>;
+  load(hostUid: string): Promise<LibrarySnapshot>;
 }

@@ -59,6 +59,7 @@ npm run build        # typecheck + production build into dist/
 npm run test:size    # after build: size budget and Studio-not-in-Stage/Remote check
 npm run test:e2e     # Playwright against the emulators: builds in e2e mode, runs the whole-party test; needs the emulator ports free
 npm run emulators    # Firebase Emulator Suite (project demo-guestlight); needs JDK 25+
+npm run seed:library -- <hostUid>   # starter songs into the emulator as that host's library (emulator only)
 npm run test:emulator # security-rules and room-sync tests against the emulators (starts and stops them)
 ```
 

@@ -368,9 +368,22 @@ The host signs in with Google; guests are anonymous Firebase users and never see
 One document per song would cost one read per song for every guest, so 2,000 songs times 15 guests would be 30,000 reads a party. The library is instead packed into a few large documents:
 
 - `libraries/{hostUid}`: the index. Holds `version`, `chunkCount`, the taxonomy, the host's lists and a few counts.
-- `libraries/{hostUid}/chunks/{n}`: up to about 3,000 songs each, well under Firestore's 1 MiB document limit.
+- `libraries/{hostUid}/chunks/{n}`: up to 500 songs each. A song with a singer photo is about 700 bytes, so a chunk is about 350 KB, well under Firestore's 1 MiB document limit. The index also records `songCount`, and a library may have at most 100 chunks.
 
-A guest reads the index plus 1 to 3 chunks, once per library version. Studio edits rewrite only the chunks that changed, then bump `version` in the same batch.
+A guest reads the index plus the chunks, once per library version. Studio edits rewrite only the chunks that changed, then bump `version` in the same batch.
+
+**How a phone or Stage loads it (Phase 5a).** The library belongs to a host, so it is loaded with the host's uid: the room's `hostUid` on a phone (after it has joined), the signed-in host's own uid on Stage.
+1. Read the index (1 read). If its `version` equals the copy cached in IndexedDB on this device, use the cache: no chunk reads.
+2. Otherwise read the chunks, check that none is missing and the song count matches the index, cache the result and use it.
+3. If Firestore cannot be reached, or a chunk is missing, use the cached copy if there is one.
+4. If the host has no library document yet, or rules do not allow reading it yet (permission denied), use the bundled starter songs. This keeps the site working before a host has published a library.
+5. Songs whose YouTube data is more than 30 days old are left out, whatever the source.
+
+The cache is plain IndexedDB (one record per host), not Dexie. Search runs in memory on the phone over the loaded songs, as before.
+
+**Who may read and write.** Any signed-in user may read a library by its id, because guests are anonymous and rules cannot tell which room a guest is in for a document outside the room. Nobody can list libraries or chunks. Only a listed host may write, and only their own library. The library holds public YouTube video IDs and tags, nothing personal.
+
+**Seeding locally.** `npm run seed:library -- <hostUid>` writes the starter songs into the local emulator (never the live project). Putting a library into the live project is done from Studio's JSON import in Phase 5b.
 
 ### Identity flow
 

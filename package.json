@@ -18,7 +18,8 @@
     "emulators": "firebase emulators:start --project demo-guestlight",
     "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-guestlight \"vitest run --config vitest.emulator.config.ts\"",
     "build:starter-library": "node --env-file=.env.local scripts/build-starter-library.mjs",
-    "build:artist-images": "node scripts/build-artist-images.mjs"
+    "build:artist-images": "node scripts/build-artist-images.mjs",
+    "seed:library": "node scripts/seed-library.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
@@ -38,6 +39,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-legacy": "^8.2.5",
     "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
     "firebase-tools": "^16.0.1",
     "jsdom": "^31.3.0",
     "terser": "^5.51.4",
