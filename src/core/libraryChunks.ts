@@ -10,6 +10,16 @@ export const SONGS_PER_CHUNK = 500;
 // A sanity limit on a library's size (50,000 songs), so a corrupt index cannot cause a flood of reads.
 export const MAX_CHUNKS = 100;
 
+// JSON with object keys in sorted order, so two copies of the same data compare equal even when
+// one has been through Firestore, which does not keep the order keys were written in.
+export function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
 export interface LibraryIndex {
   version: number; // bumped on every edit; phones reload only when it differs from their cache
   chunkCount: number;

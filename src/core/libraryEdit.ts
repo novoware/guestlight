@@ -3,6 +3,7 @@
 // changes and publishes them (the LibraryWriter port).
 
 import { findExisting, normalizeArtist } from './library';
+import { stableJson } from './libraryChunks';
 import type { Song, SongList, Vocal } from './model';
 import { canonicalTag, canonicalTags, suggestTags } from './taxonomy';
 
@@ -209,5 +210,5 @@ export function moveInList(library: LibraryData, id: string, songId: string, del
 
 // True when there is nothing to publish.
 export function sameLibrary(a: LibraryData, b: LibraryData): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return stableJson(a) === stableJson(b);
 }
