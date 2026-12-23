@@ -1,0 +1,164 @@
+import {
+  addSong, addToList, bulkEdit, createList, deleteList, mergeSingers, moveInList, removeFromList, removeSongs,
+  renameList, sameLibrary, updateSong, type LibraryData,
+} from './libraryEdit';
+import { normalizeArtist } from './library';
+import type { Song } from './model';
+
+const song = (id: string, title: string, artist: string, extra: Partial<Song> = {}): Song => ({
+  id, title, artist, artistKey: normalizeArtist(artist), language: 'English', genres: ['Pop'], durationSec: 200,
+  channel: 'Karaoke Co', addedAt: 1, addedBy: 'host', status: 'live', refreshedAt: 1, ...extra,
+});
+const lib = (): LibraryData => ({
+  songs: [song('a', 'Alpha', 'The Beatles'), song('b', 'Bravo', 'Beatles'), song('c', 'Charlie', 'Queen', { country: 'United Kingdom', vocal: 'group' })],
+  lists: [{ id: 'l1', name: 'Favorites', songIds: ['a', 'c'] }],
+});
+const ok = <T extends { ok: boolean }>(r: T) => {
+  if (!r.ok) throw new Error(`refused: ${JSON.stringify(r)}`);
+  return (r as unknown as { library: LibraryData }).library;
+};
+
+describe('addSong', () => {
+  it('appends a new song and leaves the original untouched', () => {
+    const before = lib();
+    const after = ok(addSong(before, song('d', 'Delta', 'ABBA')));
+    expect(after.songs.map((s) => s.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(before.songs).toHaveLength(3);
+  });
+
+  it('refuses the same video, and the same singer and title under another video', () => {
+    expect(addSong(lib(), song('a', 'Whatever', 'Whoever'))).toEqual({ ok: false, error: 'duplicate', existingId: 'a' });
+    expect(addSong(lib(), song('z', 'Alpha (Karaoke Version)', 'Beatles'))).toEqual({ ok: false, error: 'duplicate', existingId: 'a' });
+  });
+
+  it('refuses a song with no title or no singer', () => {
+    expect(addSong(lib(), song('d', '  ', 'ABBA'))).toEqual({ ok: false, error: 'empty-title' });
+    expect(addSong(lib(), song('d', 'Delta', ''))).toEqual({ ok: false, error: 'empty-artist' });
+  });
+
+  it('tidies the tags it is given: trimmed, no repeats, the spelling the library already uses', () => {
+    const after = ok(addSong(lib(), song('d', 'Delta', 'ABBA', { genres: [' pop ', 'POP', 'Disco', ''], language: 'english' })));
+    const added = after.songs[3]!;
+    expect(added.genres).toEqual(['Pop', 'Disco']);
+    expect(added.language).toBe('English');
+  });
+});
+
+describe('updateSong', () => {
+  it('changes the title and keeps the rest', () => {
+    const after = ok(updateSong(lib(), 'a', { title: 'Alpha Remastered' }));
+    expect(after.songs[0]).toMatchObject({ id: 'a', title: 'Alpha Remastered', artist: 'The Beatles', genres: ['Pop'] });
+  });
+
+  it('works out the singer key again when the singer changes', () => {
+    const after = ok(updateSong(lib(), 'a', { artist: 'Béyoncé' }));
+    expect(after.songs[0]).toMatchObject({ artist: 'Béyoncé', artistKey: 'beyonce' });
+  });
+
+  it('clears an optional field with null, and leaves no empty key behind', () => {
+    const after = ok(updateSong(lib(), 'c', { country: null, vocal: null }));
+    expect('country' in after.songs[2]!).toBe(false);
+    expect('vocal' in after.songs[2]!).toBe(false);
+  });
+
+  it('refuses an empty title or singer, and an unknown song', () => {
+    expect(updateSong(lib(), 'a', { title: ' ' })).toEqual({ ok: false, error: 'empty-title' });
+    expect(updateSong(lib(), 'a', { artist: '' })).toEqual({ ok: false, error: 'empty-artist' });
+    expect(updateSong(lib(), 'nope', { title: 'x' })).toEqual({ ok: false, error: 'not-found' });
+  });
+
+  it('lets a broken song be put back to live', () => {
+    const broken = ok(updateSong(lib(), 'a', { status: 'broken' }));
+    expect(broken.songs[0]!.status).toBe('broken');
+    expect(ok(updateSong(broken, 'a', { status: 'live' })).songs[0]!.status).toBe('live');
+  });
+});
+
+describe('bulkEdit', () => {
+  it('sets one field on many songs and leaves the others alone', () => {
+    const after = ok(bulkEdit(lib(), ['a', 'b'], { language: 'Tagalog', vocal: 'duet' }));
+    expect(after.songs.map((s) => [s.language, s.vocal])).toEqual([['Tagalog', 'duet'], ['Tagalog', 'duet'], ['English', 'group']]);
+  });
+
+  it('adds and removes genres without disturbing the rest', () => {
+    const after = ok(bulkEdit(lib(), ['a', 'b', 'c'], { addGenres: ['Rock', 'pop'], removeGenres: ['Disco'] }));
+    expect(after.songs.map((s) => s.genres)).toEqual([['Pop', 'Rock'], ['Pop', 'Rock'], ['Pop', 'Rock']]);
+    const removed = ok(bulkEdit(after, ['a'], { removeGenres: ['rock'] }));
+    expect(removed.songs[0]!.genres).toEqual(['Pop']);
+  });
+
+  it('refuses an empty selection or an id that is not in the library, changing nothing', () => {
+    expect(bulkEdit(lib(), [], { language: 'x' })).toEqual({ ok: false, error: 'nothing-selected' });
+    expect(bulkEdit(lib(), ['a', 'ghost'], { language: 'x' })).toEqual({ ok: false, error: 'not-found' });
+  });
+});
+
+describe('removeSongs', () => {
+  it('deletes songs and takes them out of every list', () => {
+    const after = ok(removeSongs(lib(), ['a']));
+    expect(after.songs.map((s) => s.id)).toEqual(['b', 'c']);
+    expect(after.lists[0]!.songIds).toEqual(['c']);
+  });
+
+  it('refuses an empty selection', () => {
+    expect(removeSongs(lib(), [])).toEqual({ ok: false, error: 'nothing-selected' });
+  });
+});
+
+describe('mergeSingers', () => {
+  it('files several spellings under one name', () => {
+    const after = ok(mergeSingers(lib(), ['the beatles', 'beatles'].map(normalizeArtist), 'The Beatles'));
+    expect(after.songs.map((s) => [s.artist, s.artistKey])).toEqual([['The Beatles', 'beatles'], ['The Beatles', 'beatles'], ['Queen', 'queen']]);
+  });
+
+  it('refuses an empty name, or keys that match no song', () => {
+    expect(mergeSingers(lib(), ['queen'], ' ')).toEqual({ ok: false, error: 'empty-artist' });
+    expect(mergeSingers(lib(), ['nobody'], 'Someone')).toEqual({ ok: false, error: 'not-found' });
+  });
+});
+
+describe('lists', () => {
+  it('creates a list with a trimmed name', () => {
+    const after = ok(createList(lib(), '  Duets  ', 'l2'));
+    expect(after.lists[1]).toEqual({ id: 'l2', name: 'Duets', songIds: [] });
+  });
+
+  it('refuses an empty name or one that is already used, in any capitals', () => {
+    expect(createList(lib(), ' ', 'l2')).toEqual({ ok: false, error: 'empty-name' });
+    expect(createList(lib(), 'favorites', 'l2')).toEqual({ ok: false, error: 'duplicate-name' });
+  });
+
+  it('renames and deletes, and refuses an unknown list', () => {
+    expect(ok(renameList(lib(), 'l1', 'Best')).lists[0]!.name).toBe('Best');
+    expect(ok(deleteList(lib(), 'l1')).lists).toEqual([]);
+    expect(renameList(lib(), 'zz', 'x')).toEqual({ ok: false, error: 'list-not-found' });
+    expect(deleteList(lib(), 'zz')).toEqual({ ok: false, error: 'list-not-found' });
+  });
+
+  it('adds songs once each, in order, ignoring ones not in the library', () => {
+    const after = ok(addToList(lib(), 'l1', ['b', 'a', 'ghost', 'b']));
+    expect(after.lists[0]!.songIds).toEqual(['a', 'c', 'b']);
+  });
+
+  it('removes songs from a list without deleting them from the library', () => {
+    const after = ok(removeFromList(lib(), 'l1', ['a']));
+    expect(after.lists[0]!.songIds).toEqual(['c']);
+    expect(after.songs).toHaveLength(3);
+  });
+
+  it('moves a song up or down, and stops at the ends', () => {
+    const three = ok(addToList(lib(), 'l1', ['b'])); // a, c, b
+    expect(ok(moveInList(three, 'l1', 'b', -1)).lists[0]!.songIds).toEqual(['a', 'b', 'c']);
+    expect(ok(moveInList(three, 'l1', 'a', 1)).lists[0]!.songIds).toEqual(['c', 'a', 'b']);
+    expect(ok(moveInList(three, 'l1', 'a', -1)).lists[0]!.songIds).toEqual(['a', 'c', 'b']);
+    expect(moveInList(three, 'l1', 'ghost', 1)).toEqual({ ok: false, error: 'not-found' });
+  });
+});
+
+describe('sameLibrary', () => {
+  it('tells whether anything changed', () => {
+    expect(sameLibrary(lib(), lib())).toBe(true);
+    expect(sameLibrary(lib(), ok(updateSong(lib(), 'a', { title: 'New' })))).toBe(false);
+    expect(sameLibrary(lib(), ok(createList(lib(), 'More', 'l9')))).toBe(false);
+  });
+});
