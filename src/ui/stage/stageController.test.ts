@@ -1,4 +1,5 @@
-import { addSong, joinRoom, sendControl, startNext, stopMySong, type Context } from '../../core/commands';
+import { addSong, joinRoom, sendControl, startNext, stopMySong, updateSettings, type Context } from '../../core/commands';
+import type { GuestPick } from '../../core/linkSongs';
 import type { Room } from '../../core/model';
 import { createFakePlayer, type FakePlayer } from '../../adapters/fake-player';
 import { createFakeAuth } from '../../test/fakeAuth';
@@ -44,8 +45,26 @@ function queueSongs(...entries: string[]) {
   });
 }
 
+// A guest brings a song by link.
+function queueLink(who: 'A' | 'B', songId: string, title = 'A Link Song') {
+  change((r) => {
+    const actor = who === 'A' ? A : B;
+    if (!r.singers[actor.uid]) {
+      const j = joinRoom(r, actor.uid, { name: who, avatar: '🎤' }, ctx());
+      if (j.ok) r = j.room;
+    }
+    const res = addSong(r, actor, { songId, source: 'link', meta: { title, channel: 'Some Channel' } }, ctx());
+    if (!res.ok) throw new Error(res.error);
+    return res.room;
+  });
+}
+
+let sung: GuestPick[];
+
 async function startController(p: FakePlayer = player) {
+  sung = [];
   controller = new StageController({
+    onLinkSung: (pick) => sung.push(pick),
     sync,
     code,
     player: p,
@@ -162,6 +181,102 @@ describe('unplayable videos', () => {
     expect(room().queue.map((q) => q.songId)).toEqual(['good']);
     await advance(5_000);
     expect(player.loads.map((l) => l.videoId)).toEqual(['bad', 'good']);
+  });
+});
+
+describe('songs brought by link', () => {
+  it('plays a link song like any other', async () => {
+    queueLink('A', 'linkvideo01');
+    await startController();
+    await advance(5_000);
+    expect(player.loads.map((l) => l.videoId)).toEqual(['linkvideo01']);
+  });
+
+  it('hands a link song that was sung to the end to the host\'s inbox, with its real length', async () => {
+    queueLink('A', 'linkvideo01', 'Some Song');
+    await startController();
+    await advance(5_000);
+    player.duration = 213;
+    player.emit.playing();
+    player.emit.ended();
+    await advance(0);
+    expect(sung).toEqual([{ id: 'linkvideo01', title: 'Some Song', channel: 'Some Channel', durationSec: 213, sungAt: sync.clock.now, times: 1 }]);
+    expect(room().history.map((h) => h.songId)).toEqual(['linkvideo01']);
+  });
+
+  it('does not hand over a library song, or a link song that was skipped or failed', async () => {
+    queueSongs('A:vidA1');
+    queueLink('B', 'linkvideo01');
+    queueLink('B', 'linkvideo02');
+    await startController();
+    await advance(5_000);
+    player.emit.ended(); // the library song
+    await advance(0);
+    await advance(5_000);
+    player.emit.error(101); // the first link song cannot play
+    await advance(0);
+    await advance(5_000);
+    expect(sung).toEqual([]);
+    player.emit.ended(); // the second link song
+    await advance(0);
+    expect(sung.map((p) => p.id)).toEqual(['linkvideo02']);
+  });
+
+  it('hands a link song over once, even if the player says ended twice', async () => {
+    queueLink('A', 'linkvideo01');
+    await startController();
+    await advance(5_000);
+    player.emit.ended();
+    player.emit.ended();
+    await advance(0);
+    expect(sung).toHaveLength(1);
+  });
+
+  it('leaves the length out when the player never learned it', async () => {
+    queueLink('A', 'linkvideo01');
+    await startController();
+    await advance(5_000);
+    player.emit.ended();
+    await advance(0);
+    expect(Object.keys(sung[0]!)).not.toContain('durationSec');
+  });
+
+  it('skips a link song longer than the host\'s limit, without recording it as sung', async () => {
+    change((r) => (updateSettings(r, HOST, { maxLinkSec: 300 }, ctx()) as { ok: true; room: Room }).room);
+    queueLink('A', 'longlongl01');
+    queueSongs('B:vidB1');
+    await startController();
+    await advance(5_000);
+    player.duration = 3_600;
+    player.emit.playing();
+    await advance(0);
+    expect(room().history).toEqual([]);
+    expect(room().queue.map((q) => q.songId)).toEqual(['vidB1']);
+    expect(sung).toEqual([]);
+  });
+
+  it('uses 10 minutes as the limit when the host set none', async () => {
+    queueLink('A', 'linkvideo01');
+    await startController();
+    await advance(5_000);
+    player.duration = 599;
+    player.emit.playing();
+    await advance(0);
+    expect(room().queue.map((q) => q.songId)).toEqual(['linkvideo01']); // still playing
+    player.duration = 601;
+    player.emit.playing();
+    await advance(0);
+    expect(room().queue).toEqual([]);
+  });
+
+  it('never skips a library song for its length', async () => {
+    queueSongs('A:vidA1');
+    await startController();
+    await advance(5_000);
+    player.duration = 7_200;
+    player.emit.playing();
+    await advance(0);
+    expect(room().queue.map((q) => q.songId)).toEqual(['vidA1']);
   });
 });
 

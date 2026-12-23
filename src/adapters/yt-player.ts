@@ -12,6 +12,7 @@ interface YTPlayerInstance {
   playVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
+  getDuration(): number;
   setVolume(percent: number): void;
   destroy(): void;
 }
@@ -124,6 +125,7 @@ export function createYouTubePlayer(container: HTMLElement, options: YouTubePlay
     resume: () => whenReady((p) => p.playVideo()),
     seekTo: (sec) => whenReady((p) => p.seekTo(sec, true)),
     positionSec: () => instance?.getCurrentTime() ?? 0,
+    durationSec: () => instance?.getDuration() ?? 0,
     setVolume: (percent) => whenReady((p) => p.setVolume(percent)),
     subscribe(events): Unsubscribe {
       listeners.add(events);
