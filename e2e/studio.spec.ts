@@ -121,7 +121,7 @@ test('a host saves a YouTube key, adds a song by link and from a search, and pub
     await page.getByLabel('YouTube link').fill(`https://youtu.be/${ID_LINK}`);
     await page.getByRole('button', { name: 'Look up' }).click();
     await page.getByRole('button', { name: /^Add Queen/ }).click();
-    await expect(page.getByLabel('Singer')).toHaveValue('Queen');
+    await expect(page.getByLabel('New singer name')).toHaveValue('Queen'); // Queen is not in the library yet, so it is typed in
     await page.getByRole('button', { name: 'Add to library' }).click();
     await expect(page.getByTestId('add-status')).toContainText('Added “Somebody To Love”');
   });

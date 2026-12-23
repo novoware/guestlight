@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { addSong, type LibraryData } from '../../core/libraryEdit';
-import { suggestTags } from '../../core/taxonomy';
+import { normalizeArtist } from '../../core/library';
+import { canonicalTag, suggestTags } from '../../core/taxonomy';
 import { draftFromVideo, songFromVideo, type YouTubeVideo } from '../../core/youtubeVideo';
 import type { Apply } from './messages';
+import { knownSinger, SongFields, type SongValues } from './SongFields';
 import { useStudioPorts } from './studioPorts';
 import { VideoFinder } from './VideoFinder';
 
@@ -48,31 +50,35 @@ function AddForm({
   onCancel: () => void;
 }) {
   const { now } = useStudioPorts();
-  const guess = useMemo(() => draftFromVideo(video), [video]);
-  const tags = useMemo(() => suggestTags(library.songs), [library.songs]);
-  const [title, setTitle] = useState(guess.title);
-  const [artist, setArtist] = useState(guess.artist);
-  const [language, setLanguage] = useState(guess.language);
-  const [genres, setGenres] = useState('');
+  const [values, setValues] = useState<SongValues>(() => {
+    const guess = draftFromVideo(video);
+    const tags = suggestTags(library.songs);
+    const artist = knownSinger(library, guess.artist);
+    return {
+      title: guess.title,
+      artist,
+      language: canonicalTag(guess.language, tags.languages),
+      // A singer already in the library brings their country along.
+      country: library.songs.find((s) => s.artistKey === normalizeArtist(artist) && s.country)?.country ?? '',
+      genres: [],
+      decade: '',
+      vocal: '',
+    };
+  });
   const [error, setError] = useState<string | null>(null);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const draft = { title, artist, language, genres: genres.split(',') };
+    const draft = { ...values, vocal: values.vocal || undefined };
     const problem = apply((l) => addSong(l, songFromVideo(video, draft, now(), suggestTags(l.songs))));
     if (problem) setError(problem);
-    else onDone(title.trim());
+    else onDone(values.title.trim());
   };
 
   return (
     <form className="edit-form" onSubmit={submit} aria-label={`Add ${video.title}`}>
-      <datalist id="add-genres">{tags.genres.map((g) => <option key={g} value={g} />)}</datalist>
-      <datalist id="add-languages">{tags.languages.map((l) => <option key={l} value={l} />)}</datalist>
       <p className="muted">Adding “{video.title}” from {video.channel}. Check the details, then add it.</p>
-      <label>Title<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label>Singer<input value={artist} onChange={(e) => setArtist(e.target.value)} /></label>
-      <label>Language<input list="add-languages" value={language} onChange={(e) => setLanguage(e.target.value)} /></label>
-      <label>Genres, separated by commas<input list="add-genres" value={genres} onChange={(e) => setGenres(e.target.value)} /></label>
+      <SongFields library={library} values={values} onChange={setValues} />
       {error && <p role="alert">{error}</p>}
       <div className="row">
         <button className="primary" type="submit">Add to library</button>

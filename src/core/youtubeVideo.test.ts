@@ -136,6 +136,15 @@ describe('songFromVideo', () => {
   it('trims the typed title and singer', () => {
     expect(songFromVideo(video(), { ...draft, title: '  Hi  ', artist: ' Me ' }, 0)).toMatchObject({ title: 'Hi', artist: 'Me' });
   });
+  it('carries the country, decade and voice when the host sets them, trimmed', () => {
+    const song = songFromVideo(video(), { ...draft, country: ' United Kingdom ', decade: '1970s', vocal: 'group' }, 0);
+    expect(song).toMatchObject({ country: 'United Kingdom', decade: '1970s', vocal: 'group' });
+  });
+  it('leaves out blank optional fields', () => {
+    const song = songFromVideo(video(), { ...draft, country: '  ', decade: '' }, 0);
+    expect(Object.keys(song)).not.toContain('country');
+    expect(Object.keys(song)).not.toContain('decade');
+  });
   it('sets no optional field it was not given', () => {
     const song = songFromVideo(video(), draft, 0);
     expect(Object.keys(song)).not.toContain('country');

@@ -8,9 +8,9 @@ import { BrokenSongs } from './BrokenSongs';
 import { ConfirmButton } from './Confirm';
 import type { Apply } from './messages';
 import { searchAllSongs } from './search';
+import { SongFields, VOCALS, type SongValues } from './SongFields';
 
 
-const VOCALS: Vocal[] = ['male', 'female', 'duet', 'group'];
 const SHOW_AT_MOST = 200; // rows drawn at once; search narrows the rest
 
 export function SongsPanel({ library, apply }: { library: LibraryData; apply: Apply }) {
@@ -102,7 +102,7 @@ export function SongsPanel({ library, apply }: { library: LibraryData; apply: Ap
               </div>
               <button aria-label={`Edit ${song.title}`} onClick={() => setEditing(editing === song.id ? null : song.id)}>Edit</button>
               {editing === song.id && (
-                <EditForm song={song} onDone={() => setEditing(null)} apply={apply} />
+                <EditForm song={song} library={library} onDone={() => setEditing(null)} apply={apply} />
               )}
             </li>
           ))}
@@ -113,30 +113,30 @@ export function SongsPanel({ library, apply }: { library: LibraryData; apply: Ap
   );
 }
 
-function EditForm({ song, onDone, apply }: { song: Song; onDone: () => void; apply: Apply }) {
-  const [title, setTitle] = useState(song.title);
-  const [artist, setArtist] = useState(song.artist);
-  const [language, setLanguage] = useState(song.language);
-  const [country, setCountry] = useState(song.country ?? '');
-  const [genres, setGenres] = useState(song.genres.join(', '));
-  const [decade, setDecade] = useState(song.decade ?? '');
-  const [vocal, setVocal] = useState<Vocal | ''>(song.vocal ?? '');
+function EditForm({ song, library, onDone, apply }: { song: Song; library: LibraryData; onDone: () => void; apply: Apply }) {
+  const [values, setValues] = useState<SongValues>({
+    title: song.title,
+    artist: song.artist,
+    language: song.language,
+    country: song.country ?? '',
+    genres: song.genres,
+    decade: song.decade ?? '',
+    vocal: song.vocal ?? '',
+  });
   const [status, setStatus] = useState(song.status);
   const [error, setError] = useState<string | null>(null);
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    if (decade.trim() && !/^\d{3}0s$/.test(decade.trim())) {
-      setError('The decade looks like 1980s.');
-      return;
-    }
     const problem = apply((l) =>
       updateSong(l, song.id, {
-        title, artist, language,
-        country: country.trim() || null,
-        genres: genres.split(','),
-        decade: decade.trim() || null,
-        vocal: vocal || null,
+        title: values.title,
+        artist: values.artist,
+        language: values.language,
+        country: values.country.trim() || null,
+        genres: values.genres,
+        decade: values.decade.trim() || null,
+        vocal: values.vocal || null,
         status,
       }),
     );
@@ -146,19 +146,7 @@ function EditForm({ song, onDone, apply }: { song: Song; onDone: () => void; app
 
   return (
     <form aria-label="Edit song" className="edit-form" onSubmit={save}>
-      <label>Title<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label>Singer<input value={artist} onChange={(e) => setArtist(e.target.value)} /></label>
-      <label>Language<input list="language-options" value={language} onChange={(e) => setLanguage(e.target.value)} /></label>
-      <label>Country<input list="country-options" value={country} onChange={(e) => setCountry(e.target.value)} /></label>
-      <label>Genres<input list="genre-options" value={genres} onChange={(e) => setGenres(e.target.value)} /></label>
-      <label>Decade<input placeholder="1980s" value={decade} onChange={(e) => setDecade(e.target.value)} /></label>
-      <label>
-        Voice
-        <select value={vocal} onChange={(e) => setVocal(e.target.value as Vocal | '')}>
-          <option value="">Not set</option>
-          {VOCALS.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-      </label>
+      <SongFields library={library} values={values} onChange={setValues} />
       <label>
         Status
         <select value={status} onChange={(e) => setStatus(e.target.value as Song['status'])}>

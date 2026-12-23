@@ -3,7 +3,7 @@
 // YouTubeData port's job.
 
 import { normalizeArtist } from './library';
-import type { Song } from './model';
+import type { Song, Vocal } from './model';
 import { canonicalTag, canonicalTags, DEFAULT_GENRES, DEFAULT_LANGUAGES } from './taxonomy';
 
 // The facts about one video, as the YouTube Data API reports them.
@@ -71,6 +71,9 @@ export interface SongDraft {
   artist: string;
   language: string;
   genres: string[];
+  country?: string;
+  decade?: string;
+  vocal?: Vocal;
 }
 
 // Brackets that only say "karaoke version", never "(Live)" or "(Remix)".
@@ -119,7 +122,12 @@ export function songFromVideo(
   known: KnownTags = { genres: DEFAULT_GENRES, languages: DEFAULT_LANGUAGES },
 ): Song {
   const artist = draft.artist.trim();
+  const optional: Partial<Pick<Song, 'country' | 'decade' | 'vocal'>> = {};
+  if (draft.country?.trim()) optional.country = draft.country.trim();
+  if (draft.decade?.trim()) optional.decade = draft.decade.trim();
+  if (draft.vocal) optional.vocal = draft.vocal;
   return {
+    ...optional,
     id: video.id,
     title: draft.title.trim(),
     artist,

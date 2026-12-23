@@ -76,6 +76,9 @@ afterEach(cleanup);
 const titles = () =>
   [...document.querySelectorAll('.studio-songs > li')].map((li) => within(li as HTMLElement).queryByRole('heading')?.textContent ?? '').filter(Boolean);
 const rowOf = (title: string) => screen.getByRole('checkbox', { name: `Select ${title}` });
+// The genres chosen in an open song form, as the chips show them.
+const chips = () => within(screen.getByRole('group', { name: 'Genres' })).queryAllByRole('listitem').map((li) => li.textContent!.replace('×', ''));
+const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const status = () => screen.getByTestId('publish-status').textContent;
 const goTo = (tab: string) => fireEvent.click(screen.getByRole('tab', { name: tab }));
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -161,10 +164,15 @@ describe('editing one song', () => {
     await screen.findByRole('heading', { name: 'Alpha' });
     click('Edit Alpha');
     type('Title', 'Alpha Remastered');
-    type('Genres', 'Rock, Disco');
-    type('Voice', 'duet');
+    click('Remove genre Pop');
+    pick('Add a genre', 'Rock');
+    pick('Add a genre', '__new__');
+    type('New genre', 'disco');
+    click('Add genre');
+    pick('Voice', 'duet');
     click('Save');
     expect(await screen.findByRole('heading', { name: 'Alpha Remastered' })).toBeInTheDocument();
+    expect(screen.getByText(/The Beatles · English · Rock, Disco/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Alpha Remastered' })).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Edit song' })).not.toBeInTheDocument();
     expect(status()).toMatch(/unpublished changes/);
@@ -181,13 +189,30 @@ describe('editing one song', () => {
     expect(status()).toMatch(/Everything is published/);
   });
 
-  it('does not accept a decade that is not like 1980s', async () => {
-    setup();
+  it('picks the decade from a list, and keeps one the song already has', async () => {
+    const lib = library();
+    lib.songs[0] = { ...lib.songs[0]!, decade: '1930s' };
+    setup({ library: lib });
     await screen.findByRole('heading', { name: 'Alpha' });
     click('Edit Alpha');
-    type('Decade', 'eighties');
+    expect(screen.getByLabelText('Decade')).toHaveValue('1930s');
+    pick('Decade', '1980s');
     click('Save');
-    expect(screen.getByRole('alert')).toHaveTextContent(/1980s/);
+    click('Edit Alpha');
+    expect(screen.getByLabelText('Decade')).toHaveValue('1980s');
+  });
+
+  it('offers every country, language and genre the library already uses as drop-downs', async () => {
+    setup();
+    await screen.findByRole('heading', { name: 'Alpha' });
+    click('Edit Charlie');
+    const options = (label: string) => [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.value);
+    expect(options('Country')).toContain('United Kingdom');
+    expect(options('Country')).toContain('Taiwan');
+    expect(options('Language')).toEqual(expect.arrayContaining(['English', 'Tagalog']));
+    expect(options('Add a genre')).toContain('Rock'); // used by Bravo
+    expect(options('Add a genre')).not.toContain('Pop'); // already on Charlie
+    expect(chips()).toEqual(['Pop']);
   });
 
   it('closes the form on Cancel without changing anything', async () => {
@@ -211,10 +236,10 @@ describe('editing many songs', () => {
     type('Genre to add', 'Disco');
     click('Add genre');
     click('Edit Alpha');
-    expect(screen.getByLabelText('Genres')).toHaveValue('Pop, Disco');
+    expect(chips()).toEqual(['Pop', 'Disco']);
     click('Cancel');
     click('Edit Bravo');
-    expect(screen.getByLabelText('Genres')).toHaveValue('Rock'); // not selected, not touched
+    expect(chips()).toEqual(['Rock']); // not selected, not touched
   });
 
   it('marks songs broken and live again', async () => {
@@ -574,10 +599,14 @@ describe('adding a song by link', () => {
     expect(screen.getByText(/Sing King · 4:55/)).toBeInTheDocument();
 
     click(/^Add Queen - Somebody/);
-    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Somebody To Love');
-    expect((screen.getByLabelText('Singer') as HTMLInputElement).value).toBe('Queen');
-    expect((screen.getByLabelText('Language') as HTMLInputElement).value).toBe('English');
-    type('Genres, separated by commas', 'rock, classic');
+    expect(screen.getByLabelText('Title')).toHaveValue('Somebody To Love');
+    expect(screen.getByLabelText('Singer')).toHaveValue('Queen'); // Queen is already in the library, so it is selected
+    expect(screen.getByLabelText('Language')).toHaveValue('English');
+    expect(screen.getByLabelText('Country')).toHaveValue('United Kingdom'); // brought along from Queen's other song
+    pick('Add a genre', 'Rock');
+    pick('Add a genre', '__new__');
+    type('New genre', 'classic');
+    click('Add genre');
     click('Add to library');
 
     expect(screen.getByTestId('add-status')).toHaveTextContent('Added “Somebody To Love”');
@@ -587,7 +616,56 @@ describe('adding a song by link', () => {
     click('Publish');
     await waitFor(() => expect(writer.publishes).toHaveLength(1));
     const added = writer.stored().songs.find((s) => s.id === V1)!;
-    expect(added).toMatchObject({ title: 'Somebody To Love', artist: 'Queen', language: 'English', genres: ['Rock', 'classic'], addedBy: 'host', status: 'live', durationSec: 295, channel: 'Sing King', refreshedAt: NOW });
+    expect(added).toMatchObject({ title: 'Somebody To Love', artist: 'Queen', language: 'English', genres: ['Rock', 'classic'], country: 'United Kingdom', addedBy: 'host', status: 'live', durationSec: 295, channel: 'Sing King', refreshedAt: NOW });
+  });
+
+  it('has the same fields as editing a song', async () => {
+    await open({ videos: [video(V1)] });
+    await lookUp(V1);
+    click(/^Add Queen - Somebody/);
+    const form = within(screen.getByRole('form', { name: /^Add Queen/ }));
+    for (const label of ['Title', 'Singer', 'Language', 'Country', 'Decade', 'Voice', 'Add a genre']) {
+      expect(form.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(form.getByRole('group', { name: 'Genres' })).toBeInTheDocument();
+  });
+
+  it('lets any singer already in the library be picked, and a new one be typed', async () => {
+    const { writer } = await open({ videos: [video(V1, { title: 'Somebody To Love Karaoke' })] });
+    await lookUp(V1);
+    click(/^Add Somebody/);
+    expect(screen.getByLabelText('Singer')).toHaveValue(''); // the title names no singer
+    const singers = [...(screen.getByLabelText('Singer') as HTMLSelectElement).options].map((o) => o.value);
+    expect(singers).toEqual(expect.arrayContaining(['Queen', 'The Beatles']));
+    expect(singers.filter((s) => s === 'Beatles')).toHaveLength(0); // one entry per singer, not per spelling
+
+    pick('Singer', '__new__');
+    type('New singer name', 'Abba');
+    pick('Language', '__new__');
+    type('New language', 'Swedish');
+    pick('Decade', '1970s');
+    pick('Voice', 'group');
+    click('Add to library');
+    click('Publish');
+    await waitFor(() => expect(writer.publishes).toHaveLength(1));
+    expect(writer.stored().songs.find((s) => s.id === V1)).toMatchObject({ artist: 'Abba', language: 'Swedish', decade: '1970s', vocal: 'group' });
+  });
+
+  it('brings a picked singer\'s country along', async () => {
+    await open({ videos: [video(V1, { title: 'Somebody To Love Karaoke' })] });
+    await lookUp(V1);
+    click(/^Add Somebody/);
+    expect(screen.getByLabelText('Country')).toHaveValue('');
+    pick('Singer', 'Queen');
+    expect(screen.getByLabelText('Country')).toHaveValue('United Kingdom');
+  });
+
+  it('will not add a song with no singer chosen', async () => {
+    await open({ videos: [video(V1, { title: 'Somebody To Love Karaoke' })] });
+    await lookUp(V1);
+    click(/^Add Somebody/);
+    click('Add to library');
+    expect(screen.getByRole('alert')).toHaveTextContent(/singer/i);
   });
 
   it('explains a link that is not a video, without asking YouTube', async () => {
