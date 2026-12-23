@@ -88,6 +88,27 @@ export function addSong(library: LibraryData, song: Song): AddResult {
   return done({ ...library, songs: [...library.songs, tidied] });
 }
 
+// Swaps a song for another video of the same song (the broken-song fix). The new song takes the
+// old one's place in the library and in every list. It may repeat the old song's title and
+// singer, but not another song already in the library.
+export function replaceSong(library: LibraryData, oldId: string, replacement: Song): AddResult {
+  if (!library.songs.some((s) => s.id === oldId)) return fail('not-found');
+  const others: LibraryData = { ...library, songs: library.songs.filter((s) => s.id !== oldId) };
+  const tidied = tidy(replacement, others);
+  const problem = check(tidied);
+  if (problem) return fail(problem);
+  const existing = findExisting(others.songs, tidied);
+  if (existing) return { ok: false, error: 'duplicate', existingId: existing.id };
+  return done({
+    songs: library.songs.map((s) => (s.id === oldId ? tidied : s)),
+    lists: library.lists.map((l) => {
+      if (!l.songIds.includes(oldId)) return l;
+      const ids = l.songIds.map((id) => (id === oldId ? tidied.id : id));
+      return { ...l, songIds: ids.filter((id, i) => ids.indexOf(id) === i) };
+    }),
+  });
+}
+
 function applyEdit(song: Song, edit: SongEdit): Song {
   let next: Song = { ...song };
   if (edit.title !== undefined) next.title = edit.title;

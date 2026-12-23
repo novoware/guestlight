@@ -1,6 +1,6 @@
 import {
   addSong, addToList, bulkEdit, createList, deleteList, mergeSingers, moveInList, removeFromList, removeSongs,
-  renameList, sameLibrary, updateSong, type LibraryData,
+  renameList, replaceSong, sameLibrary, updateSong, type LibraryData,
 } from './libraryEdit';
 import { normalizeArtist } from './library';
 import type { Song } from './model';
@@ -102,6 +102,34 @@ describe('removeSongs', () => {
 
   it('refuses an empty selection', () => {
     expect(removeSongs(lib(), [])).toEqual({ ok: false, error: 'nothing-selected' });
+  });
+});
+
+describe('replaceSong', () => {
+  it('puts the new song where the old one was and keeps it in the same lists', () => {
+    const after = ok(replaceSong(lib(), 'a', song('n', 'Alpha', 'The Beatles', { channel: 'New Co' })));
+    expect(after.songs.map((s) => s.id)).toEqual(['n', 'b', 'c']);
+    expect(after.lists[0]!.songIds).toEqual(['n', 'c']);
+  });
+
+  it('accepts the same singer and title, because it is the song being replaced', () => {
+    expect(replaceSong(lib(), 'a', song('n', 'Alpha (Karaoke Version)', 'Beatles')).ok).toBe(true);
+  });
+
+  it('refuses a replacement that is already another song in the library', () => {
+    expect(replaceSong(lib(), 'a', song('b', 'Whatever', 'Whoever'))).toEqual({ ok: false, error: 'duplicate', existingId: 'b' });
+    expect(replaceSong(lib(), 'a', song('n', 'Bravo', 'Beatles'))).toEqual({ ok: false, error: 'duplicate', existingId: 'b' });
+  });
+
+  it('refuses a song that is not in the library, and a replacement with no title', () => {
+    expect(replaceSong(lib(), 'zzz', song('n', 'N', 'N'))).toEqual({ ok: false, error: 'not-found' });
+    expect(replaceSong(lib(), 'a', song('n', ' ', 'N'))).toEqual({ ok: false, error: 'empty-title' });
+  });
+
+  it('does not list the song twice when the list already had the replacement', () => {
+    const before = lib();
+    before.lists[0]!.songIds = ['a', 'n'];
+    expect(ok(replaceSong(before, 'a', song('n', 'Alpha', 'Beatles'))).lists[0]!.songIds).toEqual(['n']);
   });
 });
 
