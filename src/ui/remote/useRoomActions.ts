@@ -7,9 +7,10 @@ import {
   sendControl,
   singAgain,
   stopMySong,
+  updateSettings,
   type CommandError,
 } from '../../core/commands';
-import type { Room, Song } from '../../core/model';
+import type { Room, RoomSettings, Song } from '../../core/model';
 import type { RunError } from '../../ports/RoomSync';
 import { usePorts } from '../ports';
 import type { Profile } from './profile';
@@ -72,6 +73,7 @@ export function useRoomActions(code: string, room: Room | null) {
       act((r, ctx, actor) => singAgain(r, actor, songId, { source: 'library' }, ctx)),
     stopMySong: () => act((r, ctx, actor) => stopMySong(r, actor, ctx)),
     control: (cmd: 'pause' | 'resume' | 'skip') => act((r, ctx, actor) => sendControl(r, actor, { cmd }, ctx)),
+    changeSettings: (patch: Partial<RoomSettings>) => act((r, ctx, actor) => updateSettings(r, actor, patch, ctx)),
     updateProfile: (uid: string, profile: Profile) => act((r, ctx) => joinRoom(r, uid, profile, ctx)),
   };
 }

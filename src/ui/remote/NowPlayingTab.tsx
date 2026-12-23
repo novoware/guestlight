@@ -3,6 +3,7 @@ import { etaLabel, itemTimings, ordinal, placeInLine } from '../../core/eta';
 import { describeItem } from '../../core/library';
 import type { QueueItem, Room, Song } from '../../core/model';
 import type { RoomActions } from './useRoomActions';
+import { HOLD_MS, useHold } from './useHold';
 
 const RECENT_LIMIT = 8;
 
@@ -88,8 +89,20 @@ export function NowPlayingTab({
                 </div>
                 {!isNow && (
                   <span className="row-actions">
-                    <button aria-label={`Move ${title} up`} disabled={i - 1 < locked} onClick={() => void actions.move(item.id, i - 1)}>↑</button>
-                    <button aria-label={`Move ${title} down`} disabled={i + 1 >= room.queue.length} onClick={() => void actions.move(item.id, i + 1)}>↓</button>
+                    <MoveButton
+                      label={`Move ${title} up`}
+                      arrow="↑"
+                      disabled={i - 1 < locked}
+                      onTap={() => void actions.move(item.id, i - 1)}
+                      onHold={() => void actions.move(item.id, locked)}
+                    />
+                    <MoveButton
+                      label={`Move ${title} down`}
+                      arrow="↓"
+                      disabled={i + 1 >= room.queue.length}
+                      onTap={() => void actions.move(item.id, i + 1)}
+                      onHold={() => void actions.move(item.id, room.queue.length - 1)}
+                    />
                     <button aria-label={`Remove ${title}`} onClick={() => void actions.remove(item.id)}>✕</button>
                   </span>
                 )}
@@ -97,6 +110,10 @@ export function NowPlayingTab({
             );
           })}
         </ol>
+      )}
+
+      {room.queue.length > locked + 3 && (
+        <p className="muted hint">Tip: tap ↑ or ↓ to move a song one place. Hold for {HOLD_MS / 1000} seconds to send it to the top or the bottom.</p>
       )}
 
       {recent.length > 0 && (
@@ -116,5 +133,15 @@ export function NowPlayingTab({
         </>
       )}
     </section>
+  );
+}
+
+// Tap: one place. Hold: all the way. The hold shows as a slow fill so it is clear something is happening.
+function MoveButton({ label, arrow, disabled, onTap, onHold }: { label: string; arrow: string; disabled: boolean; onTap: () => void; onHold: () => void }) {
+  const { props, holding } = useHold(onTap, onHold);
+  return (
+    <button {...props} className={holding ? 'move holding' : 'move'} aria-label={label} disabled={disabled}>
+      {arrow}
+    </button>
   );
 }

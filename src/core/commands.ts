@@ -43,7 +43,7 @@ export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 export const HISTORY_LIMIT = 50;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_PER_GUEST_LIMIT = 50;
-export const DEFAULT_SETTINGS: RoomSettings = { rotation: 'round-robin', maxPerGuest: 10, open: false };
+export const DEFAULT_SETTINGS: RoomSettings = { rotation: 'fifo', maxPerGuest: 10, open: false };
 
 const fail = (error: CommandError): Result => ({ ok: false, error });
 

@@ -7,6 +7,7 @@
       "artist": "Queen",
       "artistKey": "queen",
       "language": "English",
+      "country": "United Kingdom",
       "genres": [
         "Rock"
       ],
@@ -17,7 +18,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Queen_A_Night_At_The_Opera_%281975_Elektra_publicity_photo_02%29.jpg/330px-Queen_A_Night_At_The_Opera_%281975_Elektra_publicity_photo_02%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "gzsSSqAN-jI",
@@ -25,6 +27,7 @@
       "artist": "Journey",
       "artistKey": "journey",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Rock"
       ],
@@ -35,7 +38,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Journey_publicity_photo_2013.jpg/330px-Journey_publicity_photo_2013.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "4Vgstvv3u1M",
@@ -43,6 +47,7 @@
       "artist": "Neil Diamond",
       "artistKey": "neil diamond",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Pop"
       ],
@@ -53,7 +58,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Neil_Diamond_HWOF_Aug_2012_other_%28levels_adjusted_and_cropped%29.jpg/330px-Neil_Diamond_HWOF_Aug_2012_other_%28levels_adjusted_and_cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "6BXivcr9uvE",
@@ -61,6 +67,7 @@
       "artist": "Whitney Houston",
       "artistKey": "whitney houston",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Ballad",
         "Pop"
@@ -72,7 +79,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Whitney_Houston_%28cropped3%29.JPEG/330px-Whitney_Houston_%28cropped3%29.JPEG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "hzScwAhJY7s",
@@ -80,6 +88,7 @@
       "artist": "Bon Jovi",
       "artistKey": "bon jovi",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Rock"
       ],
@@ -90,7 +99,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Bonjoviband2013.png/330px-Bonjoviband2013.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "pnJRZU4oAi8",
@@ -98,6 +108,7 @@
       "artist": "Bonnie Tyler",
       "artistKey": "bonnie tyler",
       "language": "English",
+      "country": "United Kingdom",
       "genres": [
         "Ballad",
         "Rock"
@@ -109,7 +120,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Bonnie_Tyler_in_Moscow%2C_6_May_1997_%28cropped2%29.jpg/330px-Bonnie_Tyler_in_Moscow%2C_6_May_1997_%28cropped2%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "F3R6eJKAz4M",
@@ -117,6 +129,7 @@
       "artist": "Mark Ronson",
       "artistKey": "mark ronson",
       "language": "English",
+      "country": "United Kingdom",
       "genres": [
         "Pop"
       ],
@@ -127,7 +140,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/TaylorHawkTributeWemb030922_%28117_of_281%29_%2852333465977%29_%28cropped%29.jpg/330px-TaylorHawkTributeWemb030922_%28117_of_281%29_%2852333465977%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "Tiaby1lXiVU",
@@ -135,6 +149,7 @@
       "artist": "ABBA",
       "artistKey": "abba",
       "language": "English",
+      "country": "Sweden",
       "genres": [
         "Pop"
       ],
@@ -145,7 +160,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/ABBA_-_TopPop_1974_5.png/330px-ABBA_-_TopPop_1974_5.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "kXTkjMdgf7Q",
@@ -153,6 +169,7 @@
       "artist": "Celine Dion",
       "artistKey": "celine dion",
       "language": "English",
+      "country": "Canada",
       "genres": [
         "Ballad"
       ],
@@ -163,7 +180,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/C%C3%A9line_Dion._La_Plenitude_Arena%2C_Par%C3%ADs._2026._06_%28cropped%29.jpg/330px-C%C3%A9line_Dion._La_Plenitude_Arena%2C_Par%C3%ADs._2026._06_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "NzLTH93B620",
@@ -171,6 +189,7 @@
       "artist": "John Denver",
       "artistKey": "john denver",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Country"
       ],
@@ -181,7 +200,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/John_Denver_1974.jpg/330px-John_Denver_1974.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "Mbt6nFx4irU",
@@ -189,6 +209,7 @@
       "artist": "Ed Sheeran",
       "artistKey": "ed sheeran",
       "language": "English",
+      "country": "United Kingdom",
       "genres": [
         "Pop"
       ],
@@ -199,7 +220,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Ed_Sheeran_2022_%283x4_crop%29.jpg/330px-Ed_Sheeran_2022_%283x4_crop%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "5uXft0woSAI",
@@ -207,6 +229,7 @@
       "artist": "Adele",
       "artistKey": "adele",
       "language": "English",
+      "country": "United Kingdom",
       "genres": [
         "Ballad"
       ],
@@ -217,7 +240,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Adele_2016.jpg/330px-Adele_2016.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "n55fjqx4f9A",
@@ -225,6 +249,7 @@
       "artist": "Cyndi Lauper",
       "artistKey": "cyndi lauper",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Pop"
       ],
@@ -235,7 +260,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Glasto24_2806_300624_%282_of_382%29_%2853837926858%29_%28cropped%29.jpg/330px-Glasto24_2806_300624_%282_of_382%29_%2853837926858%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "pOp3ZwUhLjU",
@@ -243,6 +269,7 @@
       "artist": "Lady Gaga",
       "artistKey": "lady gaga",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Pop",
         "Ballad"
@@ -254,7 +281,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Lady_Gaga_at_Joe_Biden%27s_inauguration_%28cropped_5%29.jpg/330px-Lady_Gaga_at_Joe_Biden%27s_inauguration_%28cropped_5%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "t6Da7GrWFhk",
@@ -262,6 +290,7 @@
       "artist": "Queen",
       "artistKey": "queen",
       "language": "English",
+      "country": "United Kingdom",
       "genres": [
         "Rock"
       ],
@@ -272,7 +301,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Queen_A_Night_At_The_Opera_%281975_Elektra_publicity_photo_02%29.jpg/330px-Queen_A_Night_At_The_Opera_%281975_Elektra_publicity_photo_02%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "m2T8hOViVlM",
@@ -280,6 +310,7 @@
       "artist": "Lionel Richie",
       "artistKey": "lionel richie",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Ballad"
       ],
@@ -290,7 +321,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Lionel_Richie_2022_%2851930307118%29_%28cropped%29.jpg/330px-Lionel_Richie_2022_%2851930307118%29_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "OaXvO6MW7LY",
@@ -298,6 +330,7 @@
       "artist": "Kenny Rogers",
       "artistKey": "kenny rogers",
       "language": "English",
+      "country": "United States",
       "genres": [
         "Country"
       ],
@@ -308,7 +341,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/KennyRogers.jpg/330px-KennyRogers.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "m4EZrJqGXz8",
@@ -316,6 +350,7 @@
       "artist": "Yeng Constantino",
       "artistKey": "yeng constantino",
       "language": "Tagalog",
+      "country": "Philippines",
       "genres": [
         "OPM",
         "Ballad"
@@ -327,7 +362,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Yeng_Constantino.png/330px-Yeng_Constantino.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "1PFLtQ-kJ1Q",
@@ -335,6 +371,7 @@
       "artist": "Rey Valera",
       "artistKey": "rey valera",
       "language": "Tagalog",
+      "country": "Philippines",
       "genres": [
         "OPM",
         "Ballad"
@@ -346,7 +383,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/en/thumb/8/82/Rey-valera.jpg/330px-Rey-valera.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "SfxL2Q5mUPU",
@@ -354,6 +392,7 @@
       "artist": "Eraserheads",
       "artistKey": "eraserheads",
       "language": "Tagalog",
+      "country": "Philippines",
       "genres": [
         "OPM",
         "Rock"
@@ -365,7 +404,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Eraserheads-Credit-WEU-Event-Management-Service-HERO%402000x1270.jpg/330px-Eraserheads-Credit-WEU-Event-Management-Service-HERO%402000x1270.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "IMEVhTi2qiE",
@@ -373,6 +413,7 @@
       "artist": "Eraserheads",
       "artistKey": "eraserheads",
       "language": "Tagalog",
+      "country": "Philippines",
       "genres": [
         "OPM",
         "Rock"
@@ -384,7 +425,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Eraserheads-Credit-WEU-Event-Management-Service-HERO%402000x1270.jpg/330px-Eraserheads-Credit-WEU-Event-Management-Service-HERO%402000x1270.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "REqjBN0oRko",
@@ -392,6 +434,7 @@
       "artist": "Moonstar88",
       "artistKey": "moonstar88",
       "language": "Tagalog",
+      "country": "Philippines",
       "genres": [
         "OPM",
         "Rock"
@@ -403,7 +446,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Moonstar88.jpg/330px-Moonstar88.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "uJV0avAF_FU",
@@ -411,6 +455,7 @@
       "artist": "Kamikazee",
       "artistKey": "kamikazee",
       "language": "Tagalog",
+      "country": "Philippines",
       "genres": [
         "OPM",
         "Rock"
@@ -422,7 +467,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Kamikazeecornflakes.jpg/330px-Kamikazeecornflakes.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "7D0JiOWtYHs",
@@ -430,6 +476,7 @@
       "artist": "Basil Valdez",
       "artistKey": "basil valdez",
       "language": "Tagalog",
+      "country": "Philippines",
       "genres": [
         "OPM",
         "Ballad"
@@ -449,6 +496,7 @@
       "artist": "Luis Fonsi",
       "artistKey": "luis fonsi",
       "language": "Spanish",
+      "country": "Puerto Rico",
       "genres": [
         "Pop"
       ],
@@ -459,7 +507,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Luis_Fonsi_2015_%28cropped%29.JPG/330px-Luis_Fonsi_2015_%28cropped%29.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "UmfyX7v99Ug",
@@ -467,6 +516,7 @@
       "artist": "Ritchie Valens",
       "artistKey": "ritchie valens",
       "language": "Spanish",
+      "country": "United States",
       "genres": [
         "Rock"
       ],
@@ -477,7 +527,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Ritchie_Valens_1959_press_photo.jpg/330px-Ritchie_Valens_1959_press_photo.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "95X691E088k",
@@ -485,6 +536,7 @@
       "artist": "PSY",
       "artistKey": "psy",
       "language": "Korean",
+      "country": "South Korea",
       "genres": [
         "K-pop"
       ],
@@ -495,7 +547,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/PSY_EMTV_logo_27_%288198008711%29.jpg/330px-PSY_EMTV_logo_27_%288198008711%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "DJyNn9IJu74",
@@ -503,6 +556,7 @@
       "artist": "BTS",
       "artistKey": "bts",
       "language": "Korean",
+      "country": "South Korea",
       "genres": [
         "K-pop"
       ],
@@ -513,7 +567,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/BTS_during_a_White_House_press_conference_May_31%2C_2022_%28cropped%29.jpg/330px-BTS_during_a_White_House_press_conference_May_31%2C_2022_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
     },
     {
       "id": "m9BXorEGHGo",
@@ -521,6 +576,7 @@
       "artist": "Teresa Teng",
       "artistKey": "teresa teng",
       "language": "Chinese",
+      "country": "Taiwan",
       "genres": [
         "Ballad"
       ],
@@ -531,7 +587,8 @@
       "addedAt": 1797844108126,
       "addedBy": "host",
       "status": "live",
-      "refreshedAt": 1797844108126
+      "refreshedAt": 1797844108126,
+      "artistImage": "https://upload.wikimedia.org/wikipedia/commons/c/c0/%E5%8F%B0%E4%B8%AD%E7%B8%A3%E5%A5%BD%E4%BA%BA%E5%A5%BD%E4%BA%8B%E4%BB%A3%E8%A1%A8%E8%81%AF%E8%AA%BC%E6%9C%83_%E9%84%A7%E9%BA%97%E5%90%9B.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
     },
     {
       "id": "vN0mac_Sf7Y",
@@ -539,6 +596,7 @@
       "artist": "Kenshi Yonezu",
       "artistKey": "kenshi yonezu",
       "language": "Japanese",
+      "country": "Japan",
       "genres": [
         "J-pop"
       ],

@@ -102,6 +102,9 @@ async function pick(song) {
 }
 
 const songs = JSON.parse(readFileSync(new URL('./starter-songs.json', import.meta.url), 'utf8'));
+// Singer photos, from scripts/build-artist-images.mjs (optional).
+const imagesFile = new URL('./artist-images.json', import.meta.url);
+const artistImages = existsSync(imagesFile) ? JSON.parse(readFileSync(imagesFile, 'utf8')) : {};
 const now = Date.now();
 const library = [];
 const problems = [];
@@ -124,6 +127,8 @@ for (const song of songs) {
     artist: song.artist,
     artistKey: normalizeArtist(song.artist),
     language: song.language,
+    country: song.country,
+    artistImage: artistImages[song.artist],
     genres: song.genres,
     decade: song.decade,
     vocal: song.vocal,

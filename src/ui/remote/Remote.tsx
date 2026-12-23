@@ -5,6 +5,8 @@ import { keyFromHash, normalizeRoomCode } from '../../core/roomCode';
 import { connectAuth, connectRoom, loadLibrary, useAuthStore, useLibraryStore, useRoomStore } from '../hooks/stores';
 import { UpdatePrompt } from '../hooks/UpdatePrompt';
 import { usePorts } from '../ports';
+import { Wordmark } from '../Brand';
+import { BrowseTab } from './BrowseTab';
 import { FindTab } from './FindTab';
 import { JoinForm } from './JoinForm';
 import { MeTab } from './MeTab';
@@ -12,9 +14,10 @@ import { NowPlayingTab, durationOf } from './NowPlayingTab';
 import { useNow } from './useNow';
 import { useRoomActions } from './useRoomActions';
 
-type Tab = 'find' | 'now' | 'me';
+type Tab = 'find' | 'browse' | 'now' | 'me';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'find', label: 'Find' },
+  { id: 'browse', label: 'Browse' },
   { id: 'now', label: 'Now Playing' },
   { id: 'me', label: 'Me' },
 ];
@@ -49,7 +52,7 @@ export default function Remote() {
   if (!code) {
     return (
       <main className="remote" data-testid="remote">
-        <h1>GuestLight</h1>
+        <Wordmark height={48} />
         <p role="alert">That party link does not look right. Scan the QR code on the TV again.</p>
         <UpdatePrompt />
       </main>
@@ -58,7 +61,9 @@ export default function Remote() {
   if (room && user?.uid && room.singers[user.uid]) wasIn.current = true;
   if (!room && wasIn.current && status !== 'idle' && status !== 'loading') {
     return (
-      <main className="remote" data-testid="remote">
+      <main className="remote ended" data-testid="remote">
+        <Wordmark height={56} />
+        <p className="party-emoji" aria-hidden="true">🎤🎉</p>
         <h1>This party has ended</h1>
         <p>Thanks for singing!</p>
         <UpdatePrompt />
@@ -85,7 +90,9 @@ function Party({ code, uid, isHost }: { code: string; uid: string; isHost: boole
   return (
     <main className="remote" data-testid="remote">
       <header>
-        <h1>GuestLight</h1>
+        <h1 className="brand-h1">
+          <Wordmark height={34} />
+        </h1>
         <span className="muted">Room {code}</span>
       </header>
 
@@ -107,8 +114,9 @@ function Party({ code, uid, isHost }: { code: string; uid: string; isHost: boole
 
       <div role="tabpanel">
         {tab === 'find' && <FindTab room={room} uid={uid} actions={actions} />}
+        {tab === 'browse' && <BrowseTab room={room} uid={uid} actions={actions} />}
         {tab === 'now' && <NowPlayingTab room={room} songs={songs} uid={uid} isHost={isHost} actions={actions} nowMs={nowMs} />}
-        {tab === 'me' && <MeTab room={room} songs={songs} uid={uid} actions={actions} />}
+        {tab === 'me' && <MeTab room={room} songs={songs} uid={uid} isHost={isHost} actions={actions} />}
       </div>
       <UpdatePrompt />
     </main>

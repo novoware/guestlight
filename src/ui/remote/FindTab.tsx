@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { facets, filterSongs, searchSongs, type LibraryFilter } from '../../core/library';
-import type { Room, Song, Vocal } from '../../core/model';
+import { facets, filterSongs, groupByLetter, searchSongs, sortByTitle, type LibraryFilter } from '../../core/library';
+import type { Room, Vocal } from '../../core/model';
 import { useLibraryStore } from '../hooks/stores';
+import { SongRow } from './SongRow';
+import { useAdding } from './useAdding';
 import type { RoomActions } from './useRoomActions';
 
-const MAX_ROWS = 100;
-const minutes = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+// Below this many results an A-Z index is more clutter than help.
+const INDEX_FROM = 25;
 
 export function FindTab({ room, uid, actions }: { room: Room; uid: string; actions: RoomActions }) {
   const songs = useLibraryStore((s) => s.songs);
@@ -13,27 +15,15 @@ export function FindTab({ room, uid, actions }: { room: Room; uid: string; actio
   const status = useLibraryStore((s) => s.status);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<LibraryFilter>({});
-  const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
+  const { isAdded, add } = useAdding(room, uid, actions);
 
   const options = useMemo(() => facets(songs), [songs]);
   const results = useMemo(() => {
     const filtered = filterSongs(songs, filter, lists);
     const matching = new Set(searchSongs(filtered, query).map((s) => s.id));
-    return filtered.filter((s) => matching.has(s.id));
+    return sortByTitle(filtered.filter((s) => matching.has(s.id)));
   }, [songs, lists, filter, query]);
-
-  const mine = useMemo(() => new Set(room.queue.filter((i) => i.singerUid === uid).map((i) => i.songId)), [room.queue, uid]);
-
-  // "Added" shows at once; the next room snapshot confirms it (or the message says why not).
-  const add = async (song: Song) => {
-    setAdding((s) => new Set(s).add(song.id));
-    await actions.add(song);
-    setAdding((s) => {
-      const next = new Set(s);
-      next.delete(song.id);
-      return next;
-    });
-  };
+  const groups = useMemo(() => groupByLetter(results), [results]);
 
   const set = <K extends keyof LibraryFilter>(key: K, value: string) =>
     setFilter((f) => {
@@ -57,7 +47,8 @@ export function FindTab({ room, uid, actions }: { room: Room; uid: string; actio
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="filters">
-        <Select label="Singer" value={filter.artist} onChange={(v) => set('artist', v)} options={options.artists.map((a) => a.label)} />
+        <Select label="Singer" value={filter.artist} onChange={(v) => set('artist', v)} options={options.artists.map((a) => a.label).sort((a, b) => a.localeCompare(b))} />
+        <Select label="Country" value={filter.country} onChange={(v) => set('country', v)} options={options.countries.map((a) => a.key)} />
         <Select label="Language" value={filter.language} onChange={(v) => set('language', v)} options={options.languages.map((a) => a.key)} />
         <Select label="Genre" value={filter.genre} onChange={(v) => set('genre', v)} options={options.genres.map((a) => a.key)} />
         <Select label="Decade" value={filter.decade} onChange={(v) => set('decade', v)} options={options.decades.map((a) => a.key)} />
@@ -78,29 +69,47 @@ export function FindTab({ room, uid, actions }: { room: Room; uid: string; actio
       {results.length === 0 ? (
         <p className="muted">No songs match. Try fewer words or clear a filter.</p>
       ) : (
-        <ul className="songs">
-          {results.slice(0, MAX_ROWS).map((song) => {
-            const added = adding.has(song.id) || mine.has(song.id);
-            return (
-              <li key={song.id}>
-                <div>
-                  <strong>{song.title}</strong>
-                  <span className="muted">{song.artist} · {song.language} · {minutes(song.durationSec)}</span>
-                </div>
-                <button
-                  aria-label={added ? `${song.title} added` : `Add ${song.title}`}
-                  disabled={added}
-                  onClick={() => void add(song)}
-                >
-                  {added ? 'Added' : 'Add'}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <p className="muted count">{results.length} {results.length === 1 ? 'song' : 'songs'}, A to Z</p>
+          <div className="letter-groups">
+            {groups.map((g) => (
+              <section key={g.letter} id={`letter-${g.letter === '#' ? 'num' : g.letter}`} className="letter-group">
+                <h3 className="letter-head">{g.letter}</h3>
+                <ul className="songs">
+                  {g.songs.map((song) => (
+                    <SongRow key={song.id} song={song} added={isAdded(song)} onAdd={() => void add(song)} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          {results.length >= INDEX_FROM && <LetterIndex letters={groups.map((g) => g.letter)} />}
+        </>
       )}
-      {results.length > MAX_ROWS && <p className="muted">Showing the first {MAX_ROWS}. Search to narrow it down.</p>}
     </section>
+  );
+}
+
+// The A-Z strip down the edge: tap a letter, or slide a finger along it, to jump there.
+function LetterIndex({ letters }: { letters: string[] }) {
+  const jump = (letter: string) =>
+    document.getElementById(`letter-${letter === '#' ? 'num' : letter}`)?.scrollIntoView({ block: 'start' });
+  const fromPoint = (x: number, y: number) => {
+    const letter = document.elementFromPoint(x, y)?.getAttribute('data-letter');
+    if (letter) jump(letter);
+  };
+  return (
+    <nav
+      className="letter-index"
+      aria-label="Jump to letter"
+      onPointerMove={(e) => e.buttons > 0 && fromPoint(e.clientX, e.clientY)}
+    >
+      {letters.map((l) => (
+        <button key={l} data-letter={l} aria-label={`Jump to ${l === '#' ? 'numbers and other letters' : l}`} onClick={() => jump(l)}>
+          {l}
+        </button>
+      ))}
+    </nav>
   );
 }
 

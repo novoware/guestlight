@@ -6,11 +6,15 @@ import {
   filterSongs,
   findDuplicates,
   findExisting,
+  groupByLetter,
   isStale,
+  letterOf,
   normalizeArtist,
   normalizeTitle,
   searchSongs,
+  sortByTitle,
 } from './library';
+import { COUNTRIES, flagOf, initialsOf } from './countries';
 import type { Song, SongList } from './model';
 
 let n = 0;
@@ -200,9 +204,9 @@ describe('facets', () => {
       ['OPM', 1],
     ]);
     expect(f.decades.map((d) => [d.key, d.count])).toEqual([
-      ['1980s', 2],
       ['2000s', 1],
-    ]);
+      ['1980s', 2],
+    ]); // newest first, not by count
     expect(f.vocals.map((v) => [v.key, v.count])).toEqual([
       ['group', 2],
       ['female', 1],
@@ -210,7 +214,7 @@ describe('facets', () => {
   });
 
   it('is empty for an empty library', () => {
-    expect(facets([])).toEqual({ artists: [], languages: [], genres: [], decades: [], vocals: [] });
+    expect(facets([])).toEqual({ artists: [], languages: [], countries: [], genres: [], decades: [], vocals: [] });
   });
 
   it('shows what is left after other filters when given a filtered list', () => {
@@ -312,5 +316,111 @@ describe('searchSongs', () => {
   it('gives everything live for an empty search and never shows broken songs', () => {
     expect(titles('')).toEqual(['Bohemian Rhapsody', 'Halo', 'Ikaw']);
     expect(titles('old song')).toEqual([]);
+  });
+});
+
+describe('decades are listed newest first', () => {
+  it('sorts the Decade options in reverse chronological order, whatever the counts', () => {
+    const songs = [
+      song({ title: 'a', artist: 'x', decade: '1980s' }),
+      song({ title: 'b', artist: 'x', decade: '1980s' }),
+      song({ title: 'c', artist: 'x', decade: '2000s' }),
+      song({ title: 'd', artist: 'x', decade: '1960s' }),
+      song({ title: 'e', artist: 'x', decade: '2010s' }),
+    ];
+    expect(facets(songs).decades.map((d) => d.key)).toEqual(['2010s', '2000s', '1980s', '1960s']);
+  });
+});
+
+describe('country', () => {
+  const songs = [
+    song({ title: 'a', artist: 'ABBA', country: 'Sweden' }),
+    song({ title: 'b', artist: 'Teresa Teng', country: 'Taiwan' }),
+    song({ title: 'c', artist: 'Jacky Cheung', country: 'Hong Kong' }),
+    song({ title: 'd', artist: 'Faye Wong', country: 'China' }),
+    song({ title: 'e', artist: 'Jay Chou', country: 'Taiwan' }),
+    song({ title: 'f', artist: 'Mystery' }),
+  ];
+
+  it('filters by country, keeping Taiwan, Hong Kong and China apart', () => {
+    expect(filterSongs(songs, { country: 'Taiwan' }).map((s) => s.title)).toEqual(['b', 'e']);
+    expect(filterSongs(songs, { country: 'Hong Kong' }).map((s) => s.title)).toEqual(['c']);
+    expect(filterSongs(songs, { country: 'China' }).map((s) => s.title)).toEqual(['d']);
+  });
+
+  it('counts the countries, most songs first, and skips songs with none', () => {
+    expect(facets(songs).countries).toEqual([
+      { key: 'Taiwan', label: 'Taiwan', count: 2 },
+      { key: 'China', label: 'China', count: 1 },
+      { key: 'Hong Kong', label: 'Hong Kong', count: 1 },
+      { key: 'Sweden', label: 'Sweden', count: 1 },
+    ]);
+  });
+
+  it('finds songs by their country in search too', () => {
+    expect(searchSongs(songs, 'taiwan').map((s) => s.title)).toEqual(['b', 'e']);
+  });
+
+  it('gives each known country a flag and a fallback for others', () => {
+    expect(flagOf('Taiwan')).toBe('🇹🇼');
+    expect(flagOf('Hong Kong')).toBe('🇭🇰');
+    expect(flagOf('Macau')).toBe('🇲🇴');
+    expect(flagOf('China')).toBe('🇨🇳');
+    expect(flagOf('United States')).toBe('🇺🇸');
+    expect(flagOf('Narnia')).toBe('🌍');
+    expect(COUNTRIES).toEqual(expect.arrayContaining(['Taiwan', 'Hong Kong', 'Macau', 'China']));
+  });
+});
+
+describe('initialsOf', () => {
+  it.each([
+    ['Queen', 'Q'],
+    ['Neil Diamond', 'ND'],
+    ['The Carpenters', 'C'],
+    ['周杰倫', '周'],
+    ['', '?'],
+  ])('%s -> %s', (name, initials) => expect(initialsOf(name)).toBe(initials));
+});
+
+describe('sorting songs by title', () => {
+  const titles = (list: Song[]) => list.map((s) => s.title);
+  const make = (...ts: string[]) => ts.map((title) => song({ title, artist: 'x' }));
+
+  it('sorts alphabetically, ignoring case and accents', () => {
+    expect(titles(sortByTitle(make('zebra', 'Éclair', 'apple', 'Banana')))).toEqual(['apple', 'Banana', 'Éclair', 'zebra']);
+  });
+
+  it('puts titles that start with a number or a non-Latin letter after Z, and ignores leading quotes', () => {
+    expect(titles(sortByTitle(make('7 Rings', '"Heroes"', 'Zoo', '愛如潮水', '(Everything I Do)')))).toEqual([
+      '(Everything I Do)',
+      '"Heroes"',
+      'Zoo',
+      '7 Rings',
+      '愛如潮水',
+    ]);
+  });
+
+  it('does not change the list it is given', () => {
+    const list = make('b', 'a');
+    sortByTitle(list);
+    expect(titles(list)).toEqual(['b', 'a']);
+  });
+
+  it('names the letter a title is filed under', () => {
+    expect(letterOf('Bohemian Rhapsody')).toBe('B');
+    expect(letterOf('éclair')).toBe('E');
+    expect(letterOf('"Heroes"')).toBe('H');
+    expect(letterOf('7 Rings')).toBe('#');
+    expect(letterOf('愛如潮水')).toBe('#');
+  });
+
+  it('groups sorted songs by letter, with # last', () => {
+    const groups = groupByLetter(sortByTitle(make('Beta', 'alpha', 'Apex', '9 to 5', 'Charlie')));
+    expect(groups.map((g) => [g.letter, titles(g.songs)])).toEqual([
+      ['A', ['alpha', 'Apex']],
+      ['B', ['Beta']],
+      ['C', ['Charlie']],
+      ['#', ['9 to 5']],
+    ]);
   });
 });

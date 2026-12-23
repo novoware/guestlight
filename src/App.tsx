@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, Route, Routes, useNavigate } from 'react-router-dom';
 import { normalizeRoomCode } from './core/roomCode';
+import { Wordmark } from './ui/Brand';
 import { PortsProvider, type Ports } from './ui/ports';
 
 // One lazy chunk per screen, so Stage and Remote never download Studio code.
@@ -14,7 +15,9 @@ function Home() {
   const [bad, setBad] = useState(false);
   return (
     <main className="screen">
-      <h1>GuestLight</h1>
+      <h1 className="brand-h1">
+        <Wordmark height={88} />
+      </h1>
       <p>Party karaoke powered by YouTube.</p>
       <form
         className="home-join"
@@ -39,6 +42,7 @@ function Home() {
 function NotFound() {
   return (
     <main className="screen">
+      <Wordmark height={56} />
       <h1>Page not found</h1>
       <Link to="/">Back to start</Link>
     </main>

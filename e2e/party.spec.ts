@@ -9,7 +9,7 @@ const LEO = ['Bohemian Rhapsody', 'Sweet Caroline', 'Dancing Queen'] as const;
 const MIA = ['Halo', 'Ikaw', 'Torete'] as const;
 const SAM = ['Narda', 'Despacito', 'Gangnam Style', 'Lemon'] as const;
 const singerOf = (title: string) => ((LEO as readonly string[]).includes(title) ? 'Leo' : (MIA as readonly string[]).includes(title) ? 'Mia' : 'Sam');
-// Everyone adds in turns, so the rotation gives this order.
+// Everyone adds in turns, so first come, first served (the default) gives this order.
 const ORDER = [LEO[0], MIA[0], SAM[0], LEO[1], MIA[1], SAM[1], LEO[2], MIA[2], SAM[2], SAM[3]] as const;
 const ID_OF: Record<string, string> = {
   'Bohemian Rhapsody': 'e2eQueen0001', Halo: 'e2eHalo00001', 'Sweet Caroline': 'e2eSweetCar1',
@@ -18,6 +18,11 @@ const ID_OF: Record<string, string> = {
 };
 
 const nowCard = (tv: Page) => tv.getByTestId('now-card');
+// The TV goes full screen when the party starts. This is the button on the screen, as a remote would press.
+async function leaveFullScreen(tv: Page) {
+  await tv.getByTestId('fs-overlay').getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(tv.getByTestId('fs-overlay')).toHaveCount(0);
+}
 async function expectSinging(tv: Page, singer: string, title: string) {
   // The new song's name first (the old card may still be up), then wait out the 5 s Next up card.
   await expect(nowCard(tv)).toContainText(title, { timeout: 15_000 });
@@ -78,6 +83,18 @@ test('a ten-song party with three singers runs without touching the TV', async (
     await expectSinging(tv, 'Leo', LEO[0]);
     expect(await player(tv).lastLoaded()).toMatchObject({ videoId: ID_OF[LEO[0]] });
     await expect(leo.getByText(/waiting for the host/i)).toHaveCount(0);
+  });
+
+  await test.step('in full screen the video fills the TV with the song and Up next in the corner', async () => {
+    const overlay = tv.getByTestId('fs-overlay');
+    await expect(overlay).toBeVisible();
+    await expect(overlay.getByAltText('QR code to join the party')).toHaveCount(0);
+    await expect(overlay.getByLabel('Room code')).toHaveCount(0);
+    await expect(overlay.getByRole('heading', { name: 'Up next' })).toBeVisible();
+    await expect(overlay).toContainText(LEO[0]);
+    await expect(overlay).toContainText('Leo');
+    await expect(tv.getByRole('button', { name: 'End party' })).toHaveCount(0); // the side rail is out of the way
+    await leaveFullScreen(tv);
     await expect(tv.getByRole('button', { name: 'End party' })).toBeVisible();
   });
 
@@ -95,7 +112,7 @@ test('a ten-song party with three singers runs without touching the TV', async (
   });
 
   await test.step('everyone queues songs in turns, ten in all', async () => {
-    // Leo's first song is already playing. Take turns so the round-robin order is easy to see.
+    // Leo's first song is already playing. Take turns, so the order is easy to see.
     await addSongs(mia, MIA[0]);
     await addSongs(sam, SAM[0]);
     await addSongs(leo, LEO[1]);
@@ -104,7 +121,7 @@ test('a ten-song party with three singers runs without touching the TV', async (
     await addSongs(leo, LEO[2]);
     await addSongs(mia, MIA[2]);
     await addSongs(sam, SAM[2], SAM[3]);
-    // The TV shows who is up next, in rotation order.
+    // The TV shows who is up next, in queue order.
     const upNext = tv.getByRole('list').first();
     await expect(upNext.getByRole('listitem').first()).toContainText(`Mia · ${MIA[0]}`);
     await expect(upNext.getByRole('listitem').nth(1)).toContainText(`Sam · ${SAM[0]}`);
@@ -148,6 +165,7 @@ test('a ten-song party with three singers runs without touching the TV', async (
     await tv.keyboard.press('Enter');
     await expect.poll(async () => (await player(tv).lastLoaded())?.videoId).toBe(ID_OF[LEO[1]]);
     await expectSinging(tv, 'Leo', LEO[1]);
+    await leaveFullScreen(tv);
   });
 
   await test.step('the rest of the queue plays in order', async () => {

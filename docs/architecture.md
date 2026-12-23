@@ -49,7 +49,7 @@ The MVP is a complete party loop: a curated library, lookups on phones, an auto-
 - **Host account and Stage.** Google sign-in, room with a 4-letter code, join QR on screen, fullscreen playback.
 - **Guest join.** Scan, type a name, pick an emoji avatar. No account.
 - **Library lookups on Remote.** Instant search plus browse By Singer, By Language, By Genre, By Decade, Duets, and the host's own lists.
-- **Now Playing list.** Add from the library or by pasting a YouTube link, see your place and ETA, remove your own song. Auto-play, auto-clear, live updates. Fair round-robin rotation by singer.
+- **Now Playing list.** Add from the library or by pasting a YouTube link, see your place and ETA, remove your own song. Auto-play, auto-clear, live updates. First come, first served by default, with an optional fair round-robin rotation by singer.
 - **Host controls** from Stage or the host's phone: play next, reorder, skip, remove, pause, volume.
 - **Studio.** Add a video by YouTube link, edit tags, make lists, bulk import and export.
 - **AI curator.** Suggest songs from a plain-language request, find the karaoke video for each, auto-tag, flag gaps and duplicates.
@@ -69,7 +69,7 @@ Now Playing is the party's single live list. It plays songs automatically, remov
 
 - **Auto-play.** When the player reports `ENDED`, Stage removes that item, shows a 5-second "Next up: Leo, Bohemian Rhapsody" card and starts the next song. Skips and unplayable videos advance the same way.
 - **Clears as it plays.** Played songs leave the list. The last 50 go to a **Recently sung** list, where any guest can tap "Sing again".
-- **Always open.** Anyone can add while a song plays. Round-robin rotation places the new song so nobody gets a second turn before everyone queued has had one. The host can switch to first-come, first-served.
+- **Always open.** Anyone can add while a song plays. A new room starts as first come, first served: songs play in the order they were added. The host can switch to round-robin rotation (Me tab, Turn order), which places a new song so nobody gets a second turn before everyone queued has had one, and back again. A switch applies to songs added afterwards; the list as it stands is not reshuffled.
 - **Updates by itself.** Stage and every phone listen to the same room document, so the list, positions and ETAs refresh within about half a second.
 - **Limits.** The host sets a maximum number of queued songs per guest (default 10).
 
@@ -85,7 +85,8 @@ The host's library is the main song source; a pasted YouTube link is the other (
 | By Singer | `artist` (normalized, with aliases) | Queen, Beyoncé (also matches "Beyonce") |
 | By Language | `language` | English, Tagalog, Spanish, Korean |
 | By Genre | `genres` | Pop, rock, ballad, OPM, K-pop, musicals |
-| By Decade | `decade` | 1980s, 1990s, 2000s |
+| By Decade | `decade` | 1980s, 1990s, 2000s (listed newest first) |
+| By Country | `country` | United Kingdom, Taiwan, Hong Kong, Macau. Taiwan, Hong Kong and Macau are separate from China |
 | Duets and groups | `vocal` | Male, female, duet, group |
 | Host's lists | `lists` | "Party starters", "Slow dance" |
 
@@ -113,6 +114,8 @@ interface Song {
   id: string;              // = YouTube videoId
   title: string; artist: string; artistKey: string; aliases?: string[];
   language: string; genres: string[]; decade?: string;
+  country?: string;        // the singer's country; Taiwan, Hong Kong and Macau are separate from China
+  artistImage?: string;    // singer headshot URL from Wikipedia (scripts/build-artist-images.mjs), for Browse
   vocal?: 'male' | 'female' | 'duet' | 'group';
   durationSec: number; channel: string;
   addedAt: number; addedBy: 'host' | 'ai';   // ai = proposed by the AI curator, approved by host
@@ -180,6 +183,7 @@ The library and guests' cached copies all hold YouTube data such as titles and d
 Playback uses only the official IFrame Player API. It costs no Data API quota.
 
 - **Nothing over the video.** The rules forbid overlays or other visual elements in front of any part of the player ([Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality)). Singer name, QR, Up Next and reactions therefore live in a side rail or in the interstitial between songs.
+  - **One exception, chosen by the owner.** In full screen the side rail is hidden so the video can fill the TV. Then a small box in the top-right corner (`fs-overlay`) shows the song and singer now on and the next four songs under Up next, with a small icon in its corner to exit full screen and a Tap to resume button when the browser blocked autoplay. It has no QR and no room code (a code alone cannot get a guest in without the key), so a late guest needs the host to leave full screen and show the QR. It is 70% opaque. This is drawn over the video, which the policy above does not allow, so it carries a risk of YouTube objecting. It is kept small and is the only thing over the video. To remove it, delete `fs-overlay` in `Stage.tsx` and its styles.
 - **Player size** must stay at least 200 x 200 px. This only matters for the phone's mini-preview.
 - **Referer required.** Embeds must identify themselves through the HTTP Referer header, so the site must not set `Referrer-Policy: no-referrer`.
 - **Autoplay** with sound needs one user gesture. Stage opens with a full-screen "Start the party" button that unlocks audio for the session. The player's `onAutoplayBlocked` event ([revision history](https://developers.google.com/youtube/iframe_api_revision_history)) drives a "tap to resume" fallback.
@@ -288,13 +292,13 @@ Studio's code (YouTube Data API and AI adapters) loads as a separate chunk, so g
 ### Stage-specific behavior
 
 - **Screen Wake Lock API** keeps the TV awake; re-requested on `visibilitychange`.
-- **Fullscreen** on the first tap, with a 16:9 player and a side rail (QR, Up Next) that never covers the video.
+- **Fullscreen** on the first tap. Out of full screen: a 16:9 player and a side rail (QR, Up Next, End party) that never covers the video, with a Full screen button at the top of the rail. In full screen the player fills the screen and the rail is replaced by the small top-right box described under "Nothing over the video", with an Exit full screen button.
 - **D-pad navigation** with arrow keys and Enter, for TV remotes.
 - **No stall watchdog.** Stage never skips a video for being quiet: an ad is silent to Stage (YouTube sends no "playing" while it runs) and a real one lasted 7 minutes. A video that cannot play reports an error at once and is skipped; the host can always press Skip. A song the browser would not autoplay waits for "Tap to resume". Open `/stage?debug=1` to see what the player reported, in the side rail.
 
 ### Remote-specific behavior
 
-- **Mobile-first, one-thumb layout** with three tabs: Find (search, lookups and Paste a YouTube link), Now Playing, Me.
+- **Mobile-first, one-thumb layout** with four tabs: Find (search, A to Z list with a letter index, filters, and Paste a YouTube link), Browse (big buttons: Country with flags, then Voice, then Singer with photos, then Songs with YouTube thumbnails), Now Playing, Me. Songs are listed alphabetically by title. On Now Playing, tap an arrow to move a song one place and hold it for 3 seconds to send it to the top or the bottom.
 - **Waiting for the host.** Stage shows the QR before the host presses Start the party (browsers need a tap to go fullscreen and play), so guests can join and queue early. Remote shows "Waiting for the host to start" until the host-only `started` flag is set.
 - **Optimistic UI.** "Added" shows at once; the write reconciles on the next snapshot.
 - **iOS Safari** has no install prompt, so Remote shows a one-time "Add to Home Screen" tip; joining by QR works the same as on Android. iOS has no share-target, so iPhone guests copy the link in YouTube and tap Paste.
@@ -317,7 +321,7 @@ interface Room {
   now: null | { itemId: string; state: 'playing' | 'paused' | 'next-up';
                 startedAt: Timestamp; offsetSec: number };
   control: null | { cmd: 'skip' | 'pause' | 'resume' | 'seek'; arg?: number; seq: number; by: string };
-  settings: { rotation: 'round-robin' | 'fifo'; maxPerGuest: number; open: boolean };
+  settings: { rotation: 'fifo' | 'round-robin'; maxPerGuest: number; open: boolean }; // new rooms start as 'fifo'
   banned: string[];
   started: boolean;          // Stage's Start the party was pressed; phones say "waiting for the host" until then
   rev: number;               // rules require rev == old.rev + 1

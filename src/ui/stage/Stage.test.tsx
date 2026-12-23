@@ -395,6 +395,7 @@ describe('ending the party', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, end the party' }));
     await flush();
     expect(screen.getByRole('heading', { name: 'Party ended' })).toBeInTheDocument();
+    expect(screen.getByTestId('stage')).toHaveTextContent('🎤🎉'); // a little confetti
     expect(screen.queryByLabelText('Room code')).not.toBeInTheDocument();
     expect(createRoom).not.toHaveBeenCalled();
 
@@ -403,5 +404,155 @@ describe('ending the party', () => {
     expect(createRoom).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Start the party' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'End party' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the Start the party button', () => {
+  it('has a spotlight icon beside its words, which screen readers skip', async () => {
+    setup();
+    await flush();
+    const button = screen.getByRole('button', { name: 'Start the party' });
+    const icon = button.querySelector('svg.spotlight-icon')!;
+    expect(icon).toBeInTheDocument();
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('the Now singing card', () => {
+  it('shows the song first and the singer under it, like the phones do', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    const card = screen.getByTestId('now-card');
+    const song = card.querySelector('.song')!;
+    const singer = card.querySelector('.singer')!;
+    expect(song).toHaveTextContent('Halo');
+    expect(singer).toHaveTextContent('Leo');
+    expect(song.compareDocumentPosition(singer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('full screen', () => {
+  let fullscreenEl: Element | null;
+  const setFullscreen = (el: Element | null) => {
+    fullscreenEl = el;
+    act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+  };
+  let request: ReturnType<typeof vi.fn>;
+  let exit: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fullscreenEl = null;
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenEl });
+    request = vi.fn(async () => {});
+    exit = vi.fn(async () => {});
+    document.documentElement.requestFullscreen = request as never;
+    document.exitFullscreen = exit as never;
+  });
+  afterEach(() => {
+    delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+  });
+
+  it('has a button on the page to go full screen', async () => {
+    setup();
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('shows no overlay when not full screen', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    expect(screen.queryByTestId('fs-overlay')).not.toBeInTheDocument();
+  });
+
+  it('shows the song and singer, and Up next, in the top right', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen');
+    await startParty();
+    await flush(5_000);
+    setFullscreen(document.documentElement);
+    await flush();
+
+    const overlay = screen.getByTestId('fs-overlay');
+    expect(screen.getByTestId('stage')).toHaveClass('fullscreen');
+    expect(within(overlay).queryByAltText('QR code to join the party')).not.toBeInTheDocument(); // no QR here
+    expect(within(overlay).queryByLabelText('Room code')).not.toBeInTheDocument(); // guests cannot join with a code alone
+    expect(overlay).toHaveTextContent('Halo');
+    expect(overlay).toHaveTextContent('Leo');
+    expect(within(overlay).getByRole('heading', { name: 'Up next' })).toBeInTheDocument();
+    expect(within(overlay).getByRole('listitem')).toHaveTextContent('Mia · Bohemian Rhapsody');
+    // It sits beside the player frame, never inside it.
+    expect(screen.getByTestId('player-frame').contains(overlay)).toBe(false);
+    expect(screen.getByTestId('player-frame')).not.toHaveTextContent(/\S/);
+  });
+
+  it('lists the first few waiting songs and counts the rest', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen', 'Leo:vidQueen', 'Mia:vidHalo', 'Leo:vidHalo2', 'Mia:vidQueen2', 'Leo:vidHalo3');
+    await startParty();
+    await flush(5_000);
+    setFullscreen(document.documentElement);
+    const items = within(screen.getByTestId('fs-overlay')).getAllByRole('listitem');
+    expect(items).toHaveLength(5); // four songs and "and 2 more"
+    expect(items[4]).toHaveTextContent('and 2 more');
+  });
+
+  it('says so when nothing is waiting', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    setFullscreen(document.documentElement);
+    expect(screen.getByTestId('fs-overlay')).toHaveTextContent('Nothing queued yet');
+  });
+
+  it('follows the song as it changes', async () => {
+    const { sync, player } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo', 'Mia:vidQueen');
+    await startParty();
+    await flush(5_000);
+    setFullscreen(document.documentElement);
+    player.position = 199;
+    player.emit.ended();
+    await flush(6_000);
+    expect(screen.getByTestId('fs-overlay')).toHaveTextContent('Bohemian Rhapsody');
+    expect(screen.getByTestId('fs-overlay')).toHaveTextContent('Mia');
+  });
+
+  it('has a button to exit full screen, and goes back to the side rail when it is left', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    setFullscreen(document.documentElement);
+    fireEvent.click(within(screen.getByTestId('fs-overlay')).getByRole('button', { name: 'Exit full screen' }));
+    expect(exit).toHaveBeenCalledOnce();
+    setFullscreen(null); // the browser confirms
+    expect(screen.queryByTestId('fs-overlay')).not.toBeInTheDocument();
+    expect(screen.getByTestId('stage')).not.toHaveClass('fullscreen');
+  });
+
+  it('keeps Tap to resume reachable when the browser blocked autoplay', async () => {
+    const { sync, player } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    setFullscreen(document.documentElement);
+    player.emit.autoplayBlocked();
+    await flush();
+    fireEvent.click(within(screen.getByTestId('fs-overlay')).getByRole('button', { name: 'Tap to resume' }));
+    expect(player.state).toBe('playing');
   });
 });

@@ -72,7 +72,7 @@ describe('createRoom and joinRoom', () => {
       banned: [],
       started: false,
       rev: 0,
-      settings: { rotation: 'round-robin', maxPerGuest: 10, open: false },
+      settings: { rotation: 'fifo', maxPerGuest: 10, open: false },
       expiresAt: 5_000 + 12 * 60 * 60 * 1000,
     });
   });
@@ -116,19 +116,24 @@ describe('addSong', () => {
     expect(next.expiresAt).toBe(7_000 + 12 * 60 * 60 * 1000);
   });
 
-  it('places songs by round-robin', () => {
-    const room = withQueue(party(), 'A:s1', 'A:s2', 'B:s3', 'C:s4');
-    expect(order(room)).toBe('A:s1 B:s3 C:s4 A:s2');
-  });
-
-  it('appends in first-come mode', () => {
-    let room = ok(updateSettings(party(), HOST, { rotation: 'fifo' }, ctx())).room;
-    room = withQueue(room, 'A:s1', 'A:s2', 'B:s3');
+  it('starts in first-come mode: songs are appended in the order they were added', () => {
+    const room = withQueue(party(), 'A:s1', 'A:s2', 'B:s3');
+    expect(room.settings.rotation).toBe('fifo');
     expect(order(room)).toBe('A:s1 A:s2 B:s3');
   });
 
+  it('places songs by round-robin once the host switches to it, and back again', () => {
+    let room = ok(updateSettings(party(), HOST, { rotation: 'round-robin' }, ctx())).room;
+    room = withQueue(room, 'A:s1', 'A:s2', 'B:s3', 'C:s4');
+    expect(order(room)).toBe('A:s1 B:s3 C:s4 A:s2');
+    room = ok(updateSettings(room, HOST, { rotation: 'fifo' }, ctx())).room;
+    room = withQueue(room, 'B:s5');
+    expect(order(room)).toBe('A:s1 B:s3 C:s4 A:s2 B:s5');
+  });
+
   it('keeps the song that is playing first', () => {
-    let room = withQueue(party(), 'A:s1', 'B:s2');
+    let room = ok(updateSettings(party(), HOST, { rotation: 'round-robin' }, ctx())).room;
+    room = withQueue(room, 'A:s1', 'B:s2');
     room = ok(startNext(room, HOST, ctx())).room;
     room = withQueue(room, 'A:s3', 'C:s4');
     expect(order(room)).toBe('A:s1 B:s2 C:s4 A:s3');
@@ -334,7 +339,7 @@ describe('updateSettings', () => {
   it('merges a partial change and keeps the rest', () => {
     const room = party();
     const next = ok(updateSettings(room, HOST, { maxPerGuest: 3 }, ctx())).room;
-    expect(next.settings).toEqual({ rotation: 'round-robin', maxPerGuest: 3, open: false });
+    expect(next.settings).toEqual({ rotation: 'fifo', maxPerGuest: 3, open: false });
     expect(next.rev).toBe(room.rev + 1);
   });
 

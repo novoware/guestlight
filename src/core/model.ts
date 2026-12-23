@@ -11,6 +11,8 @@ export interface Song {
   artistKey: string; // normalizeArtist(artist)
   aliases?: string[];
   language: string;
+  country?: string; // where the singer is from: "Taiwan", "Hong Kong" and "China" are separate
+  artistImage?: string; // a headshot of the singer (Wikimedia), for the Browse screens
   genres: string[];
   decade?: string;
   vocal?: Vocal;
