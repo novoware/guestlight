@@ -42,7 +42,7 @@ export interface QueueItem {
   singerUid: string;
   addedAt: number;
   source: 'library' | 'link';
-  meta?: { title: string; channel: string; durationSec: number }; // link items only
+  meta?: { title: string; channel: string; durationSec?: number }; // link items only; the length is unknown until Stage plays it
 }
 
 export interface HistoryEntry {
@@ -74,6 +74,10 @@ export interface RoomSettings {
   rotation: Rotation;
   maxPerGuest: number;
   open: boolean;
+  // Guest links. Rooms made before these existed have neither, so links are on and the limit is
+  // 10 minutes (see core/linkSongs.ts).
+  allowLinks?: boolean;
+  maxLinkSec?: number;
 }
 
 export interface Room {

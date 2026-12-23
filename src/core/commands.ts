@@ -3,6 +3,7 @@
 // own: the caller passes both in a Context. Adapters apply the result inside a transaction.
 // Firestore security rules repeat these checks; the rules are the real enforcement.
 
+import { cleanLinkMeta, linksAllowed } from './linkSongs';
 import type { Actor, ControlCommand, QueueItem, Room, RoomSettings, Rotation } from './model';
 import { insertItem, lockedCount } from './rotation';
 
@@ -19,6 +20,7 @@ export type CommandError =
   | 'limit-reached'
   | 'already-queued'
   | 'missing-meta'
+  | 'links-off'
   | 'not-found'
   | 'is-playing'
   | 'invalid-index'
@@ -36,13 +38,15 @@ export type Result = { ok: true; room: Room } | { ok: false; error: CommandError
 export interface SongInput {
   songId: string;
   source: 'library' | 'link';
-  meta?: { title: string; channel: string; durationSec: number }; // required for link songs
+  meta?: { title: string; channel: string; durationSec?: number }; // required for link songs
 }
 
 export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 export const HISTORY_LIMIT = 50;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_PER_GUEST_LIMIT = 50;
+export const MIN_LINK_SEC = 60;
+export const MAX_LINK_SEC_LIMIT = 3_600;
 export const DEFAULT_SETTINGS: RoomSettings = { rotation: 'fifo', maxPerGuest: 10, open: false };
 
 const fail = (error: CommandError): Result => ({ ok: false, error });
@@ -111,7 +115,9 @@ export function joinRoom(
 export function addSong(room: Room, actor: Actor, input: SongInput, ctx: Context): Result {
   if (room.banned.includes(actor.uid)) return fail('banned');
   if (!room.singers[actor.uid]) return fail('not-joined');
-  if (input.source === 'link' && !input.meta) return fail('missing-meta');
+  if (input.source === 'link' && !linksAllowed(room.settings)) return fail('links-off');
+  const meta = input.source === 'link' ? cleanLinkMeta(input.meta) : null;
+  if (input.source === 'link' && !meta) return fail('missing-meta');
   if ((room.counts[actor.uid] ?? 0) >= room.settings.maxPerGuest) return fail('limit-reached');
   if (room.queue.some((i) => i.singerUid === actor.uid && i.songId === input.songId)) {
     return fail('already-queued');
@@ -123,7 +129,7 @@ export function addSong(room: Room, actor: Actor, input: SongInput, ctx: Context
     singerUid: actor.uid,
     addedAt: ctx.now,
     source: input.source,
-    ...(input.source === 'link' ? { meta: input.meta } : {}),
+    ...(meta ? { meta } : {}),
   };
   const locked = lockedCount(room.queue, room.now?.itemId ?? null);
   return commit(
@@ -215,7 +221,10 @@ export function updateSettings(room: Room, actor: Actor, patch: Partial<RoomSett
     !Number.isInteger(settings.maxPerGuest) ||
     settings.maxPerGuest < 1 ||
     settings.maxPerGuest > MAX_PER_GUEST_LIMIT ||
-    typeof settings.open !== 'boolean'
+    typeof settings.open !== 'boolean' ||
+    (settings.allowLinks !== undefined && typeof settings.allowLinks !== 'boolean') ||
+    (settings.maxLinkSec !== undefined &&
+      (!Number.isInteger(settings.maxLinkSec) || settings.maxLinkSec < MIN_LINK_SEC || settings.maxLinkSec > MAX_LINK_SEC_LIMIT))
   ) {
     return fail('invalid-settings');
   }

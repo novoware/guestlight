@@ -335,7 +335,48 @@ describe('reorder', () => {
   });
 });
 
+describe('adding a song by link', () => {
+  const meta = { title: 'Some Song', channel: 'Some Channel' };
+
+  it('queues it with its title and channel, and no length until Stage knows it', () => {
+    const next = ok(addSong(party(), A, { songId: 'abcdefghijk', source: 'link', meta }, ctx(1_000))).room;
+    expect(next.queue[0]).toMatchObject({ songId: 'abcdefghijk', source: 'link', meta });
+    expect(Object.keys(next.queue[0]!.meta!)).not.toContain('durationSec');
+  });
+
+  it('refuses a link with no usable title', () => {
+    expect(addSong(party(), A, { songId: 'abcdefghijk', source: 'link' }, ctx())).toEqual({ ok: false, error: 'missing-meta' });
+    expect(addSong(party(), A, { songId: 'abcdefghijk', source: 'link', meta: { title: ' ', channel: 'c' } }, ctx())).toEqual({ ok: false, error: 'missing-meta' });
+  });
+
+  it('cuts an overlong title and channel to fit the shared room document', () => {
+    const next = ok(addSong(party(), A, { songId: 'abcdefghijk', source: 'link', meta: { title: 'x'.repeat(1_000), channel: 'y'.repeat(1_000) } }, ctx())).room;
+    expect([...next.queue[0]!.meta!.title]).toHaveLength(150);
+    expect([...next.queue[0]!.meta!.channel]).toHaveLength(100);
+  });
+
+  it('refuses it when the host has turned links off, but library songs still work', () => {
+    const off = ok(updateSettings(party(), HOST, { allowLinks: false }, ctx())).room;
+    expect(addSong(off, A, { songId: 'abcdefghijk', source: 'link', meta }, ctx())).toEqual({ ok: false, error: 'links-off' });
+    expect(addSong(off, A, { songId: 's1', source: 'library' }, ctx()).ok).toBe(true);
+  });
+
+  it('counts toward the guest\'s limit like any song', () => {
+    const room = ok(updateSettings(party(), HOST, { maxPerGuest: 1 }, ctx())).room;
+    const one = ok(addSong(room, A, { songId: 'abcdefghijk', source: 'link', meta }, ctx())).room;
+    expect(addSong(one, A, { songId: 's2', source: 'library' }, ctx())).toEqual({ ok: false, error: 'limit-reached' });
+  });
+});
+
 describe('updateSettings', () => {
+  it('sets the link options, and only sensible ones', () => {
+    const next = ok(updateSettings(party(), HOST, { allowLinks: false, maxLinkSec: 300 }, ctx())).room;
+    expect(next.settings).toMatchObject({ allowLinks: false, maxLinkSec: 300 });
+    for (const bad of [{ maxLinkSec: 59 }, { maxLinkSec: 3_601 }, { maxLinkSec: 90.5 }, { allowLinks: 'no' as unknown as boolean }]) {
+      expect(updateSettings(party(), HOST, bad, ctx())).toEqual({ ok: false, error: 'invalid-settings' });
+    }
+  });
+
   it('merges a partial change and keeps the rest', () => {
     const room = party();
     const next = ok(updateSettings(room, HOST, { maxPerGuest: 3 }, ctx())).room;
