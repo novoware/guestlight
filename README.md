@@ -1,4 +1,9 @@
-# GuestLight
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-on-dark.svg">
+    <img src="brand/wordmark-on-light.svg" alt="GuestLight" width="420">
+  </picture>
+</h1>
 
 Party karaoke in the browser, powered by YouTube. No app to install and nothing to pay for.
 
