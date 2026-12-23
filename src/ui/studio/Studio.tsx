@@ -3,6 +3,7 @@ import { Wordmark } from '../Brand';
 import { connectAuth, useAuthStore } from '../hooks/stores';
 import { UpdatePrompt } from '../hooks/UpdatePrompt';
 import { AddPanel } from './AddPanel';
+import { GuestPicksPanel } from './GuestPicksPanel';
 import { ListsPanel } from './ListsPanel';
 import { PreviewProvider } from './Preview';
 import { SettingsPanel } from './SettingsPanel';
@@ -11,10 +12,11 @@ import { TransferPanel } from './TransferPanel';
 import { useStudioPorts } from './studioPorts';
 import { useWorkshop } from './useWorkshop';
 
-type Section = 'songs' | 'add' | 'lists' | 'transfer' | 'settings';
+type Section = 'songs' | 'add' | 'picks' | 'lists' | 'transfer' | 'settings';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'songs', label: 'Songs' },
   { id: 'add', label: 'Add songs' },
+  { id: 'picks', label: 'Guest picks' },
   { id: 'lists', label: 'Lists' },
   { id: 'transfer', label: 'Import / Export' },
   { id: 'settings', label: 'Settings' },
@@ -121,6 +123,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
       <div role="tabpanel">
         {section === 'songs' && <SongsPanel library={draft} apply={workshop.apply} />}
         {section === 'add' && <AddPanel library={draft} apply={workshop.apply} />}
+        {section === 'picks' && <GuestPicksPanel uid={uid} library={draft} apply={workshop.apply} />}
         {section === 'lists' && <ListsPanel library={draft} apply={workshop.apply} />}
         {section === 'transfer' && <TransferPanel library={draft} setLibrary={workshop.setDraft} />}
         {section === 'settings' && <SettingsPanel />}

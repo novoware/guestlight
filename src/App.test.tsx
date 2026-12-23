@@ -32,7 +32,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <App
         ports={ports}
-        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}
+        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}
       />
     </MemoryRouter>,
   );

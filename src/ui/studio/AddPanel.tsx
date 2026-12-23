@@ -40,7 +40,7 @@ export function AddPanel({ library, apply }: { library: LibraryData; apply: Appl
   );
 }
 
-function AddForm({
+export function AddForm({
   video, library, apply, onDone, onCancel,
 }: {
   video: YouTubeVideo;

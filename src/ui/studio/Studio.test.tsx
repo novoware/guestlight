@@ -9,6 +9,8 @@ import { createFakePlayer } from '../../adapters/fake-player';
 import { YouTubeError } from '../../ports/YouTubeData';
 import { createFakeYouTube, createMemorySettings } from '../../test/fakeYouTube';
 import { createMemoryLibraryWriter } from '../../test/memoryLibrary';
+import { createMemoryGuestPicks } from '../../test/memoryPicks';
+import type { GuestPick } from '../../core/linkSongs';
 import { resetStores } from '../hooks/stores';
 import Studio from './Studio';
 import { StudioPortsProvider, type StudioPorts } from './studioPorts';
@@ -37,7 +39,7 @@ const library = (): LibraryData => ({
 });
 
 function setup(
-  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; key?: string; settings?: Record<string, string> } = {},
+  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; picks?: GuestPick[]; key?: string; settings?: Record<string, string> } = {},
 ) {
   resetStores();
   const auth = createFakeAuth(options.user === undefined ? { uid: 'host', isHost: true } : options.user);
@@ -47,6 +49,7 @@ function setup(
   const youtube = createFakeYouTube(options.videos ?? []);
   const settings = createMemorySettings(options.settings ?? (options.key ? { youtubeKey: options.key } : {}));
   const player = createFakePlayer();
+  const picks = createMemoryGuestPicks({ host: options.picks ?? [] });
   const keysUsed: string[] = [];
   const ports: StudioPorts = {
     auth,
@@ -54,6 +57,7 @@ function setup(
     newId: () => `new${++n}`,
     now: () => NOW,
     download,
+    picks,
     settings,
     youtube: (apiKey) => {
       keysUsed.push(apiKey);
@@ -67,7 +71,7 @@ function setup(
       <Studio />
     </StudioPortsProvider>,
   );
-  return { auth, writer, download, youtube, settings, player, keysUsed };
+  return { auth, writer, download, youtube, settings, player, keysUsed, picks };
 }
 
 afterEach(cleanup);
@@ -119,7 +123,7 @@ describe('getting in', () => {
     const writer = createMemoryLibraryWriter(library());
     const read = vi.spyOn(writer, 'read').mockRejectedValueOnce(new Error('offline'));
     render(
-      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}>
+      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}>
         <Studio />
       </StudioPortsProvider>,
     );
@@ -904,5 +908,113 @@ describe('broken songs', () => {
     await screen.findByRole('heading', { name: 'Alpha' });
     fireEvent.click(screen.getByRole('button', { name: 'Replace Bravo' }));
     expect(await screen.findByText(/add your YouTube API key on the Settings tab/i)).toBeInTheDocument();
+  });
+});
+
+describe('guest picks', () => {
+  const P1 = 'Q1w2E3r4T5y';
+  const P2 = 'Z9x8C7v6B5n';
+  const pick1: GuestPick = { id: P1, title: 'Queen - Somebody To Love (Lyrics)', channel: 'Queen Fan', durationSec: 295, sungAt: 9_000, times: 2 };
+  const pick2: GuestPick = { id: P2, title: 'Abba - Waterloo', channel: 'AbbaVEVO', sungAt: 5_000, times: 1 };
+  const open = async (options: Parameters<typeof setup>[0] = {}) => {
+    const made = setup({ picks: [pick1, pick2], ...options });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Guest picks');
+    await screen.findByRole('heading', { name: pick1.title }); // the inbox has loaded
+    return made;
+  };
+
+  it('lists what guests brought, latest first, with the channel, length and how often it was sung', async () => {
+    await open();
+    const items = await screen.findAllByRole('heading', { level: 3 });
+    expect(items.map((h) => h.textContent)).toEqual(['Queen - Somebody To Love (Lyrics)', 'Abba - Waterloo']);
+    expect(screen.getByText(/Queen Fan · 4:55 · sung 2 times/)).toBeInTheDocument();
+    expect(screen.getByText(/AbbaVEVO · sung once/)).toBeInTheDocument(); // no length was known
+  });
+
+  it('says so when there are none, and does not read the inbox until the tab is opened', async () => {
+    const { picks } = setup({ picks: [] });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    expect(picks.recorded).toEqual([]);
+    const listed = vi.spyOn(picks, 'list');
+    expect(listed).not.toHaveBeenCalled();
+    goTo('Guest picks');
+    expect(await screen.findByTestId('no-picks')).toBeInTheDocument();
+    expect(listed).toHaveBeenCalledTimes(1);
+  });
+
+  it('says what went wrong, and offers another try, when the inbox cannot be read', async () => {
+    const { picks } = setup({ picks: [pick1] });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    picks.failWith(new Error('offline'));
+    goTo('Guest picks');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not open the guest picks/);
+    picks.failWith(null);
+    click('Try again');
+    expect(await screen.findByRole('heading', { name: /Somebody To Love/ })).toBeInTheDocument();
+  });
+
+  it('keeps a pick: checks it with YouTube, opens the usual Add form, and adds it to the draft', async () => {
+    const { youtube, writer } = await open({ key: KEY, videos: [video(P1, { title: 'Queen - Somebody To Love (Lyrics)' })] });
+    click('Keep Queen - Somebody To Love (Lyrics)');
+    await flush();
+    expect(youtube.asked.videos).toEqual([[P1]]);
+    expect(screen.getByLabelText('Title')).toHaveValue('Somebody To Love');
+    expect(screen.getByLabelText('Singer')).toHaveValue('Queen');
+    click('Add to library');
+    expect(screen.getByRole('status')).toHaveTextContent('Added “Somebody To Love”');
+    click('Publish');
+    await waitFor(() => expect(writer.publishes).toHaveLength(1));
+    expect(writer.stored().songs.find((s) => s.id === P1)).toMatchObject({ title: 'Somebody To Love', artist: 'Queen', durationSec: 295, addedBy: 'host', status: 'live' });
+  });
+
+  it('asks for a YouTube key before it can keep a song', async () => {
+    const { youtube } = await open({ videos: [video(P1)] });
+    click('Keep Queen - Somebody To Love (Lyrics)');
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent(/add your YouTube API key on the Settings tab/);
+    expect(youtube.asked.videos).toEqual([]);
+  });
+
+  it('will not keep a video YouTube now refuses, and says why', async () => {
+    await open({ key: KEY, videos: [video(P1, { embeddable: false })] });
+    click('Keep Queen - Somebody To Love (Lyrics)');
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent(/does not allow this video to play outside YouTube/);
+    expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
+  });
+
+  it('says so when YouTube no longer has the video', async () => {
+    await open({ key: KEY, videos: [] });
+    click('Keep Queen - Somebody To Love (Lyrics)');
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent(/no longer has that video/);
+  });
+
+  it('does not offer to keep a song that is already in the library', async () => {
+    const lib = library();
+    lib.songs.push(song(P1, 'Somebody To Love', 'Queen'));
+    await open({ key: KEY, library: lib });
+    expect(screen.getByText('Already in your library.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep Queen - Somebody To Love (Lyrics)' })).toBeDisabled();
+  });
+
+  it('dismisses a pick after a second tap, and only that one', async () => {
+    const { picks } = await open();
+    await screen.findAllByRole('heading', { level: 3 });
+    const row = screen.getByRole('heading', { name: 'Abba - Waterloo' }).closest('li')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Dismiss' }));
+    expect(picks.stored('host')).toHaveLength(2); // not yet
+    fireEvent.click(within(row).getByRole('button', { name: 'Yes, dismiss' }));
+    await flush();
+    expect(picks.stored('host').map((p) => p.id)).toEqual([P1]);
+    expect(screen.queryByRole('heading', { name: 'Abba - Waterloo' })).not.toBeInTheDocument();
+  });
+
+  it('previews a pick in the shared preview player', async () => {
+    const { player } = await open();
+    click('Preview Abba - Waterloo');
+    await flush();
+    expect(player.loads.map((l) => l.videoId)).toEqual([P2]);
   });
 });
