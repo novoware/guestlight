@@ -35,7 +35,7 @@ test('a host builds a library in Studio, publishes it, and finds it there after 
   });
 
   await test.step('edits a song', async () => {
-    await page.getByRole('tab', { name: 'Songs' }).click();
+    await page.getByRole('tab', { name: 'Songs', exact: true }).click();
     await page.getByLabel('Search songs').fill('bohemian');
     await page.getByRole('button', { name: 'Edit Bohemian Rhapsody' }).click();
     await page.getByLabel('Title').fill('Bohemian Rhapsody (Studio Version)');
