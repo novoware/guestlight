@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { addSong, type LibraryData } from '../../core/libraryEdit';
-import { normalizeArtist } from '../../core/library';
+import { singerProfile } from '../../core/library';
 import { canonicalTag, suggestTags } from '../../core/taxonomy';
 import { draftFromVideo, songFromVideo, type YouTubeVideo } from '../../core/youtubeVideo';
 import type { Apply } from './messages';
@@ -54,15 +54,16 @@ function AddForm({
     const guess = draftFromVideo(video);
     const tags = suggestTags(library.songs);
     const artist = knownSinger(library, guess.artist);
+    const known = singerProfile(library.songs, artist);
     return {
       title: guess.title,
       artist,
       language: canonicalTag(guess.language, tags.languages),
-      // A singer already in the library brings their country along.
-      country: library.songs.find((s) => s.artistKey === normalizeArtist(artist) && s.country)?.country ?? '',
+      // A singer already in the library brings their country and voice along.
+      country: known.country ?? '',
       genres: [],
       decade: '',
-      vocal: '',
+      vocal: known.vocal ?? '',
     };
   });
   const [error, setError] = useState<string | null>(null);

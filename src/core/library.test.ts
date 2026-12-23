@@ -12,6 +12,7 @@ import {
   normalizeArtist,
   normalizeTitle,
   searchSongs,
+  singerProfile,
   sortByTitle,
 } from './library';
 import { COUNTRIES, flagOf, initialsOf } from './countries';
@@ -422,5 +423,30 @@ describe('sorting songs by title', () => {
       ['C', ['Charlie']],
       ['#', ['9 to 5']],
     ]);
+  });
+});
+
+describe('singerProfile', () => {
+  const mk = (id: string, artist: string, extra: Partial<Song> = {}): Song => ({
+    id, title: id, artist, artistKey: normalizeArtist(artist), language: 'English', genres: [], durationSec: 1,
+    channel: 'c', addedAt: 0, addedBy: 'host', status: 'live', refreshedAt: 0, ...extra,
+  });
+
+  it('gives the country and voice the singer\'s other songs already have', () => {
+    const songs = [mk('a', 'Queen', { country: 'United Kingdom', vocal: 'group' }), mk('b', 'Abba', { vocal: 'group' })];
+    expect(singerProfile(songs, 'Queen')).toEqual({ country: 'United Kingdom', vocal: 'group' });
+  });
+  it('matches the singer however the name is spelled', () => {
+    expect(singerProfile([mk('a', 'The Beatles', { vocal: 'group' })], 'beatles')).toEqual({ vocal: 'group' });
+  });
+  it('takes the most common voice, and the first when tied', () => {
+    const songs = [mk('a', 'X', { vocal: 'male' }), mk('b', 'X', { vocal: 'duet' }), mk('c', 'X', { vocal: 'duet' })];
+    expect(singerProfile(songs, 'X')).toEqual({ vocal: 'duet' });
+    expect(singerProfile([mk('a', 'X', { vocal: 'male' }), mk('b', 'X', { vocal: 'duet' })], 'X')).toEqual({ vocal: 'male' });
+  });
+  it('gives nothing for an unknown singer, a blank name, or a singer with nothing set', () => {
+    expect(singerProfile([mk('a', 'Queen')], 'Queen')).toEqual({});
+    expect(singerProfile([mk('a', 'Queen', { vocal: 'group' })], 'Nobody')).toEqual({});
+    expect(singerProfile([mk('a', 'Queen', { vocal: 'group' })], '  ')).toEqual({});
   });
 });

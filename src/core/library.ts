@@ -71,6 +71,24 @@ export function searchSongs(songs: readonly Song[], query: string): Song[] {
   });
 }
 
+// What the library already knows about a singer, from their other songs: their country and
+// their voice (the most common one, the first found if tied). Used to fill in a new song.
+export function singerProfile(songs: readonly Song[], artist: string): { country?: string; vocal?: Vocal } {
+  const key = normalizeArtist(artist);
+  if (!key) return {};
+  const mine = songs.filter((s) => s.artistKey === key);
+  const most = <T extends string>(values: (T | undefined)[]): T | undefined => {
+    const counts = new Map<T, number>();
+    for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+    let best: T | undefined;
+    for (const [v, n] of counts) if (best === undefined || n > counts.get(best)!) best = v;
+    return best;
+  };
+  const country = most(mine.map((s) => s.country));
+  const vocal = most(mine.map((s) => s.vocal));
+  return { ...(country ? { country } : {}), ...(vocal ? { vocal } : {}) };
+}
+
 export interface LibraryFilter {
   artist?: string;
   language?: string;

@@ -616,7 +616,7 @@ describe('adding a song by link', () => {
     click('Publish');
     await waitFor(() => expect(writer.publishes).toHaveLength(1));
     const added = writer.stored().songs.find((s) => s.id === V1)!;
-    expect(added).toMatchObject({ title: 'Somebody To Love', artist: 'Queen', language: 'English', genres: ['Rock', 'classic'], country: 'United Kingdom', addedBy: 'host', status: 'live', durationSec: 295, channel: 'Sing King', refreshedAt: NOW });
+    expect(added).toMatchObject({ title: 'Somebody To Love', artist: 'Queen', language: 'English', genres: ['Rock', 'classic'], country: 'United Kingdom', vocal: 'group', addedBy: 'host', status: 'live', durationSec: 295, channel: 'Sing King', refreshedAt: NOW });
   });
 
   it('has the same fields as editing a song', async () => {
@@ -656,8 +656,26 @@ describe('adding a song by link', () => {
     await lookUp(V1);
     click(/^Add Somebody/);
     expect(screen.getByLabelText('Country')).toHaveValue('');
+    expect(screen.getByLabelText('Voice')).toHaveValue('');
     pick('Singer', 'Queen');
     expect(screen.getByLabelText('Country')).toHaveValue('United Kingdom');
+    expect(screen.getByLabelText('Voice')).toHaveValue('group'); // Queen's other song is a group song
+  });
+
+  it('keeps a country or voice the host already chose when a singer is picked', async () => {
+    await open({ videos: [video(V1, { title: 'Somebody To Love Karaoke' })] });
+    await lookUp(V1);
+    click(/^Add Somebody/);
+    pick('Voice', 'duet');
+    pick('Singer', 'Queen');
+    expect(screen.getByLabelText('Voice')).toHaveValue('duet');
+  });
+
+  it('fills in the voice for a singer already in the library when the video names them', async () => {
+    await open({ videos: [video(V1)] });
+    await lookUp(V1);
+    click(/^Add Queen - Somebody/);
+    expect(screen.getByLabelText('Voice')).toHaveValue('group');
   });
 
   it('will not add a song with no singer chosen', async () => {

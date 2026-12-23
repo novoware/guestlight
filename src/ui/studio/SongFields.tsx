@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { COUNTRIES } from '../../core/countries';
-import { normalizeArtist } from '../../core/library';
+import { normalizeArtist, singerProfile } from '../../core/library';
 import type { LibraryData } from '../../core/libraryEdit';
 import type { Vocal } from '../../core/model';
 import { canonicalTag, suggestTags } from '../../core/taxonomy';
@@ -140,11 +140,11 @@ export function SongFields({ library, values, onChange }: { library: LibraryData
   const decades = values.decade && !DECADES.includes(values.decade) ? [...DECADES, values.decade].sort() : DECADES;
   const set = (change: Partial<SongValues>) => onChange({ ...values, ...change });
 
-  // Choosing a singer already in the library brings their country along, if none is set yet.
+  // Choosing a singer already in the library brings their country and voice along, for any
+  // that are not set yet. The same singer has the same voice.
   const chooseSinger = (artist: string) => {
-    const key = normalizeArtist(artist);
-    const country = values.country || (library.songs.find((s) => s.artistKey === key && s.country)?.country ?? '');
-    set({ artist, country });
+    const known = singerProfile(library.songs, artist);
+    set({ artist, country: values.country || known.country || '', vocal: values.vocal || known.vocal || '' });
   };
 
   return (
