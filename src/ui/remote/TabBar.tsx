@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 
 export type Tab = 'find' | 'browse' | 'now' | 'me';
 
-// Plain line icons, drawn in the text color. They are decorative: the label under each one
-// names the tab.
+// Plain line icons, drawn in the text color. The tabs show no text: each button's aria-label
+// (and tooltip) names it for screen readers.
 const Icon = ({ children }: { children: ReactNode }) => (
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {children}
   </svg>
 );
@@ -59,9 +59,8 @@ export function TabBar({ tab, onSelect }: { tab: Tab; onSelect: (tab: Tab) => vo
   return (
     <div role="tablist" className="tabs">
       {TABS.map((t) => (
-        <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => onSelect(t.id)}>
+        <button key={t.id} role="tab" aria-label={t.label} title={t.label} aria-selected={tab === t.id} onClick={() => onSelect(t.id)}>
           {t.icon}
-          <span>{t.label}</span>
         </button>
       ))}
     </div>

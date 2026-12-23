@@ -4,14 +4,15 @@ import { TabBar } from './TabBar';
 afterEach(cleanup);
 
 describe('the Remote tab bar', () => {
-  it('has the four tabs in one row, in order, each with an icon and a short label', () => {
+  it('has the four tabs in order, each an icon with no visible text but a name for screen readers', () => {
     render(<TabBar tab="find" onSelect={() => {}} />);
     const tabs = within(screen.getByRole('tablist')).getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Find', 'Browse', 'Now Playing', 'Me']);
+    expect(tabs.map((t) => t.getAttribute('aria-label'))).toEqual(['Find', 'Browse', 'Now Playing', 'Me']);
     for (const t of tabs) {
       const icon = t.querySelector('svg')!;
       expect(icon).toBeInTheDocument();
-      expect(icon).toHaveAttribute('aria-hidden', 'true'); // the label names the tab, not the picture
+      expect(icon).toHaveAttribute('aria-hidden', 'true'); // the button's name is the label, not the picture
+      expect(t.textContent).toBe(''); // nothing to read on screen
     }
   });
 
