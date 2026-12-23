@@ -17,6 +17,7 @@ rules_version = '2';
 //   rooms/{code}/private/keys      the join key's SHA-256 (host only)
 //   libraries/{hostUid}            the host's song library: an index with its version and lists
 //   libraries/{hostUid}/chunks/{n} up to 500 songs each
+//   libraries/{hostUid}/picks/{id} link songs the room sang, for the host to review (host only)
 // Everything not listed here is denied.
 
 service cloud.firestore {
@@ -73,6 +74,26 @@ service cloud.firestore {
         allow get: if signedIn();
         allow list: if false;
         allow write: if isHost() && request.auth.uid == hostUid;
+      }
+
+      // Link songs the room sang to the end, saved by Stage and reviewed in Studio. Only the
+      // host can see or touch them: they carry the title and channel a guest's phone supplied.
+      match /picks/{videoId} {
+        allow read: if isHost() && request.auth.uid == hostUid;
+        allow create, update: if isHost() && request.auth.uid == hostUid
+          && videoId.matches('^[A-Za-z0-9_-]{11}$')
+          && request.resource.data.keys().hasOnly(['id', 'title', 'channel', 'durationSec', 'sungAt', 'times'])
+          && request.resource.data.keys().hasAll(['id', 'title', 'channel', 'sungAt', 'times'])
+          && request.resource.data.id == videoId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 300
+          && request.resource.data.channel is string
+          && request.resource.data.channel.size() <= 200
+          && request.resource.data.sungAt is number
+          && request.resource.data.times is int
+          && request.resource.data.times >= 1 && request.resource.data.times <= 100000
+          && (!request.resource.data.keys().hasAny(['durationSec']) || request.resource.data.durationSec is number);
+        allow delete: if isHost() && request.auth.uid == hostUid;
       }
     }
 

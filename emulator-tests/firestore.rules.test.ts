@@ -452,6 +452,27 @@ describe('guest changes to the room', () => {
   });
 });
 
+describe('guests adding songs by link', () => {
+  // Rules cannot pick out the one item a guest added to the queue array (comparing the old and new
+  // lists does not work reliably), so they do not police a link song's title or channel. The room
+  // is shared by trusted friends holding the join key; the app trims the text, the document size
+  // limit bounds the rest, and the host can turn links off or ban a guest.
+  const link = { songId: 'Q1w2E3r4T5y', source: 'link' as const, meta: { title: 'Some Song', channel: 'Some Channel' } };
+
+  it('lets a member add a link song, which is just another queue item', async () => {
+    await seed();
+    await assertSucceeds(updateDoc(roomRef(guestDb('g1')), plain(room(addSong(party(), G1, link, ctx())))));
+  });
+
+  it('still keeps to one added song per write and the per-guest limit', async () => {
+    await seed();
+    let r = party();
+    r = room(addSong(r, G1, link, ctx()));
+    const two = plain(room(addSong(r, G1, { songId: 'Z9x8C7v6B5n', source: 'link', meta: { title: 'B', channel: 'C' } }, ctx())));
+    await assertFails(updateDoc(roomRef(guestDb('g1')), two)); // two songs in one write
+  });
+});
+
 describe('a singer ends their own song early', () => {
   // g1 sings s1, which is playing now; g2 is waiting.
   const makePlaying = (base: Room = party()) => room(beginPlaying(room(startNext(base, HOST, ctx())), HOST, ctx()));
@@ -585,6 +606,62 @@ describe('who may host', () => {
   it('does not touch a party that is already running', async () => {
     await seed(); // host is not on the list here, but the room exists
     await assertSucceeds(updateDoc(roomRef(hostDb()), plain(room(updateSettings(party(), HOST, { maxPerGuest: 3 }, ctx())))));
+  });
+});
+
+describe('the host\'s guest picks', () => {
+  const googleDb = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'google.com' } }).firestore();
+  const pick = { id: 'Q1w2E3r4T5y', title: 'Some Song', channel: 'Some Channel', durationSec: 200, sungAt: 5_000, times: 1 };
+  const pickRef = (db: ReturnType<typeof googleDb>, host = 'sam', id = 'Q1w2E3r4T5y') => doc(db, 'libraries', host, 'picks', id);
+
+  async function seedPick() {
+    await env.withSecurityRulesDisabled((c) => setDoc(pickRef(c.firestore()), pick));
+  }
+
+  it('lets the listed host save, read, list, update and delete picks under their own library', async () => {
+    await allowHost('sam');
+    const sam = googleDb('sam');
+    await assertSucceeds(setDoc(pickRef(sam), pick));
+    await assertSucceeds(getDoc(pickRef(sam)));
+    await assertSucceeds(getDocs(collection(sam, 'libraries', 'sam', 'picks')));
+    await assertSucceeds(setDoc(pickRef(sam), { ...pick, times: 2 }));
+    await assertSucceeds(deleteDoc(pickRef(sam)));
+  });
+
+  it('accepts a pick with no length', async () => {
+    await allowHost('sam');
+    const { durationSec: _unused, ...noLength } = pick;
+    await assertSucceeds(setDoc(pickRef(googleDb('sam')), noLength));
+  });
+
+  it('keeps picks away from guests, other hosts and signed-out visitors', async () => {
+    await seedPick();
+    await allowHost('ann');
+    for (const db of [guestDb('g1'), googleDb('eve'), googleDb('ann'), anonymousDb()]) {
+      await assertFails(getDoc(pickRef(db)));
+      await assertFails(getDocs(collection(db, 'libraries', 'sam', 'picks')));
+      await assertFails(setDoc(pickRef(db), pick));
+      await assertFails(deleteDoc(pickRef(db)));
+    }
+  });
+
+  it('does not let a host switched off, or not on the list, write picks', async () => {
+    await allowHost('sam', false);
+    await assertFails(setDoc(pickRef(googleDb('sam')), pick));
+    await assertFails(setDoc(pickRef(googleDb('eve'), 'eve'), pick));
+  });
+
+  it('refuses a pick whose id does not match its document, has extra fields, or has silly values', async () => {
+    await allowHost('sam');
+    const sam = googleDb('sam');
+    await assertFails(setDoc(pickRef(sam), { ...pick, id: 'differentxxx' }));
+    await assertFails(setDoc(pickRef(sam), { ...pick, extra: 1 }));
+    await assertFails(setDoc(pickRef(sam), { ...pick, title: '' }));
+    await assertFails(setDoc(pickRef(sam), { ...pick, title: 'x'.repeat(301) }));
+    await assertFails(setDoc(pickRef(sam), { ...pick, times: 0 }));
+    await assertFails(setDoc(pickRef(sam), { ...pick, times: 1.5 }));
+    await assertFails(setDoc(pickRef(sam), { ...pick, sungAt: 'yesterday' }));
+    await assertFails(setDoc(pickRef(sam, 'sam', 'short'), { ...pick, id: 'short' }));
   });
 });
 
