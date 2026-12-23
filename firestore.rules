@@ -15,7 +15,9 @@ rules_version = '2';
 //   rooms/{code}                   the live room: Now Playing, singers, settings
 //   rooms/{code}/members/{uid}     proof that a guest presented the join key
 //   rooms/{code}/private/keys      the join key's SHA-256 (host only)
-// The library (Phase 5) is not open yet: everything not listed here is denied.
+//   libraries/{hostUid}            the host's song library: an index with its version and lists
+//   libraries/{hostUid}/chunks/{n} up to 500 songs each
+// Everything not listed here is denied.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -52,6 +54,26 @@ service cloud.firestore {
 
     function isHostOf(code) {
       return signedIn() && get(roomPath(code)).data.hostUid == request.auth.uid;
+    }
+
+    // ---- The host's library -----------------------------------------------------------
+    //
+    // Any signed-in user may read a library by its id. Guests are anonymous, and rules cannot
+    // tell which room a guest is in for a document outside the room, so reading cannot be
+    // limited to the host's guests. The library is public YouTube video IDs and tags, nothing
+    // personal. Nobody may list libraries or chunks (they are fetched by id). Only a listed host
+    // may write, and only their own library.
+
+    match /libraries/{hostUid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow write: if isHost() && request.auth.uid == hostUid;
+
+      match /chunks/{n} {
+        allow get: if signedIn();
+        allow list: if false;
+        allow write: if isHost() && request.auth.uid == hostUid;
+      }
     }
 
     // ---- Who may host -----------------------------------------------------------------

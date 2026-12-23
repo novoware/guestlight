@@ -23,6 +23,8 @@ idea nearby.
    ```
    The project ID is in Project settings → General. Deploy again whenever `firestore.rules`
    changes, and after you merge it. Hugo reviews rule changes before deploying them.
+   Phase 5a added rules for `libraries/{hostUid}`. Until you deploy them, the live site keeps
+   working: reading a library is denied, and the app falls back to the bundled starter songs.
 5. **Web app config.** Project settings → General → Your apps → the web app → SDK setup and
    configuration. Copy the six values into GitHub secrets (Repo → Settings → Secrets and variables
    → Actions) with exactly these names:
