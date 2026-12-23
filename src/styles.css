@@ -193,9 +193,19 @@ a {
 }
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.25rem;
   margin: 0.75rem 0;
+}
+/* Icon only, so all four tabs share one row on any phone. */
+.remote .tabs button {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  padding: 0.3rem;
+}
+.tabs button svg {
+  flex: none;
 }
 .tabs button[aria-selected='true'] {
   background: #ffd166;

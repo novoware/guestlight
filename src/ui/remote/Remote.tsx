@@ -11,16 +11,9 @@ import { FindTab } from './FindTab';
 import { JoinForm } from './JoinForm';
 import { MeTab } from './MeTab';
 import { NowPlayingTab, durationOf } from './NowPlayingTab';
+import { TabBar, type Tab } from './TabBar';
 import { useNow } from './useNow';
 import { useRoomActions } from './useRoomActions';
-
-type Tab = 'find' | 'browse' | 'now' | 'me';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'find', label: 'Find' },
-  { id: 'browse', label: 'Browse' },
-  { id: 'now', label: 'Now Playing' },
-  { id: 'me', label: 'Me' },
-];
 
 export default function Remote() {
   const { code: rawCode } = useParams<{ code: string }>();
@@ -37,9 +30,11 @@ export default function Remote() {
   const wasIn = useRef(false); // true once this phone has been inside the party
 
   useEffect(() => connectAuth(auth), [auth]);
+  // The library belongs to the host, so a phone loads it once it is in the room and knows whose it is.
+  const hostUid = room?.hostUid;
   useEffect(() => {
-    void loadLibrary(library);
-  }, [library]);
+    if (hostUid) void loadLibrary(library, hostUid);
+  }, [library, hostUid]);
   // Guests need no account: sign in anonymously, quietly. The host's phone keeps its Google sign-in.
   useEffect(() => {
     if (ready && !user && !signingIn.current) {
@@ -104,13 +99,7 @@ function Party({ code, uid, isHost }: { code: string; uid: string; isHost: boole
         </p>
       )}
 
-      <div role="tablist" className="tabs">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <TabBar tab={tab} onSelect={setTab} />
 
       <div role="tabpanel">
         {tab === 'find' && <FindTab room={room} uid={uid} actions={actions} />}

@@ -54,10 +54,10 @@ interface LibraryState {
 const initialLibrary: LibraryState = { songs: [], lists: [], byId: new Map(), status: 'idle' };
 export const useLibraryStore = create<LibraryState>()(() => initialLibrary);
 
-export async function loadLibrary(store: LibraryStore): Promise<void> {
+export async function loadLibrary(store: LibraryStore, hostUid: string): Promise<void> {
   useLibraryStore.setState({ status: 'loading' });
   try {
-    const snapshot = await store.load();
+    const snapshot = await store.load(hostUid);
     useLibraryStore.setState({
       songs: snapshot.songs,
       lists: snapshot.lists,

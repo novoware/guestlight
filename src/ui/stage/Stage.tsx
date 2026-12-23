@@ -24,9 +24,11 @@ export default function Stage() {
   const [signInError, setSignInError] = useState<string | null>(null);
 
   useEffect(() => connectAuth(auth), [auth]);
+  // Stage's own library is the signed-in host's.
+  const hostUid = user?.isHost ? user.uid : undefined;
   useEffect(() => {
-    void loadLibrary(library);
-  }, [library]);
+    if (hostUid) void loadLibrary(library, hostUid);
+  }, [library, hostUid]);
 
   if (!ready) return <main className="screen" data-testid="stage">Loading…</main>;
 

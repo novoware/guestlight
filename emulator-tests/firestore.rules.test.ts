@@ -587,3 +587,75 @@ describe('who may host', () => {
     await assertSucceeds(updateDoc(roomRef(hostDb()), plain(room(updateSettings(party(), HOST, { maxPerGuest: 3 }, ctx())))));
   });
 });
+
+describe('the host\'s library', () => {
+  const googleDb = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'google.com' } }).firestore();
+  const index = { version: 1, chunkCount: 1, songCount: 1, lists: [] };
+  const chunk = { songs: [{ id: 'abcdefghijk', title: 'T', artist: 'A' }] };
+
+  async function seedLibrary() {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'libraries', 'sam'), index);
+      await setDoc(doc(c.firestore(), 'libraries', 'sam', 'chunks', '0'), chunk);
+    });
+  }
+
+  it('lets anyone signed in read a library by its id: a guest is anonymous and rules cannot tell which room they are in', async () => {
+    await seedLibrary();
+    await assertSucceeds(getDoc(doc(guestDb('g1'), 'libraries', 'sam')));
+    await assertSucceeds(getDoc(doc(guestDb('g1'), 'libraries', 'sam', 'chunks', '0')));
+    await assertSucceeds(getDoc(doc(googleDb('eve'), 'libraries', 'sam')));
+    await assertSucceeds(getDoc(doc(hostDb(), 'libraries', 'sam', 'chunks', '0')));
+  });
+
+  it('does not let a signed-out visitor read it', async () => {
+    await seedLibrary();
+    await assertFails(getDoc(doc(anonymousDb(), 'libraries', 'sam')));
+    await assertFails(getDoc(doc(anonymousDb(), 'libraries', 'sam', 'chunks', '0')));
+  });
+
+  it('does not let anyone list libraries or chunks, so nobody can browse other hosts', async () => {
+    await seedLibrary();
+    await assertFails(getDocs(collection(guestDb('g1'), 'libraries')));
+    await assertFails(getDocs(collection(guestDb('g1'), 'libraries', 'sam', 'chunks')));
+    await assertFails(getDocs(collection(googleDb('sam'), 'libraries')));
+  });
+
+  it('lets a listed host write their own library, index and chunks', async () => {
+    await allowHost('sam');
+    const sam = googleDb('sam');
+    const batch = writeBatch(sam);
+    batch.set(doc(sam, 'libraries', 'sam'), index);
+    batch.set(doc(sam, 'libraries', 'sam', 'chunks', '0'), chunk);
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(updateDoc(doc(sam, 'libraries', 'sam'), { version: 2 }));
+    await assertSucceeds(deleteDoc(doc(sam, 'libraries', 'sam', 'chunks', '0')));
+  });
+
+  it("does not let a host write someone else's library", async () => {
+    await allowHost('sam');
+    await allowHost('ann');
+    await assertFails(setDoc(doc(googleDb('ann'), 'libraries', 'sam'), index));
+    await assertFails(setDoc(doc(googleDb('ann'), 'libraries', 'sam', 'chunks', '0'), chunk));
+    await assertSucceeds(setDoc(doc(googleDb('ann'), 'libraries', 'ann'), index)); // positive control
+  });
+
+  it('does not let a Google user who is not on the list write a library', async () => {
+    await allowHost('sam'); // someone else is listed; that does not help eve
+    await assertFails(setDoc(doc(googleDb('eve'), 'libraries', 'eve'), index));
+    await assertFails(setDoc(doc(googleDb('eve'), 'libraries', 'eve', 'chunks', '0'), chunk));
+  });
+
+  it('does not let a guest write or delete a library, even one with their own uid', async () => {
+    await seedLibrary();
+    await allowHost('g1'); // a hosts document for an anonymous uid still does not count
+    await assertFails(setDoc(doc(guestDb('g1'), 'libraries', 'g1'), index));
+    await assertFails(updateDoc(doc(guestDb('g1'), 'libraries', 'sam'), { version: 99 }));
+    await assertFails(deleteDoc(doc(guestDb('g1'), 'libraries', 'sam', 'chunks', '0')));
+  });
+
+  it('does not let a host switched off write', async () => {
+    await allowHost('sam', false);
+    await assertFails(setDoc(doc(googleDb('sam'), 'libraries', 'sam'), index));
+  });
+});
