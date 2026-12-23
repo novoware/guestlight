@@ -3,7 +3,9 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Auth } from '../ports/Auth';
+import type { GuestPicks } from '../ports/GuestPicks';
 import type { LibraryStore } from '../ports/LibraryStore';
+import type { LinkLookup } from '../ports/LinkLookup';
 import type { Player } from '../ports/Player';
 import type { RoomSync } from '../ports/RoomSync';
 
@@ -11,6 +13,8 @@ export interface Ports {
   auth: Auth;
   sync: RoomSync;
   library: LibraryStore;
+  links: LinkLookup; // Remote: checks a pasted YouTube link (no key)
+  picks: GuestPicks; // Stage: hands sung link songs to the host's inbox
   // Creates the one YouTube player inside `container`. Called once, from the Start the party tap.
   createPlayer(container: HTMLElement): Player;
 }

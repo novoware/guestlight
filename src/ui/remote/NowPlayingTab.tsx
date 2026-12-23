@@ -7,8 +7,11 @@ import { HOLD_MS, useHold } from './useHold';
 
 const RECENT_LIMIT = 8;
 
-export function durationOf(songs: ReadonlyMap<string, Song>) {
-  return (item: QueueItem) => (item.source === 'link' ? item.meta?.durationSec : songs.get(item.songId)?.durationSec) ?? 240;
+// How long each queued song is. A link song's length is unknown until Stage plays it, so
+// `unknownLinkSec` stands in: a typical song for estimates, the host's limit for "is the TV offline".
+export function durationOf(songs: ReadonlyMap<string, Song>, unknownLinkSec = 240) {
+  return (item: QueueItem) =>
+    (item.source === 'link' ? (item.meta?.durationSec ?? unknownLinkSec) : songs.get(item.songId)?.durationSec) ?? 240;
 }
 
 export function NowPlayingTab({
@@ -83,7 +86,7 @@ export function NowPlayingTab({
                 <div>
                   <strong>{title}</strong>
                   <span className="muted">
-                    {singer?.avatar} {singerName(item.singerUid)}
+                    {singer?.avatar} {singerName(item.singerUid)}{item.source === 'link' ? ' · from link' : ''}
                     {isNow ? ` · ${room.now?.state === 'next-up' ? 'next up' : room.now?.state === 'paused' ? 'paused' : 'now singing'}` : ` · ${etaLabel(timings.get(item.id)?.startsInSec ?? 0)}`}
                   </span>
                 </div>

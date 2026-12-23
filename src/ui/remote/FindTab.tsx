@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { facets, filterSongs, groupByLetter, searchSongs, sortByTitle, type LibraryFilter } from '../../core/library';
 import type { Room, Vocal } from '../../core/model';
 import { useLibraryStore } from '../hooks/stores';
+import { LinkAdder } from './LinkAdder';
 import { SongRow } from './SongRow';
 import { useAdding } from './useAdding';
 import type { RoomActions } from './useRoomActions';
@@ -35,7 +36,14 @@ export function FindTab({ room, uid, actions }: { room: Room; uid: string; actio
 
   if (status === 'loading' || status === 'idle') return <p className="muted">Loading songs…</p>;
   if (status === 'error') return <p role="alert">Could not load the song list.</p>;
-  if (songs.length === 0) return <p className="muted">The host has not added any songs yet.</p>;
+  if (songs.length === 0) {
+    return (
+      <section>
+        <p className="muted">The host has not added any songs yet.</p>
+        <LinkAdder room={room} actions={actions} />
+      </section>
+    );
+  }
 
   return (
     <section>
@@ -46,6 +54,7 @@ export function FindTab({ room, uid, actions }: { room: Room; uid: string; actio
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+      <LinkAdder room={room} actions={actions} />
       <div className="filters">
         <Select label="Singer" value={filter.artist} onChange={(v) => set('artist', v)} options={options.artists.map((a) => a.label).sort((a, b) => a.localeCompare(b))} />
         <Select label="Country" value={filter.country} onChange={(v) => set('country', v)} options={options.countries.map((a) => a.key)} />

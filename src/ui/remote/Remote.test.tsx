@@ -7,6 +7,8 @@ import { createFakePlayer } from '../../adapters/fake-player';
 import { createStaticLibrary } from '../../adapters/static-library';
 import type { LibraryStore } from '../../ports/LibraryStore';
 import { createFakeAuth } from '../../test/fakeAuth';
+import { createFakeLinks } from '../../test/fakeLinks';
+import { createMemoryGuestPicks } from '../../test/memoryPicks';
 import { createMemoryRoomSync, type MemoryRoomSync } from '../../test/memoryRoom';
 import { resetStores } from '../hooks/stores';
 import { PortsProvider } from '../ports';
@@ -40,6 +42,7 @@ interface Options {
   keepStorage?: boolean;
   songs?: Song[];
   library?: LibraryStore;
+  links?: ReturnType<typeof createFakeLinks>;
 }
 
 function setup(options: Options = {}) {
@@ -54,10 +57,13 @@ function setup(options: Options = {}) {
   }
   const library = options.library ?? createStaticLibrary({ version: 1, songs: options.songs ?? SONGS, lists: [] }, Date.now);
   const loads = vi.spyOn(library, 'load');
+  const links = options.links ?? createFakeLinks();
   const ports = {
     auth,
     sync,
     library,
+    links,
+    picks: createMemoryGuestPicks(),
     createPlayer: () => createFakePlayer(),
   };
   render(
@@ -69,7 +75,7 @@ function setup(options: Options = {}) {
       </MemoryRouter>
     </PortsProvider>,
   );
-  return { auth, sync, loads };
+  return { auth, sync, loads, links };
 }
 
 async function join(name = 'Leo') {
@@ -691,5 +697,198 @@ describe('turn order', () => {
     await flush();
     fireEvent.click(screen.getByRole('tab', { name: 'Me' }));
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+});
+
+describe('adding a song by link', () => {
+  const ID = 'Q1w2E3r4T5y';
+  const LINK = `https://youtu.be/${ID}`;
+  const guest = { uid: 'guest', isHost: false };
+  const inRoom = (extra: (room: Room) => Room = (r) => r) => (room: Room): Room => extra(withGuests('guest:vidHalo')(room));
+  const good = { ok: true as const, title: 'Some Song (Lyrics)', channel: 'Some Channel' };
+
+  const open = async (options: Partial<Options> = {}) => {
+    const made = setup({ user: guest, room: inRoom(), ...options });
+    await flush();
+    return made;
+  };
+  const check = async (text: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Paste a YouTube link' }));
+    await flush();
+    fireEvent.change(screen.getByLabelText('YouTube link'), { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check link' }));
+    await flush();
+  };
+  const clipboard = (text: string | Error) =>
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { readText: vi.fn(async () => { if (text instanceof Error) throw text; return text; }) },
+    });
+  afterEach(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+
+  it('checks the link with YouTube, shows the title, and adds it to Now Playing marked as from a link', async () => {
+    const { sync, links } = await open({ links: createFakeLinks({ [ID]: good }) });
+    await check(`Look at this ${LINK}`);
+    expect(links.asked).toEqual([ID]);
+    expect(screen.getByText('Some Song (Lyrics)')).toBeInTheDocument();
+    expect(screen.getByText(/Some Channel/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Now Playing' }));
+    await flush();
+    const item = sync.get('BCDF')!.queue.find((i) => i.songId === ID)!;
+    expect(item).toMatchObject({ source: 'link', singerUid: 'guest', meta: { title: 'Some Song (Lyrics)', channel: 'Some Channel' } });
+    expect(screen.queryByLabelText('YouTube link')).not.toBeInTheDocument(); // the panel closes
+    fireEvent.click(screen.getByRole('tab', { name: 'Now Playing' }));
+    expect(screen.getByText('Some Song (Lyrics)')).toBeInTheDocument();
+    expect(screen.getByText(/from link/)).toBeInTheDocument();
+  });
+
+  it('does not warn about the title: whether it is karaoke is for the guest to judge', async () => {
+    await open({ links: createFakeLinks({ [ID]: { ok: true, title: 'Queen - Official Music Video', channel: 'Queen' } }) });
+    await check(LINK);
+    expect(screen.getByText('Queen - Official Music Video')).toBeInTheDocument();
+    expect(screen.queryByText(/karaoke/i)).not.toBeInTheDocument();
+  });
+
+  it('reads the clipboard when the button is tapped and checks a link found there', async () => {
+    clipboard(LINK);
+    const { links } = await open({ links: createFakeLinks({ [ID]: good }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Paste a YouTube link' }));
+    await flush();
+    expect(links.asked).toEqual([ID]);
+    expect(screen.getByLabelText('YouTube link')).toHaveValue(LINK);
+    expect(screen.getByRole('button', { name: 'Add to Now Playing' })).toBeInTheDocument();
+  });
+
+  it('leaves the box empty when the clipboard has no link, or the browser will not share it', async () => {
+    clipboard('just some words');
+    const { links } = await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste a YouTube link' }));
+    await flush();
+    expect(screen.getByLabelText('YouTube link')).toHaveValue('');
+    expect(links.asked).toEqual([]);
+    cleanup();
+    clipboard(new Error('denied'));
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste a YouTube link' }));
+    await flush();
+    expect(screen.getByLabelText('YouTube link')).toBeInTheDocument();
+  });
+
+  it('adds the library version, with no YouTube check, for a video the library has', async () => {
+    const lib: Song = { id: ID, title: 'Library Version', artist: 'Some Singer', artistKey: normalizeArtist('Some Singer'), language: 'English', genres: [], durationSec: 200, channel: 'KC', addedAt: 0, addedBy: 'host', status: 'live', refreshedAt: Date.now() };
+    const { sync, links } = await open({ songs: [...SONGS, lib] });
+    await check(LINK);
+    expect(links.asked).toEqual([]);
+    expect(screen.getByText(/is already in the library/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Now Playing' }));
+    await flush();
+    expect(sync.get('BCDF')!.queue.find((i) => i.songId === ID)).toMatchObject({ source: 'library' });
+  });
+
+  it.each([
+    ['something that is not a link', 'hello there', /does not look like a link/],
+    ['a link from another site', 'https://example.com/watch?v=Q1w2E3r4T5y', /not from YouTube/],
+    ['a playlist', 'https://www.youtube.com/playlist?list=PL123', /not a single video/],
+  ])('explains %s without asking YouTube', async (_what, text, message) => {
+    const { links } = await open();
+    await check(text);
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(links.asked).toEqual([]);
+  });
+
+  it.each([
+    ['not-found' as const, /cannot find that video/],
+    ['not-embeddable' as const, /does not allow it to play outside YouTube/],
+    ['unavailable' as const, /Could not reach YouTube/],
+  ])('says why a video cannot be added (%s) and offers no Add button', async (reason, message) => {
+    await open({ links: createFakeLinks({ [ID]: { ok: false, reason } }) });
+    await check(LINK);
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByRole('button', { name: 'Add to Now Playing' })).not.toBeInTheDocument();
+  });
+
+  it('shows that it is checking while YouTube answers, and only the latest check counts', async () => {
+    const links = createFakeLinks({ [ID]: good });
+    const release = links.hold();
+    await open({ links });
+    await check(LINK);
+    expect(screen.getByText('Checking the link…')).toBeInTheDocument();
+    release();
+    await flush();
+    expect(screen.queryByText('Checking the link…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to Now Playing' })).toBeInTheDocument();
+  });
+
+  it('tells the guest when they already have that song in the list', async () => {
+    const { sync } = await open({ links: createFakeLinks({ [ID]: good }) });
+    await check(LINK);
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Now Playing' }));
+    await flush();
+    await check(LINK);
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Now Playing' }));
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent(/already have that song/);
+    expect(sync.get('BCDF')!.queue.filter((i) => i.songId === ID)).toHaveLength(1);
+  });
+
+  it('closes with Cancel and forgets what was typed', async () => {
+    await open();
+    await check('hello');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('YouTube link')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste a YouTube link' }));
+    await flush();
+    expect(screen.getByLabelText('YouTube link')).toHaveValue('');
+  });
+
+  it('is not offered when the host has turned links off', async () => {
+    await open({ room: inRoom((r) => ({ ...r, settings: { ...r.settings, allowLinks: false } })) });
+    expect(screen.queryByRole('button', { name: 'Paste a YouTube link' })).not.toBeInTheDocument();
+    expect(screen.getByText(/host has turned off adding songs by link/)).toBeInTheDocument();
+  });
+
+  it('is offered even before the host has any songs', async () => {
+    await open({ songs: [] });
+    expect(screen.getByText(/has not added any songs yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Paste a YouTube link' })).toBeInTheDocument();
+  });
+});
+
+describe('the host\'s link settings', () => {
+  const hostRoom = (room: Room): Room => {
+    const j = joinRoom(room, 'host', { name: 'Hugo', avatar: '🎤' }, ctx());
+    return j.ok ? j.room : room;
+  };
+  const goToMe = async () => {
+    setup({ user: { uid: 'host', isHost: true }, room: hostRoom });
+    await flush();
+    fireEvent.click(screen.getByRole('tab', { name: 'Me' }));
+  };
+
+  it('lets the host turn links off and on', async () => {
+    await goToMe();
+    const box = screen.getByRole('checkbox', { name: /Let guests add songs by pasting a YouTube link/ });
+    expect(box).toBeChecked(); // on by default
+    fireEvent.click(box);
+    await flush();
+    expect(screen.getByRole('checkbox', { name: /Let guests add songs/ })).not.toBeChecked();
+    expect(screen.getByLabelText('Longest song from a link')).toBeDisabled();
+  });
+
+  it('lets the host choose the longest link song, 10 minutes to start with', async () => {
+    await goToMe();
+    const select = screen.getByLabelText('Longest song from a link') as HTMLSelectElement;
+    expect(select.value).toBe('600');
+    fireEvent.change(select, { target: { value: '300' } });
+    await flush();
+    expect((screen.getByLabelText('Longest song from a link') as HTMLSelectElement).value).toBe('300');
+  });
+
+  it('is not shown to guests', async () => {
+    setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo') });
+    await flush();
+    fireEvent.click(screen.getByRole('tab', { name: 'Me' }));
+    expect(screen.queryByRole('checkbox', { name: /Let guests add songs/ })).not.toBeInTheDocument();
   });
 });

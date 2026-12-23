@@ -82,3 +82,15 @@ export function makePick(
 export function mergePick(existing: GuestPick, again: GuestPick): GuestPick {
   return { ...existing, sungAt: Math.max(existing.sungAt, again.sungAt), times: existing.times + again.times };
 }
+
+// What to tell a guest whose link could not be used.
+export function describeLookupFailure(reason: LinkLookupFailure): string {
+  switch (reason) {
+    case 'not-found':
+      return 'YouTube cannot find that video. It may be private or removed.';
+    case 'not-embeddable':
+      return 'The owner of that video does not allow it to play outside YouTube, so it cannot be added.';
+    case 'unavailable':
+      return 'Could not reach YouTube. Check your connection and try again.';
+  }
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyOEmbed,
   cleanLinkMeta,
+  describeLookupFailure,
   DEFAULT_MAX_LINK_SEC,
   linksAllowed,
   linkTooLong,
@@ -100,5 +101,13 @@ describe('guest picks', () => {
   it('counts a song sung again, and keeps the latest time', () => {
     const first = makePick(item, 213, 1_000)!;
     expect(mergePick(first, makePick(item, 213, 9_000)!)).toMatchObject({ times: 2, sungAt: 9_000, title: 'Song' });
+  });
+});
+
+describe('describeLookupFailure', () => {
+  it('has a plain sentence for each reason', () => {
+    for (const reason of ['not-found', 'not-embeddable', 'unavailable'] as const) {
+      expect(describeLookupFailure(reason).length).toBeGreaterThan(20);
+    }
   });
 });

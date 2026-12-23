@@ -10,6 +10,22 @@ export type LinkFailure =
 
 export type LinkResult = { ok: true; videoId: string } | { ok: false; reason: LinkFailure };
 
+// What to tell someone whose pasted text is not a usable video link.
+export function describeLinkFailure(reason: LinkFailure): string {
+  switch (reason) {
+    case 'empty':
+      return 'Paste a YouTube link first.';
+    case 'not-a-url':
+      return 'That does not look like a link.';
+    case 'not-youtube':
+      return 'That link is not from YouTube.';
+    case 'no-video':
+      return 'That link is not a single video. It may be a playlist or a channel.';
+    case 'invalid-id':
+      return 'That YouTube link looks cut off.';
+  }
+}
+
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 const YOUTUBE_HOSTS = new Set([

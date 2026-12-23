@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { describeItem } from '../../core/library';
+import { linksAllowed, maxLinkSec } from '../../core/linkSongs';
 import type { Room, Song } from '../../core/model';
 import type { RefreshOutcome } from '../hooks/stores';
 import { AVATARS, MAX_NAME, saveProfile } from './profile';
 import type { RoomActions } from './useRoomActions';
+
+const LINK_LENGTHS = [180, 300, 600, 900, 1200]; // 3 to 20 minutes
 
 export function MeTab({
   room, songs, uid, isHost, actions, onRefreshSongs,
@@ -73,6 +76,31 @@ export function MeTab({
             Fair turns (round robin)
           </label>
           <p className="muted">Applies to songs added from now on. The list as it is stays as it is.</p>
+        </fieldset>
+      )}
+      {isHost && (
+        <fieldset className="link-settings">
+          <legend>Songs by link (host)</legend>
+          <label>
+            <input
+              type="checkbox"
+              checked={linksAllowed(room.settings)}
+              onChange={(e) => void actions.changeSettings({ allowLinks: e.target.checked })}
+            />
+            Let guests add songs by pasting a YouTube link
+          </label>
+          <label>
+            Longest song from a link
+            <select
+              value={maxLinkSec(room.settings)}
+              disabled={!linksAllowed(room.settings)}
+              onChange={(e) => void actions.changeSettings({ maxLinkSec: Number(e.target.value) })}
+            >
+              {LINK_LENGTHS.map((sec) => <option key={sec} value={sec}>{sec / 60} minutes</option>)}
+              {!LINK_LENGTHS.includes(maxLinkSec(room.settings)) && <option value={maxLinkSec(room.settings)}>{Math.round(maxLinkSec(room.settings) / 60)} minutes</option>}
+            </select>
+          </label>
+          <p className="muted">A longer video is skipped as soon as the TV sees how long it is.</p>
         </fieldset>
       )}
 

@@ -4,9 +4,11 @@
 import { createFakePlayer } from './adapters/fake-player';
 import { defaultFirebase } from './adapters/firebase-app';
 import { createFirebaseAuth } from './adapters/firebase-auth';
+import { createFirestoreGuestPicks } from './adapters/firestore-guest-picks';
 import { createFirestoreLibrary } from './adapters/firestore-library';
 import { createIndexedDbLibraryCache } from './adapters/library-cache';
 import { createFirestoreRoomSync } from './adapters/firestore-room';
+import { createOEmbedLookup } from './adapters/oembed-lookup';
 import { createStaticLibrary } from './adapters/static-library';
 import { createYouTubePlayer } from './adapters/yt-player';
 import type { LibrarySnapshot, LibraryStore } from './ports/LibraryStore';
@@ -42,6 +44,8 @@ export function getPorts(): Ports {
           cache: createIndexedDbLibraryCache(),
           fallback: createStaticLibrary(starter as unknown as LibrarySnapshot),
         }),
+    links: createOEmbedLookup(),
+    picks: createFirestoreGuestPicks(firebase.db),
     createPlayer: (container) => {
       if (__E2E__) {
         // The end-to-end build swaps YouTube for a scripted player the test can reach.
