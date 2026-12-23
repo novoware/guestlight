@@ -4,7 +4,7 @@ Party karaoke in the browser, powered by YouTube. No app to install and nothing 
 
 - **Stage**: the host opens GuestLight on the TV, and a QR code appears on screen.
 - **Remote**: guests scan the QR code with their phones, type a name, and add songs. They can pick from the host's song library or paste a YouTube link.
-- **Now Playing**: the shared list plays on its own, removes each song once it's sung, and updates live on every phone. A round-robin rotation keeps it fair.
+- **Now Playing**: the shared list plays on its own, removes each song once it's sung, and updates live on every phone. Songs play in the order they were added; the host can switch to a fair round-robin rotation.
 - **Studio**: the host builds the song library, with lookups by singer, language, genre and decade, plus their own lists. An AI curator suggests songs, finds the karaoke videos and fills in the tags. The host approves everything before guests see it.
 
 > Status: early development. See the build plan in [`docs/architecture.md`](docs/architecture.md#build-plan-with-claude).

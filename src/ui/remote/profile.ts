@@ -2,7 +2,7 @@
 
 const KEY = 'guestlight.remote.profile';
 
-export const AVATARS = ['🎤', '🎸', '🥁', '🎹', '🎷', '🎺', '🦄', '🐯', '🐼', '🦊', '🐸', '🌟'];
+export const AVATARS = ['🎤', '🎸', '🥁', '🎹', '🎷', '🎺', '🦄', '🐯', '🐼', '🐑', '🦊', '🌟'];
 export const MAX_NAME = 24;
 
 export interface Profile {

@@ -34,7 +34,7 @@ Routes: `/stage`, `/r/:code`, `/studio`.
 - `src/core/` imports nothing from React, Firebase or the browser. It must stay pure and unit-tested.
 - UI code talks to the outside world only through `ports/`. Adapters are the only files that import Firebase, YouTube or AI SDKs.
 - Studio code (YouTube Data API and AI adapters) must never end up in the Stage or Remote bundles.
-- Nothing may be drawn over the YouTube player. The QR code, Up Next and reactions go in the side rail or the "Next up" card.
+- Nothing may be drawn over the YouTube player. The QR code, Up Next and reactions go in the side rail or the "Next up" card. One exception, chosen by the owner: in full screen the side rail is gone, so a small box with the song now on, Up next and a small exit-full-screen icon sits in the top-right corner (`fs-overlay`, no QR). YouTube's Required Minimum Functionality forbids overlays, so this is a known policy risk the owner accepted; do not add anything else over the video.
 - Create the YouTube player once and change songs with `loadVideoById`. Never re-mount the iframe.
 - AI output never supplies video IDs. Every video ID comes from a YouTube API response and is verified with `videos.list`.
 - The app never calls `search.list` on behalf of guests. Guests use the library or paste a link.

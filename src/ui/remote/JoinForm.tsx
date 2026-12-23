@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Wordmark } from '../Brand';
 import { useAuthStore } from '../hooks/stores';
 import type { JoinError } from '../../ports/RoomSync';
 import { usePorts } from '../ports';
@@ -36,6 +37,7 @@ export function JoinForm({ code, joinKey, onJoined }: { code: string; joinKey: s
 
   return (
     <main className="remote join" data-testid="remote">
+      <Wordmark height={52} />
       <h1>Join the party</h1>
       <p className="muted">Room {code}</p>
       <form onSubmit={(e) => void submit(e)}>

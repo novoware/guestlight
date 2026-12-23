@@ -6,10 +6,16 @@ import { joinPath } from '../../core/roomCode';
 import { connectAuth, connectRoom, loadLibrary, useAuthStore, useLibraryStore, useRoomStore } from '../hooks/stores';
 import { NotAllowedToHostError } from '../../ports/RoomSync';
 import { usePorts } from '../ports';
+import { Wordmark } from '../Brand';
 import { QrCode } from './QrCode';
 import { clearSession, loadSession, saveSession, type StageSession } from './session';
 import { StageController, type LogLine } from './stageController';
+import { SpotlightIcon } from './SpotlightIcon';
+import { enterFullscreen, exitFullscreen, useFullscreen } from './useFullscreen';
 import { useWakeLock } from './useWakeLock';
+
+// How many songs the full-screen corner box lists under "Up next".
+const FS_UP_NEXT = 4;
 
 export default function Stage() {
   const { auth, library } = usePorts();
@@ -27,7 +33,8 @@ export default function Stage() {
   if (!user?.isHost) {
     return (
       <main className="screen" data-testid="stage">
-        <h1>GuestLight Stage</h1>
+        <Wordmark height={88} />
+        <h1>Stage</h1>
         <p>Sign in with Google to host a party on this screen.</p>
         <button
           autoFocus
@@ -88,6 +95,8 @@ function StageRoom({ hostUid }: { hostUid: string }) {
   if (ended) {
     return (
       <main className="screen" data-testid="stage">
+        <Wordmark height={64} />
+        <p className="party-emoji" aria-hidden="true">🎤🎉</p>
         <h1>Party ended</h1>
         <p>Thanks for singing!</p>
         <button autoFocus className="big-button" onClick={newParty}>Start a new party</button>
@@ -97,7 +106,8 @@ function StageRoom({ hostUid }: { hostUid: string }) {
   if (notAllowed) {
     return (
       <main className="screen" data-testid="stage">
-        <h1>GuestLight Stage</h1>
+        <Wordmark height={64} />
+        <h1>Stage</h1>
         <p role="alert">This Google account is not allowed to host parties. Ask the owner to add you, then reload this page.</p>
         <button className="big-button" onClick={() => void auth.signOut()}>Use a different account</button>
       </main>
@@ -141,6 +151,7 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [log, setLog] = useState<readonly LogLine[]>([]);
+  const fullscreen = useFullscreen();
   // Open /stage?debug=1 to see what the player says, for finding out why a song went wrong.
   const debug = useMemo(() => new URLSearchParams(window.location.search).has('debug'), []);
   const mountRef = useRef<HTMLDivElement>(null);
@@ -175,7 +186,7 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
   useEffect(() => () => controllerRef.current?.dispose(), []);
 
   const start = useCallback(() => {
-    void document.documentElement.requestFullscreen?.().catch(() => {});
+    enterFullscreen();
     setStarted(true);
     // Tell the phones, once. A reload of a party that already started has nothing to say.
     if (!useRoomStore.getState().room?.started) {
@@ -218,20 +229,69 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
   const upNext = room.queue.slice(room.now ? 1 : 0);
 
   return (
-    <main className="stage" data-testid="stage">
+    <main className={fullscreen ? 'stage fullscreen' : 'stage'} data-testid="stage">
       <section className="stage-main">
-        {/* Only the YouTube player lives in this frame. Nothing is ever drawn over it. */}
+        {/* Only the YouTube player lives in this frame. The one thing drawn over the video is the
+            small full-screen box (fs-overlay) below; it is a sibling of this frame, never inside it. */}
         <div className="player-frame" hidden={!started} data-testid="player-frame">
           <div ref={mountRef} />
         </div>
         {!started && (
           <button autoFocus className="start-party" onClick={start}>
+            <SpotlightIcon />
             Start the party
           </button>
+        )}
+        {/* The one thing allowed over the video: in full screen there is no side rail, so the room
+            current song and Up next sit in the top-right corner, apart from the player frame. */}
+        {fullscreen && started && (
+          <aside className="fs-overlay" data-testid="fs-overlay" aria-label="Now singing and up next">
+            <button className="fs-exit" onClick={exitFullscreen} aria-label="Exit full screen" title="Exit full screen">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+              </svg>
+            </button>
+            {nowItem && room.now ? (
+              <>
+                <p className="fs-song">{label(nowItem).title}</p>
+                <p className="fs-singer">
+                  <span className="avatar" aria-hidden="true">{iconOf(nowItem.singerUid)}</span> {nameOf(nowItem.singerUid)}
+                </p>
+              </>
+            ) : (
+              <p className="fs-singer">Add a song from your phone</p>
+            )}
+            <h2 className="fs-heading">Up next</h2>
+            {upNext.length === 0 ? (
+              <p className="fs-next">Nothing queued yet</p>
+            ) : (
+              <ol className="fs-list">
+                {upNext.slice(0, FS_UP_NEXT).map((item) => (
+                  <li key={item.id}>
+                    <span className="avatar" aria-hidden="true">{iconOf(item.singerUid)}</span> <strong>{nameOf(item.singerUid)}</strong> · {label(item).title}
+                  </li>
+                ))}
+                {upNext.length > FS_UP_NEXT && <li className="fs-next">and {upNext.length - FS_UP_NEXT} more</li>}
+              </ol>
+            )}
+            {autoplayBlocked && (
+              <button className="fs-button" onClick={() => controllerRef.current?.resumePlayback()}>
+                Tap to resume
+              </button>
+            )}
+          </aside>
         )}
       </section>
 
       <aside className="rail">
+        <div className="rail-top">
+          <Wordmark height={40} />
+          <button className="fs-toggle" onClick={enterFullscreen} aria-label="Full screen" title="Full screen">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+          </button>
+        </div>
         <section className="join">
           <QrCode value={joinUrl} />
           <p className="room-code" aria-label="Room code">{session.code}</p>
@@ -241,10 +301,10 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
         {nowItem && room.now && (
           <section className="now-card" data-testid="now-card">
             <h2>{room.now.state === 'next-up' ? 'Next up' : room.now.state === 'paused' ? 'Paused' : 'Now singing'}</h2>
+            <p className="song">{label(nowItem).title}</p>
             <p className="singer">
               <span className="avatar" aria-hidden="true">{iconOf(nowItem.singerUid)}</span> {nameOf(nowItem.singerUid)}
             </p>
-            <p className="song">{label(nowItem).title}</p>
           </section>
         )}
 

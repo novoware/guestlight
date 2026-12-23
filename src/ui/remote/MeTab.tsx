@@ -5,11 +5,12 @@ import { AVATARS, MAX_NAME, saveProfile } from './profile';
 import type { RoomActions } from './useRoomActions';
 
 export function MeTab({
-  room, songs, uid, actions,
+  room, songs, uid, isHost, actions,
 }: {
   room: Room;
   songs: ReadonlyMap<string, Song>;
   uid: string;
+  isHost: boolean;
   actions: RoomActions;
 }) {
   const me = room.singers[uid]!;
@@ -40,6 +41,31 @@ export function MeTab({
       </div>
       <button className="primary" disabled={name.trim() === ''} onClick={() => void save()}>Save</button>
       {saved && <p role="status">Saved.</p>}
+
+      {isHost && (
+        <fieldset className="turn-order">
+          <legend>Turn order (host)</legend>
+          <label>
+            <input
+              type="radio"
+              name="rotation"
+              checked={room.settings.rotation === 'fifo'}
+              onChange={() => void actions.changeSettings({ rotation: 'fifo' })}
+            />
+            First come, first served
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="rotation"
+              checked={room.settings.rotation === 'round-robin'}
+              onChange={() => void actions.changeSettings({ rotation: 'round-robin' })}
+            />
+            Fair turns (round robin)
+          </label>
+          <p className="muted">Applies to songs added from now on. The list as it is stays as it is.</p>
+        </fieldset>
+      )}
 
       <h2>My songs</h2>
       <p className="muted">{mine.length} of {room.settings.maxPerGuest} in the list</p>

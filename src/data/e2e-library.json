@@ -8,6 +8,7 @@
    "artist": "Queen",
    "artistKey": "queen",
    "language": "English",
+   "country": "United Kingdom",
    "genres": [
     "Rock"
    ],
@@ -26,6 +27,7 @@
    "artist": "Beyoncé",
    "artistKey": "beyonce",
    "language": "English",
+   "country": "United States",
    "genres": [
     "Pop"
    ],
@@ -44,6 +46,7 @@
    "artist": "Neil Diamond",
    "artistKey": "neil diamond",
    "language": "English",
+   "country": "United States",
    "genres": [
     "Pop"
    ],
@@ -62,6 +65,7 @@
    "artist": "Lady Gaga",
    "artistKey": "lady gaga",
    "language": "English",
+   "country": "United States",
    "genres": [
     "Pop"
    ],
@@ -80,6 +84,7 @@
    "artist": "ABBA",
    "artistKey": "abba",
    "language": "English",
+   "country": "Sweden",
    "genres": [
     "Disco"
    ],
@@ -98,6 +103,7 @@
    "artist": "Yeng Constantino",
    "artistKey": "yeng constantino",
    "language": "Tagalog",
+   "country": "Philippines",
    "genres": [
     "OPM"
    ],
@@ -116,6 +122,7 @@
    "artist": "Moonstar88",
    "artistKey": "moonstar88",
    "language": "Tagalog",
+   "country": "Philippines",
    "genres": [
     "OPM"
    ],
@@ -134,6 +141,7 @@
    "artist": "Kamikazee",
    "artistKey": "kamikazee",
    "language": "Tagalog",
+   "country": "Philippines",
    "genres": [
     "OPM"
    ],
@@ -152,6 +160,7 @@
    "artist": "Luis Fonsi",
    "artistKey": "luis fonsi",
    "language": "Spanish",
+   "country": "Puerto Rico",
    "genres": [
     "Latin"
    ],
@@ -170,6 +179,7 @@
    "artist": "PSY",
    "artistKey": "psy",
    "language": "Korean",
+   "country": "South Korea",
    "genres": [
     "K-pop"
    ],
@@ -188,6 +198,7 @@
    "artist": "Kenshi Yonezu",
    "artistKey": "kenshi yonezu",
    "language": "Japanese",
+   "country": "Japan",
    "genres": [
     "J-pop"
    ],
@@ -206,6 +217,7 @@
    "artist": "John Denver",
    "artistKey": "john denver",
    "language": "English",
+   "country": "United States",
    "genres": [
     "Country"
    ],

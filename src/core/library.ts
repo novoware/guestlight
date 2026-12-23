@@ -66,7 +66,7 @@ export function searchSongs(songs: readonly Song[], query: string): Song[] {
   const words = squash(fold(query)).split(' ').filter(Boolean);
   return songs.filter((s) => {
     if (s.status !== 'live') return false;
-    const haystack = squash(fold([s.title, s.artist, ...(s.aliases ?? []), ...s.genres, s.language].join(' ')));
+    const haystack = squash(fold([s.title, s.artist, ...(s.aliases ?? []), ...s.genres, s.language, s.country ?? ''].join(' ')));
     return words.every((w) => haystack.includes(w));
   });
 }
@@ -74,6 +74,7 @@ export function searchSongs(songs: readonly Song[], query: string): Song[] {
 export interface LibraryFilter {
   artist?: string;
   language?: string;
+  country?: string;
   genre?: string;
   decade?: string;
   vocal?: Vocal;
@@ -99,6 +100,7 @@ export function filterSongs(songs: readonly Song[], filter: LibraryFilter, lists
         s.artistKey === artistKey ||
         (s.aliases?.some((alias) => normalizeArtist(alias) === artistKey) ?? false)) &&
       (filter.language === undefined || s.language === filter.language) &&
+      (filter.country === undefined || s.country === filter.country) &&
       (filter.genre === undefined || s.genres.includes(filter.genre)) &&
       (filter.decade === undefined || s.decade === filter.decade) &&
       (filter.vocal === undefined || s.vocal === filter.vocal),
@@ -114,6 +116,7 @@ export interface Facet {
 export interface Facets {
   artists: Facet[];
   languages: Facet[];
+  countries: Facet[];
   genres: Facet[];
   decades: Facet[];
   vocals: Facet[];
@@ -126,6 +129,7 @@ const byCountThenLabel = (a: Facet, b: Facet) => b.count - a.count || a.label.lo
 export function facets(songs: readonly Song[]): Facets {
   const artists = new Map<string, { names: Map<string, number>; count: number }>();
   const languages = new Map<string, number>();
+  const countries = new Map<string, number>();
   const genres = new Map<string, number>();
   const decades = new Map<string, number>();
   const vocals = new Map<string, number>();
@@ -138,6 +142,7 @@ export function facets(songs: readonly Song[]): Facets {
     bump(entry.names, s.artist);
     artists.set(s.artistKey, entry);
     bump(languages, s.language);
+    if (s.country) bump(countries, s.country);
     s.genres.forEach((g) => bump(genres, g));
     if (s.decade) bump(decades, s.decade);
     if (s.vocal) bump(vocals, s.vocal);
@@ -155,10 +160,47 @@ export function facets(songs: readonly Song[]): Facets {
       })
       .sort(byCountThenLabel),
     languages: plain(languages),
+    countries: plain(countries),
     genres: plain(genres),
-    decades: plain(decades),
+    decades: plain(decades).sort((a, b) => b.key.localeCompare(a.key)), // newest first
     vocals: plain(vocals),
   };
+}
+
+// ---- Sorting for the Find screen ---------------------------------------------------------
+
+const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+// The text a title is sorted by: no accents, no leading quotes or brackets.
+const sortKey = (title: string) => fold(title).replace(/^[^\p{L}\p{N}]+/u, '');
+
+// The letter a title is filed under on the A-Z index. Numbers and other alphabets share "#".
+export function letterOf(title: string): string {
+  const first = [...sortKey(title)][0]?.toUpperCase() ?? '#';
+  return /^[A-Z]$/.test(first) ? first : '#';
+}
+
+// Alphabetical by title. Titles starting with a number or a non-Latin letter come after Z.
+export function sortByTitle(songs: readonly Song[]): Song[] {
+  const rank = (t: string) => (letterOf(t) === '#' ? 1 : 0);
+  return [...songs].sort((a, b) => rank(a.title) - rank(b.title) || collator.compare(sortKey(a.title), sortKey(b.title)));
+}
+
+export interface LetterGroup {
+  letter: string;
+  songs: Song[];
+}
+
+// Splits an already sorted list into one group per first letter, keeping the order.
+export function groupByLetter(sorted: readonly Song[]): LetterGroup[] {
+  const groups: LetterGroup[] = [];
+  for (const song of sorted) {
+    const letter = letterOf(song.title);
+    const last = groups[groups.length - 1];
+    if (last && last.letter === letter) last.songs.push(song);
+    else groups.push({ letter, songs: [song] });
+  }
+  return groups;
 }
 
 const songKey = (artist: string, title: string) => `${normalizeArtist(artist)}|${normalizeTitle(title)}`;
