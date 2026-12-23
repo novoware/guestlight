@@ -5,6 +5,7 @@ import type { Room, Song } from '../../core/model';
 import { normalizeArtist } from '../../core/library';
 import { createFakePlayer } from '../../adapters/fake-player';
 import { createStaticLibrary } from '../../adapters/static-library';
+import type { LibraryStore } from '../../ports/LibraryStore';
 import { createFakeAuth } from '../../test/fakeAuth';
 import { createMemoryRoomSync, type MemoryRoomSync } from '../../test/memoryRoom';
 import { resetStores } from '../hooks/stores';
@@ -38,6 +39,7 @@ interface Options {
   path?: string;
   keepStorage?: boolean;
   songs?: Song[];
+  library?: LibraryStore;
 }
 
 function setup(options: Options = {}) {
@@ -50,10 +52,12 @@ function setup(options: Options = {}) {
     room = options.room ? options.room(room) : room;
     sync.set(room);
   }
+  const library = options.library ?? createStaticLibrary({ version: 1, songs: options.songs ?? SONGS, lists: [] }, Date.now);
+  const loads = vi.spyOn(library, 'load');
   const ports = {
     auth,
     sync,
-    library: createStaticLibrary({ version: 1, songs: options.songs ?? SONGS, lists: [] }, Date.now),
+    library,
     createPlayer: () => createFakePlayer(),
   };
   render(
@@ -65,7 +69,7 @@ function setup(options: Options = {}) {
       </MemoryRouter>
     </PortsProvider>,
   );
-  return { auth, sync };
+  return { auth, sync, loads };
 }
 
 async function join(name = 'Leo') {
@@ -209,6 +213,88 @@ describe('waiting for the host', () => {
     act(() => sync.set({ ...sync.get('BCDF')!, started: true, rev: sync.get('BCDF')!.rev + 1 }));
     await flush();
     expect(screen.queryByText(/waiting for the host/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('loading the library', () => {
+  // A library belongs to a host, and the phone learns whose from the room it is in.
+  it("loads the room's host's library, once, and shows its songs", async () => {
+    const { loads } = setup();
+    await join();
+    expect(loads).toHaveBeenCalledTimes(1);
+    expect(loads).toHaveBeenCalledWith('host');
+    expect(screen.getByText('Halo')).toBeInTheDocument();
+  });
+
+  it('does not load a library when there is no such room', async () => {
+    const { loads } = setup({ noRoom: true });
+    await flush();
+    expect(loads).not.toHaveBeenCalled();
+  });
+});
+
+// The host adds songs in Studio while a party is on; guests tap Refresh songs to get them.
+describe('refreshing the song list', () => {
+  const MORE = [...SONGS, song('vidNew', 'Brand New Song', 'New Singer')];
+  const snapshot = (songs: Song[], version: number) => ({ version, songs, lists: [] });
+  const openMe = async () => {
+    await join();
+    fireEvent.click(screen.getByRole('tab', { name: 'Me' }));
+  };
+  const tapRefresh = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh songs' }));
+    await flush();
+  };
+
+  it('brings in songs the host added, and says how many', async () => {
+    const library: LibraryStore = { load: vi.fn().mockResolvedValueOnce(snapshot(SONGS, 1)).mockResolvedValueOnce(snapshot(MORE, 2)) };
+    setup({ library });
+    await openMe();
+    await tapRefresh();
+    expect(screen.getByTestId('refresh-status')).toHaveTextContent('1 song added');
+    fireEvent.click(screen.getByRole('tab', { name: 'Find' }));
+    expect(screen.getByText('Brand New Song')).toBeInTheDocument();
+  });
+
+  it('says when songs were taken away too', async () => {
+    const library: LibraryStore = { load: vi.fn().mockResolvedValueOnce(snapshot(MORE, 2)).mockResolvedValueOnce(snapshot(SONGS.slice(0, 2), 3)) };
+    setup({ library });
+    await openMe();
+    await tapRefresh();
+    expect(screen.getByTestId('refresh-status')).toHaveTextContent('2 songs removed');
+  });
+
+  it('says so when nothing changed', async () => {
+    const library: LibraryStore = { load: vi.fn().mockResolvedValue(snapshot(SONGS, 1)) };
+    setup({ library });
+    await openMe();
+    await tapRefresh();
+    expect(screen.getByTestId('refresh-status')).toHaveTextContent('up to date');
+  });
+
+  it('keeps the songs it has, and says so, when it cannot reach the library', async () => {
+    const library: LibraryStore = { load: vi.fn().mockResolvedValueOnce(snapshot(SONGS, 1)).mockRejectedValueOnce(new Error('offline')) };
+    setup({ library });
+    await openMe();
+    await tapRefresh();
+    expect(screen.getByTestId('refresh-status')).toHaveTextContent("Couldn't refresh");
+    fireEvent.click(screen.getByRole('tab', { name: 'Find' }));
+    expect(screen.getByText('Halo')).toBeInTheDocument(); // the list did not go empty
+  });
+
+  it('shows Refreshing while it works and the songs stay on screen', async () => {
+    let finish: (value: ReturnType<typeof snapshot>) => void = () => {};
+    const slow = new Promise<ReturnType<typeof snapshot>>((resolve) => (finish = resolve));
+    const library: LibraryStore = { load: vi.fn().mockResolvedValueOnce(snapshot(SONGS, 1)).mockReturnValueOnce(slow) };
+    setup({ library });
+    await openMe();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh songs' }));
+    await flush();
+    expect(screen.getByTestId('refresh-status')).toHaveTextContent('Refreshing');
+    expect(screen.getByRole('button', { name: 'Refresh songs' })).toBeDisabled(); // no double taps
+    finish(snapshot(MORE, 2));
+    await flush();
+    expect(screen.getByTestId('refresh-status')).toHaveTextContent('1 song added');
   });
 });
 

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { MAX_CHUNKS, packLibrary, SONGS_PER_CHUNK, unpackLibrary } from './libraryChunks';
+import { MAX_CHUNKS, packLibrary, SONGS_PER_CHUNK, stableJson, unpackLibrary } from './libraryChunks';
 import type { Song, SongList } from './model';
 
 function songs(n: number): Song[] {
@@ -81,5 +81,15 @@ describe('unpackLibrary', () => {
     const { index } = packLibrary([], [], 1);
     expect(unpackLibrary({ ...index, chunkCount: MAX_CHUNKS + 1 }, [])).toEqual({ ok: false, error: 'bad-index' });
     expect(unpackLibrary({ ...index, chunkCount: -1 }, [])).toEqual({ ok: false, error: 'bad-index' });
+  });
+});
+
+describe('stableJson', () => {
+  it('is the same whatever order the keys were written in, at any depth', () => {
+    expect(stableJson({ b: 1, a: { d: [{ y: 1, x: 2 }], c: 3 } })).toBe(stableJson({ a: { c: 3, d: [{ x: 2, y: 1 }] }, b: 1 }));
+  });
+  it('still tells different data apart, and keeps array order', () => {
+    expect(stableJson({ a: [1, 2] })).not.toBe(stableJson({ a: [2, 1] }));
+    expect(stableJson({ a: 1 })).not.toBe(stableJson({ a: 2 }));
   });
 });

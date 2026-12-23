@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { sameLibrary, type EditResult, type LibraryData } from '../../core/libraryEdit';
+import { LibraryChangedError, type StoredLibrary } from '../../ports/LibraryWriter';
+import { describeEdit } from './messages';
+import { useStudioPorts } from './studioPorts';
+
+export interface Notice {
+  kind: 'ok' | 'error';
+  text: string;
+  reload?: boolean; // offer to read the library again
+}
+
+// The host's working copy of their library: what is published (base) and what they are editing
+// (draft). Edits change only the draft; Publish writes it as the next version.
+export function useWorkshop(uid: string) {
+  const { writer } = useStudioPorts();
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [base, setBase] = useState<StoredLibrary | null>(null);
+  const [draft, setDraftState] = useState<LibraryData | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const draftRef = useRef<LibraryData | null>(null);
+
+  const setDraft = useCallback((library: LibraryData) => {
+    draftRef.current = library;
+    setDraftState(library);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    writer.read(uid).then(
+      (stored) => {
+        if (cancelled) return;
+        setBase(stored);
+        setDraft({ songs: stored.songs, lists: stored.lists });
+        setNotice(null);
+        setStatus('ready');
+      },
+      () => !cancelled && setStatus('error'),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [writer, uid, attempt, setDraft]);
+
+  const changed = base !== null && draft !== null && !sameLibrary({ songs: base.songs, lists: base.lists }, draft);
+
+  // Runs an edit on the draft. Gives back why it was refused, or null when it went through.
+  const apply = useCallback(
+    (edit: (library: LibraryData) => EditResult | { ok: false; error: 'duplicate' }): string | null => {
+      const result = edit(draftRef.current!);
+      if (!result.ok) return describeEdit(result.error);
+      setDraft(result.library);
+      setNotice(null);
+      return null;
+    },
+    [setDraft],
+  );
+
+  const publish = async () => {
+    if (!base || !draftRef.current || publishing) return;
+    const sending = draftRef.current;
+    setPublishing(true);
+    try {
+      const { version } = await writer.publish(uid, sending, base.version);
+      setBase({ version, songs: sending.songs, lists: sending.lists });
+      setNotice({ kind: 'ok', text: `Published as version ${version}. Guests already in a party can tap Refresh songs in Me to get it.` });
+    } catch (e) {
+      if (e instanceof LibraryChangedError) {
+        setNotice({
+          kind: 'error',
+          text: 'The library was changed somewhere else since you opened it, so your edits cannot be published over it. Reload to see the newer version (your edits here will be lost).',
+          reload: true,
+        });
+      } else if ((e as { code?: string } | null)?.code === 'permission-denied') {
+        setNotice({ kind: 'error', text: 'This Google account is not on the list of hosts, so it cannot publish. Ask the owner to add you.' });
+      } else {
+        setNotice({ kind: 'error', text: 'Could not publish. Check your connection and try again. Your changes are still here.' });
+      }
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const discard = () => {
+    if (base) setDraft({ songs: base.songs, lists: base.lists });
+    setNotice(null);
+  };
+
+  return {
+    status, base, draft, changed, publishing, notice,
+    apply, setDraft, publish, discard,
+    reload: () => setAttempt((n) => n + 1),
+  };
+}
+
+export type Workshop = ReturnType<typeof useWorkshop>;

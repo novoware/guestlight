@@ -50,22 +50,47 @@ interface LibraryState {
   lists: SongList[];
   byId: ReadonlyMap<string, Song>;
   status: 'idle' | 'loading' | 'ready' | 'error';
+  hostUid: string | null; // whose library this is (or is being loaded)
 }
-const initialLibrary: LibraryState = { songs: [], lists: [], byId: new Map(), status: 'idle' };
+const initialLibrary: LibraryState = { songs: [], lists: [], byId: new Map(), status: 'idle', hostUid: null };
 export const useLibraryStore = create<LibraryState>()(() => initialLibrary);
 
+const show = (snapshot: { songs: Song[]; lists: SongList[] }): Partial<LibraryState> => ({
+  songs: snapshot.songs,
+  lists: snapshot.lists,
+  byId: new Map(snapshot.songs.map((s) => [s.id, s])),
+  status: 'ready',
+});
+
+// Loads a host's library. Does nothing if that host's library is already loaded or loading, so a
+// screen that re-renders (the room store empties and refills while sign-in settles) does not
+// read it twice. refreshLibrary is the way to load it again.
 export async function loadLibrary(store: LibraryStore, hostUid: string): Promise<void> {
-  useLibraryStore.setState({ status: 'loading' });
+  const now = useLibraryStore.getState();
+  if (now.hostUid === hostUid && (now.status === 'loading' || now.status === 'ready')) return;
+  useLibraryStore.setState({ status: 'loading', hostUid });
   try {
-    const snapshot = await store.load(hostUid);
-    useLibraryStore.setState({
-      songs: snapshot.songs,
-      lists: snapshot.lists,
-      byId: new Map(snapshot.songs.map((s) => [s.id, s])),
-      status: 'ready',
-    });
+    useLibraryStore.setState(show(await store.load(hostUid)));
   } catch {
     useLibraryStore.setState({ status: 'error' });
+  }
+}
+
+export type RefreshOutcome = { ok: true; added: number; removed: number } | { ok: false };
+
+// Loads the library again, for a guest who taps Refresh songs. The songs already on screen stay
+// until the new ones arrive, and stay if they cannot be fetched.
+export async function refreshLibrary(store: LibraryStore, hostUid: string): Promise<RefreshOutcome> {
+  try {
+    const snapshot = await store.load(hostUid);
+    const before = useLibraryStore.getState().byId;
+    const after = new Set(snapshot.songs.map((s) => s.id));
+    const added = snapshot.songs.filter((s) => !before.has(s.id)).length;
+    const removed = [...before.keys()].filter((id) => !after.has(id)).length;
+    useLibraryStore.setState({ ...show(snapshot), hostUid });
+    return { ok: true, added, removed };
+  } catch {
+    return { ok: false };
   }
 }
 
