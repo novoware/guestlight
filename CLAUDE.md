@@ -19,7 +19,7 @@ The full design is in `docs/architecture.md`. Read it before starting any phase,
 ```text
 src/
   core/       pure domain logic: model, rotation, commands, library, matching, link parsing
-  ports/      interfaces: RoomSync, LibraryStore, Player, YouTubeData, Curator, Backup
+  ports/      interfaces: RoomSync, LibraryStore, LibraryWriter, Player, YouTubeData, LinkLookup, GuestPicks, LocalSettings, Curator, Backup
   adapters/   implementations of the ports (Firestore, IFrame API, Data API, Gemini, Chrome AI, Drive)
   ui/         React: stage/, remote/, studio/ (one lazy chunk each), hooks/
 firestore.rules
