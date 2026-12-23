@@ -259,7 +259,7 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
                 </p>
               </>
             ) : (
-              <p className="fs-singer">Add a song from your phone</p>
+              <p className="fs-singer">Add a song now</p>
             )}
             <h2 className="fs-heading">Up next</h2>
             {upNext.length === 0 ? (
