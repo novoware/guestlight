@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakePlayer } from './adapters/fake-player';
 import { createStaticLibrary } from './adapters/static-library';
+import { createMemoryLibraryWriter } from './test/memoryLibrary';
 import { App } from './App';
 import { createFakeAuth } from './test/fakeAuth';
 import { createMemoryRoomSync } from './test/memoryRoom';
@@ -24,7 +25,10 @@ function renderAt(path: string) {
   };
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App ports={ports} />
+      <App
+        ports={ports}
+        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, loadStarter: async () => '{}' }}
+      />
     </MemoryRouter>,
   );
 }

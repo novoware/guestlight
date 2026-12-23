@@ -3,6 +3,7 @@ import { Link, Route, Routes, useNavigate } from 'react-router-dom';
 import { normalizeRoomCode } from './core/roomCode';
 import { Wordmark } from './ui/Brand';
 import { PortsProvider, type Ports } from './ui/ports';
+import { StudioPortsProvider, type StudioPorts } from './ui/studio/studioPorts';
 
 // One lazy chunk per screen, so Stage and Remote never download Studio code.
 const Stage = lazy(() => import('./ui/stage/Stage'));
@@ -73,14 +74,37 @@ function WithPorts({ ports, children }: { ports?: Ports; children: ReactNode }) 
   return <PortsProvider ports={loaded}>{children}</PortsProvider>;
 }
 
-export function App({ ports }: { ports?: Ports } = {}) {
+// The same for Studio, which has its own ports so its code is built only on /studio.
+function WithStudioPorts({ ports, children }: { ports?: StudioPorts; children: ReactNode }) {
+  const [loaded, setLoaded] = useState<StudioPorts | null>(ports ?? null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (loaded) return;
+    let cancelled = false;
+    void import('./composition-studio')
+      .then((m) => {
+        if (!cancelled) setLoaded(m.getStudioPorts());
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not start Studio');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded]);
+  if (error) return <main className="screen"><p role="alert">{error}</p></main>;
+  if (!loaded) return <main className="screen">Loading…</main>;
+  return <StudioPortsProvider ports={loaded}>{children}</StudioPortsProvider>;
+}
+
+export function App({ ports, studioPorts }: { ports?: Ports; studioPorts?: StudioPorts } = {}) {
   return (
     <Suspense fallback={<main className="screen">Loading…</main>}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/stage" element={<WithPorts ports={ports}><Stage /></WithPorts>} />
         <Route path="/r/:code" element={<WithPorts ports={ports}><Remote /></WithPorts>} />
-        <Route path="/studio" element={<Studio />} />
+        <Route path="/studio" element={<WithStudioPorts ports={studioPorts}><Studio /></WithStudioPorts>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

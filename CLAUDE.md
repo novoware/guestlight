@@ -27,7 +27,7 @@ docs/architecture.md
 .github/workflows/  ci.yml, deploy.yml, prune.yml, refresh.yml
 ```
 
-Routes: `/stage`, `/r/:code`, `/studio`.
+Routes: `/stage`, `/r/:code`, `/studio`. Studio has its own ports and composition root (`src/composition-studio.ts`), loaded only on `/studio`.
 
 ## Rules for this codebase
 

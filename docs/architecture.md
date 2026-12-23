@@ -137,6 +137,21 @@ Studio is where the host builds the library. Every path ends in a review step: n
 - **Import and export.** CSV or JSON in and out, for spreadsheets or moving between hosts.
 - **Health check.** When Stage hits an unplayable video during a party it marks the song `broken`. Studio shows broken songs and the AI curator offers replacements.
 
+### What Studio does today (Phase 5b-1)
+
+Studio is at `/studio`. The host signs in with Google, and the library is theirs: Studio reads `libraries/{uid}` exactly as stored (including songs past the 30-day limit, so they can be refreshed) and works on a draft copy. Nothing reaches guests until **Publish**.
+
+- **Songs:** search (including broken songs), filter live or broken, edit one song's tags, bulk-edit a selection (language, add or remove a genre, voice, live or broken, add to a list, delete), merge spellings of a singer, and a report of possible duplicates.
+- **Lists:** create, rename, delete, add songs by searching, reorder with up and down, remove.
+- **Import and export:** JSON is the whole library (backup, moving between hosts, the first import of the 30 starter songs, which Studio offers while the library is empty). CSV is for retagging in a spreadsheet: it changes songs already in the library, matched by id, and **never adds songs**, because a spreadsheet cannot vouch for a YouTube video. A bad row is reported by position and skipped, and the good rows still go through. JSON import can merge into the library (new songs only) or replace it after a confirmation.
+- **Tags:** free text underneath, nudged to one spelling per tag from a built-in list plus whatever the library already uses. There is no stored vocabulary yet.
+- **Publishing:** one transaction writes the next version, rewrites only the chunks whose content changed, and deletes chunks a smaller library no longer needs. It refuses (`LibraryChangedError`) if another tab or device published since the draft was read, so two Studio windows cannot overwrite each other. The browser warns before closing a tab with unpublished changes.
+- **Reaching guests:** a phone that has already joined keeps the songs it loaded. A guest taps **Refresh songs** in Me to get a newer version (1 read when nothing changed; the songs on screen stay while it works). Anyone who reloads or joins later gets the new library on their own. There is no automatic push to open phones.
+
+Studio has its own small set of ports (`src/ui/studio/studioPorts.tsx`: auth, the library writer, ids, downloads, the starter file), wired in `src/composition-studio.ts`, which loads only when `/studio` opens. The code that writes libraries is therefore never in the Stage or Remote bundles.
+
+Add by link, the preview player and the broken-song list are Phase 5b-2.
+
 ## AI curator
 
 The AI curator is an assistant inside Studio that turns a plain request into approved library entries. It proposes; the host decides. It never invents YouTube links: every video ID comes from a YouTube API response and is checked before it is shown.
