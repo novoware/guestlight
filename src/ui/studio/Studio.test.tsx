@@ -4,6 +4,10 @@ import type { LibraryData } from '../../core/libraryEdit';
 import { libraryToJson, songsToCsv } from '../../core/libraryTransfer';
 import type { Song } from '../../core/model';
 import { createFakeAuth } from '../../test/fakeAuth';
+import type { YouTubeVideo } from '../../core/youtubeVideo';
+import { createFakePlayer } from '../../adapters/fake-player';
+import { YouTubeError } from '../../ports/YouTubeData';
+import { createFakeYouTube, createMemorySettings } from '../../test/fakeYouTube';
 import { createMemoryLibraryWriter } from '../../test/memoryLibrary';
 import { resetStores } from '../hooks/stores';
 import Studio from './Studio';
@@ -32,18 +36,30 @@ const library = (): LibraryData => ({
   lists: [{ id: 'l1', name: 'Favorites', songIds: [A, C] }],
 });
 
-function setup(options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string } = {}) {
+function setup(
+  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; key?: string; settings?: Record<string, string> } = {},
+) {
   resetStores();
   const auth = createFakeAuth(options.user === undefined ? { uid: 'host', isHost: true } : options.user);
   const writer = createMemoryLibraryWriter(options.library ?? library());
   let n = 0;
   const download = vi.fn();
+  const youtube = createFakeYouTube(options.videos ?? []);
+  const settings = createMemorySettings(options.settings ?? (options.key ? { youtubeKey: options.key } : {}));
+  const player = createFakePlayer();
+  const keysUsed: string[] = [];
   const ports: StudioPorts = {
     auth,
     writer,
     newId: () => `new${++n}`,
     now: () => NOW,
     download,
+    settings,
+    youtube: (apiKey) => {
+      keysUsed.push(apiKey);
+      return youtube;
+    },
+    createPlayer: () => player,
     loadStarter: async () => options.starter ?? libraryToJson({ songs: [song(D, 'Starter Song', 'Starter Singer')], lists: [] }),
   };
   render(
@@ -51,13 +67,18 @@ function setup(options: { user?: { uid: string; isHost: boolean } | null; librar
       <Studio />
     </StudioPortsProvider>,
   );
-  return { auth, writer, download };
+  return { auth, writer, download, youtube, settings, player, keysUsed };
 }
 
 afterEach(cleanup);
 
-const titles = () => screen.queryAllByRole('listitem').map((li) => within(li).queryByRole('heading')?.textContent ?? '').filter(Boolean);
+// The songs in the main list (the broken-songs section repeats broken ones, so it is left out).
+const titles = () =>
+  [...document.querySelectorAll('.studio-songs > li')].map((li) => within(li as HTMLElement).queryByRole('heading')?.textContent ?? '').filter(Boolean);
 const rowOf = (title: string) => screen.getByRole('checkbox', { name: `Select ${title}` });
+// The genres chosen in an open song form, as the chips show them.
+const chips = () => within(screen.getByRole('group', { name: 'Genres' })).queryAllByRole('listitem').map((li) => li.textContent!.replace('×', ''));
+const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const status = () => screen.getByTestId('publish-status').textContent;
 const goTo = (tab: string) => fireEvent.click(screen.getByRole('tab', { name: tab }));
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -98,7 +119,7 @@ describe('getting in', () => {
     const writer = createMemoryLibraryWriter(library());
     const read = vi.spyOn(writer, 'read').mockRejectedValueOnce(new Error('offline'));
     render(
-      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), loadStarter: async () => '{}' }}>
+      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}>
         <Studio />
       </StudioPortsProvider>,
     );
@@ -143,10 +164,15 @@ describe('editing one song', () => {
     await screen.findByRole('heading', { name: 'Alpha' });
     click('Edit Alpha');
     type('Title', 'Alpha Remastered');
-    type('Genres', 'Rock, Disco');
-    type('Voice', 'duet');
+    click('Remove genre Pop');
+    pick('Add a genre', 'Rock');
+    pick('Add a genre', '__new__');
+    type('New genre', 'disco');
+    click('Add genre');
+    pick('Voice', 'duet');
     click('Save');
     expect(await screen.findByRole('heading', { name: 'Alpha Remastered' })).toBeInTheDocument();
+    expect(screen.getByText(/The Beatles · English · Rock, Disco/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Alpha Remastered' })).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Edit song' })).not.toBeInTheDocument();
     expect(status()).toMatch(/unpublished changes/);
@@ -163,13 +189,30 @@ describe('editing one song', () => {
     expect(status()).toMatch(/Everything is published/);
   });
 
-  it('does not accept a decade that is not like 1980s', async () => {
-    setup();
+  it('picks the decade from a list, and keeps one the song already has', async () => {
+    const lib = library();
+    lib.songs[0] = { ...lib.songs[0]!, decade: '1930s' };
+    setup({ library: lib });
     await screen.findByRole('heading', { name: 'Alpha' });
     click('Edit Alpha');
-    type('Decade', 'eighties');
+    expect(screen.getByLabelText('Decade')).toHaveValue('1930s');
+    pick('Decade', '1980s');
     click('Save');
-    expect(screen.getByRole('alert')).toHaveTextContent(/1980s/);
+    click('Edit Alpha');
+    expect(screen.getByLabelText('Decade')).toHaveValue('1980s');
+  });
+
+  it('offers every country, language and genre the library already uses as drop-downs', async () => {
+    setup();
+    await screen.findByRole('heading', { name: 'Alpha' });
+    click('Edit Charlie');
+    const options = (label: string) => [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.value);
+    expect(options('Country')).toContain('United Kingdom');
+    expect(options('Country')).toContain('Taiwan');
+    expect(options('Language')).toEqual(expect.arrayContaining(['English', 'Tagalog']));
+    expect(options('Add a genre')).toContain('Rock'); // used by Bravo
+    expect(options('Add a genre')).not.toContain('Pop'); // already on Charlie
+    expect(chips()).toEqual(['Pop']);
   });
 
   it('closes the form on Cancel without changing anything', async () => {
@@ -193,10 +236,10 @@ describe('editing many songs', () => {
     type('Genre to add', 'Disco');
     click('Add genre');
     click('Edit Alpha');
-    expect(screen.getByLabelText('Genres')).toHaveValue('Pop, Disco');
+    expect(chips()).toEqual(['Pop', 'Disco']);
     click('Cancel');
     click('Edit Bravo');
-    expect(screen.getByLabelText('Genres')).toHaveValue('Rock'); // not selected, not touched
+    expect(chips()).toEqual(['Rock']); // not selected, not touched
   });
 
   it('marks songs broken and live again', async () => {
@@ -456,5 +499,410 @@ describe('import and export', () => {
     expect(titles()).toEqual(['Starter Song']);
     goTo('Import / Export');
     expect(screen.queryByRole('button', { name: 'Add the starter songs' })).not.toBeInTheDocument();
+  });
+});
+
+// ---- YouTube tools (Phase 5b-2) -------------------------------------------------------
+
+const KEY = 'secret-test-key';
+const video = (id: string, over: Partial<YouTubeVideo> = {}): YouTubeVideo => ({
+  id, title: 'Queen - Somebody To Love (Karaoke Version)', channel: 'Sing King', durationSec: 295,
+  embeddable: true, ageRestricted: false, isPublic: true, isLive: false, ...over,
+});
+const V1 = 'Q1w2E3r4T5y';
+const V2 = 'Z9x8C7v6B5n';
+const V3 = 'M1n2B3v4C5x';
+const linkTo = (id: string) => `https://youtu.be/${id}`;
+const lookUp = async (id: string) => {
+  type('YouTube link', linkTo(id));
+  click('Look up');
+  await flush();
+};
+
+describe('the YouTube key', () => {
+  it('asks for a key on the Add songs tab when none is saved', async () => {
+    setup();
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Add songs');
+    expect(await screen.findByText(/add your YouTube API key on the Settings tab/i)).toBeInTheDocument();
+  });
+
+  it('checks a typed key with YouTube, keeps it in this browser, and never shows it again', async () => {
+    const { settings, keysUsed, youtube } = setup({ videos: [video('dQw4w9WgXcQ')] });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Settings');
+    expect(await screen.findByTestId('key-status')).toHaveTextContent('No key is saved');
+    type('Paste your key', KEY);
+    click('Save key');
+    await waitFor(() => expect(screen.getByTestId('key-status')).toHaveTextContent('A key is saved in this browser.'));
+    expect(keysUsed).toContain(KEY);
+    expect(youtube.asked.videos).toHaveLength(1);
+    expect(settings.values.get('youtubeKey')).toBe(KEY);
+    expect(document.body.textContent).not.toContain(KEY);
+    expect((screen.getByLabelText('Replace the key') as HTMLInputElement).value).toBe('');
+  });
+
+  it('does not keep a key that YouTube refuses, and says why', async () => {
+    const { settings, youtube } = setup();
+    youtube.failWith(new YouTubeError('bad-key', 'YouTube does not accept this key. Check that it was copied whole.'));
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Settings');
+    await screen.findByTestId('key-status');
+    type('Paste your key', 'wrong');
+    click('Save key');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/does not accept this key/);
+    expect(settings.values.has('youtubeKey')).toBe(false);
+  });
+
+  it('keeps a key when only today\'s allowance is used up, because the key itself is real', async () => {
+    const { settings, youtube } = setup();
+    youtube.failWith(new YouTubeError('quota', 'used up'));
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Settings');
+    await screen.findByTestId('key-status');
+    type('Paste your key', KEY);
+    click('Save key');
+    await waitFor(() => expect(settings.values.get('youtubeKey')).toBe(KEY));
+  });
+
+  it('removes the key from this browser', async () => {
+    const { settings } = setup({ key: KEY });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Settings');
+    expect(await screen.findByTestId('key-status')).toHaveTextContent('A key is saved');
+    click('Remove key');
+    await waitFor(() => expect(screen.getByTestId('key-status')).toHaveTextContent('No key is saved'));
+    expect(settings.values.has('youtubeKey')).toBe(false);
+  });
+
+  it('shows how many searches were used today', async () => {
+    setup({ key: KEY, settings: { youtubeKey: KEY, searchUsage: JSON.stringify({ day: Math.floor((NOW - 8 * 3_600_000) / 86_400_000), used: 7 }) } });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Settings');
+    expect(await screen.findByTestId('search-count')).toHaveTextContent('7 of 100 used');
+  });
+});
+
+describe('adding a song by link', () => {
+  const open = async (options: Parameters<typeof setup>[0] = {}) => {
+    const made = setup({ key: KEY, ...options });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Add songs');
+    await screen.findByLabelText('YouTube link');
+    return made;
+  };
+
+  it('looks the video up, fills in a first guess, and adds it to the draft', async () => {
+    const { writer } = await open({ videos: [video(V1)] });
+    await lookUp(V1);
+    expect(await screen.findByRole('heading', { name: 'Queen - Somebody To Love (Karaoke Version)' })).toBeInTheDocument();
+    expect(screen.getByText(/Sing King · 4:55/)).toBeInTheDocument();
+
+    click(/^Add Queen - Somebody/);
+    expect(screen.getByLabelText('Title')).toHaveValue('Somebody To Love');
+    expect(screen.getByLabelText('Singer')).toHaveValue('Queen'); // Queen is already in the library, so it is selected
+    expect(screen.getByLabelText('Language')).toHaveValue('English');
+    expect(screen.getByLabelText('Country')).toHaveValue('United Kingdom'); // brought along from Queen's other song
+    pick('Add a genre', 'Rock');
+    pick('Add a genre', '__new__');
+    type('New genre', 'classic');
+    click('Add genre');
+    click('Add to library');
+
+    expect(screen.getByTestId('add-status')).toHaveTextContent('Added “Somebody To Love”');
+    expect(status()).toBe('You have unpublished changes.');
+    goTo('Songs');
+    expect(titles()).toContain('Somebody To Love');
+    click('Publish');
+    await waitFor(() => expect(writer.publishes).toHaveLength(1));
+    const added = writer.stored().songs.find((s) => s.id === V1)!;
+    expect(added).toMatchObject({ title: 'Somebody To Love', artist: 'Queen', language: 'English', genres: ['Rock', 'classic'], country: 'United Kingdom', vocal: 'group', addedBy: 'host', status: 'live', durationSec: 295, channel: 'Sing King', refreshedAt: NOW });
+  });
+
+  it('has the same fields as editing a song', async () => {
+    await open({ videos: [video(V1)] });
+    await lookUp(V1);
+    click(/^Add Queen - Somebody/);
+    const form = within(screen.getByRole('form', { name: /^Add Queen/ }));
+    for (const label of ['Title', 'Singer', 'Language', 'Country', 'Decade', 'Voice', 'Add a genre']) {
+      expect(form.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(form.getByRole('group', { name: 'Genres' })).toBeInTheDocument();
+  });
+
+  it('lets any singer already in the library be picked, and a new one be typed', async () => {
+    const { writer } = await open({ videos: [video(V1, { title: 'Somebody To Love Karaoke' })] });
+    await lookUp(V1);
+    click(/^Add Somebody/);
+    expect(screen.getByLabelText('Singer')).toHaveValue(''); // the title names no singer
+    const singers = [...(screen.getByLabelText('Singer') as HTMLSelectElement).options].map((o) => o.value);
+    expect(singers).toEqual(expect.arrayContaining(['Queen', 'The Beatles']));
+    expect(singers.filter((s) => s === 'Beatles')).toHaveLength(0); // one entry per singer, not per spelling
+
+    pick('Singer', '__new__');
+    type('New singer name', 'Abba');
+    pick('Language', '__new__');
+    type('New language', 'Swedish');
+    pick('Decade', '1970s');
+    pick('Voice', 'group');
+    click('Add to library');
+    click('Publish');
+    await waitFor(() => expect(writer.publishes).toHaveLength(1));
+    expect(writer.stored().songs.find((s) => s.id === V1)).toMatchObject({ artist: 'Abba', language: 'Swedish', decade: '1970s', vocal: 'group' });
+  });
+
+  it('brings a picked singer\'s country along', async () => {
+    await open({ videos: [video(V1, { title: 'Somebody To Love Karaoke' })] });
+    await lookUp(V1);
+    click(/^Add Somebody/);
+    expect(screen.getByLabelText('Country')).toHaveValue('');
+    expect(screen.getByLabelText('Voice')).toHaveValue('');
+    pick('Singer', 'Queen');
+    expect(screen.getByLabelText('Country')).toHaveValue('United Kingdom');
+    expect(screen.getByLabelText('Voice')).toHaveValue('group'); // Queen's other song is a group song
+  });
+
+  it('keeps a country or voice the host already chose when a singer is picked', async () => {
+    await open({ videos: [video(V1, { title: 'Somebody To Love Karaoke' })] });
+    await lookUp(V1);
+    click(/^Add Somebody/);
+    pick('Voice', 'duet');
+    pick('Singer', 'Queen');
+    expect(screen.getByLabelText('Voice')).toHaveValue('duet');
+  });
+
+  it('fills in the voice for a singer already in the library when the video names them', async () => {
+    await open({ videos: [video(V1)] });
+    await lookUp(V1);
+    click(/^Add Queen - Somebody/);
+    expect(screen.getByLabelText('Voice')).toHaveValue('group');
+  });
+
+  it('will not add a song with no singer chosen', async () => {
+    await open({ videos: [video(V1, { title: 'Somebody To Love Karaoke' })] });
+    await lookUp(V1);
+    click(/^Add Somebody/);
+    click('Add to library');
+    expect(screen.getByRole('alert')).toHaveTextContent(/singer/i);
+  });
+
+  it('explains a link that is not a video, without asking YouTube', async () => {
+    const { youtube } = await open();
+    type('YouTube link', 'https://www.youtube.com/playlist?list=PL12345');
+    click('Look up');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not a single video/);
+    type('YouTube link', 'https://example.com/watch?v=Q1w2E3r4T5y');
+    click('Look up');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not from YouTube/);
+    expect(youtube.asked.videos).toHaveLength(0);
+  });
+
+  it('says so when YouTube has no such video', async () => {
+    await open({ videos: [] });
+    await lookUp(V1);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no video with that link/);
+  });
+
+  it.each([
+    ['cannot be embedded', { embeddable: false }, /does not allow this video to play outside YouTube/],
+    ['is age-restricted', { ageRestricted: true }, /age-restricted/],
+    ['is too long', { durationSec: 4_000 }, /too long/],
+    ['is a live stream', { isLive: true }, /live stream/],
+  ])('refuses a video that %s, and cannot be added', async (_why, over, message) => {
+    await open({ videos: [video(V1, over)] });
+    await lookUp(V1);
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('button', { name: /^Add Queen/ })).toBeDisabled();
+  });
+
+  it('warns when the title does not say karaoke', async () => {
+    await open({ videos: [video(V1, { title: 'Queen - Somebody To Love (Official Video)' })] });
+    await lookUp(V1);
+    expect(await screen.findByText(/may not be a karaoke version/)).toBeInTheDocument();
+  });
+
+  it('does not warn about a karaoke version', async () => {
+    await open({ videos: [video(V1)] });
+    await lookUp(V1);
+    await screen.findByRole('heading', { name: /Somebody To Love/ });
+    expect(screen.queryByText(/may not be a karaoke version/)).not.toBeInTheDocument();
+  });
+
+  it('shows a video that is already in the library and will not add it again', async () => {
+    await open({ videos: [video(A, { title: 'The Beatles - Alpha (Karaoke)' })] });
+    await lookUp(A);
+    expect(await screen.findByText(/Already in your library as Alpha by The Beatles/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Add The Beatles/ })).toBeDisabled();
+  });
+
+  it('spots the same song under another video', async () => {
+    await open({ videos: [video(V1, { title: 'Queen - Charlie (Karaoke Version)' })] });
+    await lookUp(V1);
+    expect(await screen.findByText(/Already in your library as Charlie by Queen/)).toBeInTheDocument();
+  });
+
+  it('plays a preview in the one preview player, reusing it for the next video', async () => {
+    const { player } = await open({ videos: [video(V1), video(V2, { title: 'Abba - Waterloo (Karaoke)' })] });
+    expect(document.querySelector('.preview')).not.toBeVisible();
+    await lookUp(V1);
+    click(/^Preview Queen/);
+    await flush();
+    expect(player.loads.map((l) => l.videoId)).toEqual([V1]);
+    expect(screen.getByRole('region', { name: 'Preview' })).toBeVisible();
+    await lookUp(V2);
+    click(/^Preview Abba/);
+    await flush();
+    expect(player.loads.map((l) => l.videoId)).toEqual([V1, V2]);
+    click('Close preview');
+    expect(player.state).toBe('paused');
+    expect(document.querySelector('.preview')).not.toBeVisible();
+  });
+
+  it('shows what YouTube said when the lookup fails', async () => {
+    const { youtube } = await open({ videos: [video(V1)] });
+    youtube.failWith(new YouTubeError('quota', 'YouTube says today\'s allowance for this key is used up.'));
+    await lookUp(V1);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/allowance for this key is used up/);
+  });
+
+  it('does not put the key anywhere on the page', async () => {
+    await open({ videos: [video(V1)] });
+    await lookUp(V1);
+    await screen.findByRole('heading', { name: /Somebody To Love/ });
+    expect(document.body.innerHTML).not.toContain(KEY);
+  });
+});
+
+describe('searching YouTube', () => {
+  const open = async (options: Parameters<typeof setup>[0] = {}) => {
+    const made = setup({ key: KEY, ...options });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Add songs');
+    await screen.findByLabelText('Search YouTube');
+    return made;
+  };
+  const search = async (text: string) => {
+    type('Search YouTube', text);
+    click('Search');
+    await flush();
+  };
+
+  it('lists the results with their length and channel, and counts the search', async () => {
+    const { youtube, settings } = await open({ videos: [video(V1), video(V2, { title: 'Abba - Waterloo (Karaoke)', channel: 'KaraFun' })] });
+    expect(screen.getByTestId('searches-left')).toHaveTextContent('100 of 100 searches left today.');
+    await search('queen karaoke');
+    expect(youtube.asked.searches).toEqual(['queen karaoke']);
+    expect(await screen.findByRole('heading', { name: 'Abba - Waterloo (Karaoke)' })).toBeInTheDocument();
+    expect(screen.getByTestId('searches-left')).toHaveTextContent('99 of 100 searches left today.');
+    expect(JSON.parse(settings.values.get('searchUsage')!)).toMatchObject({ used: 1 });
+  });
+
+  it('leaves out results that cannot be used and says how many', async () => {
+    await open({ videos: [video(V1), video(V2, { embeddable: false }), video(V3, { durationSec: 5_000 })] });
+    await search('queen');
+    expect(await screen.findAllByRole('heading', { level: 3 })).toHaveLength(1);
+    expect(screen.getByText(/2 results were left out/)).toBeInTheDocument();
+  });
+
+  it('says so when nothing usable comes back', async () => {
+    await open({ videos: [video(V1, { embeddable: false })] });
+    await search('queen');
+    expect(await screen.findByText('No usable videos found.')).toBeInTheDocument();
+  });
+
+  it('stops searching when the day\'s searches are used, but links still work', async () => {
+    const day = Math.floor((NOW - 8 * 3_600_000) / 86_400_000);
+    await open({ videos: [video(V1)], settings: { youtubeKey: KEY, searchUsage: JSON.stringify({ day, used: 100 }) } });
+    type('Search YouTube', 'queen');
+    expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
+    expect(screen.getByTestId('searches-left')).toHaveTextContent('No searches left today');
+    await lookUp(V1);
+    expect(await screen.findByRole('heading', { name: /Somebody To Love/ })).toBeInTheDocument();
+  });
+
+  it('does not count a search that failed', async () => {
+    const { youtube } = await open({ videos: [video(V1)] });
+    youtube.failWith(new YouTubeError('network', 'Could not reach YouTube. Check your connection.'));
+    await search('queen');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach YouTube/);
+    expect(screen.getByTestId('searches-left')).toHaveTextContent('100 of 100');
+  });
+
+  it('adds a song from a search result', async () => {
+    await open({ videos: [video(V1)] });
+    await search('queen');
+    click(/^Add Queen/);
+    click('Add to library');
+    expect(screen.getByTestId('add-status')).toHaveTextContent('Added');
+  });
+});
+
+describe('broken songs', () => {
+  const withBroken = () => {
+    const lib = library();
+    lib.songs[1] = { ...lib.songs[1]!, status: 'broken' };
+    lib.lists[0]!.songIds = [A, B, C];
+    return lib;
+  };
+
+  it('lists them in their own section, and leaves the section out when nothing is broken', async () => {
+    setup({ library: withBroken() });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    expect(screen.getByRole('heading', { name: 'Broken songs (1)' })).toBeInTheDocument();
+    cleanup();
+    setup();
+    await screen.findByRole('heading', { name: 'Alpha' });
+    expect(screen.queryByRole('heading', { name: /Broken songs/ })).not.toBeInTheDocument();
+  });
+
+  it('removes a broken song after one more tap', async () => {
+    setup({ library: withBroken() });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    const section = screen.getByRole('region', { name: 'Broken songs' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Remove' }));
+    expect(titles()).toContain('Bravo');
+    fireEvent.click(within(section).getByRole('button', { name: 'Yes, remove' }));
+    expect(titles()).toEqual(['Alpha', 'Charlie']);
+    expect(screen.queryByRole('heading', { name: /Broken songs/ })).not.toBeInTheDocument();
+  });
+
+  it('replaces a broken song with a working video, keeping its tags and its place in the lists', async () => {
+    const { youtube, writer } = setup({
+      library: withBroken(),
+      key: KEY,
+      videos: [video(V1, { title: 'Beatles - Bravo (Karaoke Version)', channel: 'New Channel', durationSec: 180 })],
+    });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    fireEvent.click(screen.getByRole('button', { name: 'Replace Bravo' }));
+    expect((await screen.findByLabelText('Search YouTube') as HTMLInputElement).value).toBe('Beatles Bravo karaoke');
+    click('Search');
+    await flush();
+    expect(youtube.asked.searches).toEqual(['Beatles Bravo karaoke']);
+    click(/^Use this video for Beatles - Bravo/);
+    expect(screen.queryByRole('heading', { name: /Broken songs/ })).not.toBeInTheDocument();
+
+    click('Publish');
+    await waitFor(() => expect(writer.publishes).toHaveLength(1));
+    const stored = writer.stored();
+    expect(stored.songs.map((s) => s.id)).toEqual([A, V1, C]);
+    expect(stored.songs[1]).toMatchObject({ title: 'Bravo', artist: 'Beatles', genres: ['Rock'], status: 'live', channel: 'New Channel', durationSec: 180, refreshedAt: NOW });
+    expect(stored.lists[0]!.songIds).toEqual([A, V1, C]);
+  });
+
+  it('will not use a video that is already another song', async () => {
+    setup({ library: withBroken(), key: KEY, videos: [video(A, { title: 'The Beatles - Alpha (Karaoke)' })] });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    fireEvent.click(screen.getByRole('button', { name: 'Replace Bravo' }));
+    await screen.findByLabelText('YouTube link');
+    await lookUp(A);
+    expect(await screen.findByText(/Already in your library as Alpha/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Use this video for/ })).toBeDisabled();
+  });
+
+  it('asks for a key before it can look for a replacement', async () => {
+    setup({ library: withBroken() });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    fireEvent.click(screen.getByRole('button', { name: 'Replace Bravo' }));
+    expect(await screen.findByText(/add your YouTube API key on the Settings tab/i)).toBeInTheDocument();
   });
 });

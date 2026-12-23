@@ -741,11 +741,13 @@ a {
 }
 .studio-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   margin: 0.75rem 0;
 }
 .studio-tabs button {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 .studio-tabs button[aria-selected='true'] {
   background: #ffd166;
@@ -826,6 +828,120 @@ a {
   align-items: center;
   gap: 0.5rem;
   margin: 0;
+}
+.choice {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+}
+.choice > label {
+  margin: 0;
+}
+.label-text {
+  display: block;
+}
+.chips {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #2b2350;
+  border-radius: 999px;
+  padding: 0.1rem 0.25rem 0.1rem 0.7rem;
+}
+.chips button {
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  min-height: 1.6rem;
+  line-height: 1;
+}
+.preview {
+  max-width: 30rem;
+  margin: 0.5rem 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.preview[hidden] {
+  display: none;
+}
+.preview-frame {
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.preview-frame iframe,
+.preview-frame > div {
+  width: 100%;
+  height: 100%;
+}
+.finder-form {
+  display: flex;
+  gap: 0.75rem;
+  align-items: end;
+  margin: 0.5rem 0;
+}
+.finder-form label {
+  flex: 1;
+  margin: 0;
+}
+.finder-results {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.finder-results > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #2b2350;
+}
+.finder-results img {
+  border-radius: 0.25rem;
+  background: #1c1638;
+  flex: none;
+}
+.broken-songs {
+  background: #2a1630;
+  border: 1px solid #6b3a62;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0.75rem 0;
+}
+.broken-songs h2 {
+  margin: 0.25rem 0;
+  font-size: 1.1rem;
+}
+.broken-songs > ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.broken-songs > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0;
+}
+.broken-songs .finder {
+  flex-basis: 100%;
+}
+.settings {
+  max-width: 36rem;
+}
+.key-form {
+  display: grid;
+  gap: 0.5rem;
 }
 .list-card {
   background: #1c1638;

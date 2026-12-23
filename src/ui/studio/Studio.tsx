@@ -2,17 +2,22 @@ import { useEffect, useState } from 'react';
 import { Wordmark } from '../Brand';
 import { connectAuth, useAuthStore } from '../hooks/stores';
 import { UpdatePrompt } from '../hooks/UpdatePrompt';
+import { AddPanel } from './AddPanel';
 import { ListsPanel } from './ListsPanel';
+import { PreviewProvider } from './Preview';
+import { SettingsPanel } from './SettingsPanel';
 import { SongsPanel } from './SongsPanel';
 import { TransferPanel } from './TransferPanel';
 import { useStudioPorts } from './studioPorts';
 import { useWorkshop } from './useWorkshop';
 
-type Section = 'songs' | 'lists' | 'transfer';
+type Section = 'songs' | 'add' | 'lists' | 'transfer' | 'settings';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'songs', label: 'Songs' },
+  { id: 'add', label: 'Add songs' },
   { id: 'lists', label: 'Lists' },
   { id: 'transfer', label: 'Import / Export' },
+  { id: 'settings', label: 'Settings' },
 ];
 
 export default function Studio() {
@@ -112,11 +117,15 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         ))}
       </div>
 
+      <PreviewProvider>
       <div role="tabpanel">
         {section === 'songs' && <SongsPanel library={draft} apply={workshop.apply} />}
+        {section === 'add' && <AddPanel library={draft} apply={workshop.apply} />}
         {section === 'lists' && <ListsPanel library={draft} apply={workshop.apply} />}
         {section === 'transfer' && <TransferPanel library={draft} setLibrary={workshop.setDraft} />}
+        {section === 'settings' && <SettingsPanel />}
       </div>
+      </PreviewProvider>
       <UpdatePrompt />
     </main>
   );

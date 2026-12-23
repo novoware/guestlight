@@ -68,6 +68,16 @@ for (const name of ['Stage', 'Remote']) {
   }
 }
 
+// The YouTube Data API address must appear only in Studio's chunks: guests never search, and a
+// guest's key-free phone has no business knowing it.
+for (const name of ['Stage', 'Remote']) {
+  const hit = [...files[name]].find((f) => f.endsWith('.js') && readFileSync(`dist/${f}`, 'utf8').includes('googleapis.com/youtube/v3'));
+  if (hit) {
+    console.log(`FAIL ${name} loads code that calls the YouTube Data API (${hit})`);
+    failed = true;
+  }
+}
+
 // The end-to-end test hooks must never ship: no scripted player global, no fixture library.
 import { readdirSync } from 'node:fs';
 const jsFiles = readdirSync('dist/assets').filter((f) => f.endsWith('.js'));
