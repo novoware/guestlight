@@ -193,9 +193,25 @@ a {
 }
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Now Playing has the longest label, so it gets a wider column. */
+  grid-template-columns: 1fr 1fr 1.5fr 1fr;
   gap: 0.25rem;
   margin: 0.75rem 0;
+}
+/* An icon over a small label, so all four tabs share one row on a narrow phone. */
+.remote .tabs button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  min-height: 3.1rem;
+  padding: 0.3rem 0.1rem;
+  font-size: 0.7rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.tabs button svg {
+  flex: none;
 }
 .tabs button[aria-selected='true'] {
   background: #ffd166;

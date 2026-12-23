@@ -11,16 +11,9 @@ import { FindTab } from './FindTab';
 import { JoinForm } from './JoinForm';
 import { MeTab } from './MeTab';
 import { NowPlayingTab, durationOf } from './NowPlayingTab';
+import { TabBar, type Tab } from './TabBar';
 import { useNow } from './useNow';
 import { useRoomActions } from './useRoomActions';
-
-type Tab = 'find' | 'browse' | 'now' | 'me';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'find', label: 'Find' },
-  { id: 'browse', label: 'Browse' },
-  { id: 'now', label: 'Now Playing' },
-  { id: 'me', label: 'Me' },
-];
 
 export default function Remote() {
   const { code: rawCode } = useParams<{ code: string }>();
@@ -106,13 +99,7 @@ function Party({ code, uid, isHost }: { code: string; uid: string; isHost: boole
         </p>
       )}
 
-      <div role="tablist" className="tabs">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <TabBar tab={tab} onSelect={setTab} />
 
       <div role="tabpanel">
         {tab === 'find' && <FindTab room={room} uid={uid} actions={actions} />}
