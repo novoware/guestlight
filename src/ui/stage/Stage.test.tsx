@@ -38,13 +38,14 @@ function setup(options: { signedIn?: boolean; canHost?: boolean } = {}) {
     { version: 1, songs: [song('vidHalo', 'Halo', 'Beyoncé'), song('vidQueen', 'Bohemian Rhapsody', 'Queen')], lists: [] },
     Date.now,
   );
+  const loads = vi.spyOn(library, 'load');
   const ports: Ports = { auth, sync, library, createPlayer };
   const view = render(
     <PortsProvider ports={ports}>
       <Stage />
     </PortsProvider>,
   );
-  return { auth, sync, player, createPlayer, ports, view };
+  return { auth, sync, player, createPlayer, ports, view, loads };
 }
 
 // Each guest picked their own icon on their phone.
@@ -97,6 +98,26 @@ describe('signing in', () => {
     auth.set({ uid: 'guest', isHost: false });
     await flush();
     expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
+  });
+});
+
+describe('loading the library', () => {
+  it("loads the signed-in host's own library, and only once someone is signed in", async () => {
+    const { auth, loads } = setup({ signedIn: false });
+    await flush();
+    expect(loads).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+    await flush();
+    expect(auth.current()).toEqual(HOST);
+    expect(loads).toHaveBeenCalledTimes(1);
+    expect(loads).toHaveBeenCalledWith('host');
+  });
+
+  it('does not load a library for an account that is not a host', async () => {
+    const { auth, loads } = setup({ signedIn: false });
+    auth.set({ uid: 'guest', isHost: false });
+    await flush();
+    expect(loads).not.toHaveBeenCalled();
   });
 });
 

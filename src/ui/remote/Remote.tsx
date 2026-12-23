@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { isStageOffline } from '../../core/eta';
 import { keyFromHash, normalizeRoomCode } from '../../core/roomCode';
-import { connectAuth, connectRoom, loadLibrary, useAuthStore, useLibraryStore, useRoomStore } from '../hooks/stores';
+import { connectAuth, connectRoom, loadLibrary, refreshLibrary, useAuthStore, useLibraryStore, useRoomStore } from '../hooks/stores';
 import { UpdatePrompt } from '../hooks/UpdatePrompt';
 import { usePorts } from '../ports';
 import { Wordmark } from '../Brand';
@@ -75,6 +75,7 @@ export default function Remote() {
 }
 
 function Party({ code, uid, isHost }: { code: string; uid: string; isHost: boolean }) {
+  const { library } = usePorts();
   const room = useRoomStore((s) => s.room)!;
   const songs = useLibraryStore((s) => s.byId);
   const [tab, setTab] = useState<Tab>('find');
@@ -105,7 +106,7 @@ function Party({ code, uid, isHost }: { code: string; uid: string; isHost: boole
         {tab === 'find' && <FindTab room={room} uid={uid} actions={actions} />}
         {tab === 'browse' && <BrowseTab room={room} uid={uid} actions={actions} />}
         {tab === 'now' && <NowPlayingTab room={room} songs={songs} uid={uid} isHost={isHost} actions={actions} nowMs={nowMs} />}
-        {tab === 'me' && <MeTab room={room} songs={songs} uid={uid} isHost={isHost} actions={actions} />}
+        {tab === 'me' && <MeTab room={room} songs={songs} uid={uid} isHost={isHost} actions={actions} onRefreshSongs={() => refreshLibrary(library, room.hostUid)} />}
       </div>
       <UpdatePrompt />
     </main>

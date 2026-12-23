@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import { describeItem } from '../../core/library';
 import type { Room, Song } from '../../core/model';
+import type { RefreshOutcome } from '../hooks/stores';
 import { AVATARS, MAX_NAME, saveProfile } from './profile';
 import type { RoomActions } from './useRoomActions';
 
 export function MeTab({
-  room, songs, uid, isHost, actions,
+  room, songs, uid, isHost, actions, onRefreshSongs,
 }: {
   room: Room;
   songs: ReadonlyMap<string, Song>;
   uid: string;
   isHost: boolean;
   actions: RoomActions;
+  onRefreshSongs: () => Promise<RefreshOutcome>;
 }) {
   const me = room.singers[uid]!;
   const [name, setName] = useState(me.name);
   const [avatar, setAvatar] = useState(me.avatar);
   const [saved, setSaved] = useState(false);
+  const [refresh, setRefresh] = useState<string | null>(null); // what to tell the guest about Refresh songs
+  const refreshing = refresh === 'Refreshing…';
   const mine = room.queue.filter((i) => i.singerUid === uid);
   const playingId = room.now ? room.queue[0]?.id : undefined;
 
@@ -26,6 +30,11 @@ export function MeTab({
       saveProfile(profile);
       setSaved(true);
     }
+  };
+
+  const refreshSongs = async () => {
+    setRefresh('Refreshing…');
+    setRefresh(describeRefresh(await onRefreshSongs()));
   };
 
   return (
@@ -67,6 +76,11 @@ export function MeTab({
         </fieldset>
       )}
 
+      <h2>Songs</h2>
+      <p className="muted">Tap if the host has added songs since you joined.</p>
+      <button disabled={refreshing} onClick={() => void refreshSongs()}>Refresh songs</button>
+      {refresh && <p role="status" data-testid="refresh-status">{refresh}</p>}
+
       <h2>My songs</h2>
       <p className="muted">{mine.length} of {room.settings.maxPerGuest} in the list</p>
       {mine.length === 0 ? (
@@ -86,4 +100,12 @@ export function MeTab({
       )}
     </section>
   );
+}
+
+const count = (n: number, what: string) => `${n} ${n === 1 ? 'song' : 'songs'} ${what}`;
+
+function describeRefresh(outcome: RefreshOutcome): string {
+  if (!outcome.ok) return "Couldn't refresh. Check your connection and try again.";
+  if (outcome.added === 0 && outcome.removed === 0) return 'Songs are up to date.';
+  return [outcome.added && count(outcome.added, 'added'), outcome.removed && count(outcome.removed, 'removed')].filter(Boolean).join(', ') + '.';
 }
