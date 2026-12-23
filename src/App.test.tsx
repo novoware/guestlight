@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakePlayer } from './adapters/fake-player';
 import { createStaticLibrary } from './adapters/static-library';
+import { createFakeYouTube, createMemorySettings } from './test/fakeYouTube';
 import { createMemoryLibraryWriter } from './test/memoryLibrary';
 import { App } from './App';
 import { createFakeAuth } from './test/fakeAuth';
@@ -27,7 +28,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <App
         ports={ports}
-        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, loadStarter: async () => '{}' }}
+        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}
       />
     </MemoryRouter>,
   );

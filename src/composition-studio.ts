@@ -3,6 +3,9 @@
 
 import { defaultFirebase } from './adapters/firebase-app';
 import { createFirestoreLibraryWriter } from './adapters/firestore-library-writer';
+import { createIndexedDbSettings } from './adapters/local-settings';
+import { createYouTubePlayer } from './adapters/yt-player';
+import { createYouTubeData } from './adapters/yt-data';
 import { getPorts } from './composition';
 import type { StudioPorts } from './ui/studio/studioPorts';
 
@@ -31,6 +34,9 @@ export function getStudioPorts(): StudioPorts {
     now: () => Date.now(),
     download,
     // Loaded on demand: the starter songs are only needed by a host with an empty library.
+    settings: createIndexedDbSettings(),
+    youtube: (apiKey) => createYouTubeData(apiKey),
+    createPlayer: (container) => createYouTubePlayer(container),
     loadStarter: async () => JSON.stringify((await import('./data/starter-library.json')).default),
   };
   return ports;

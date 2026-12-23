@@ -65,3 +65,88 @@ test('a host builds a library in Studio, publishes it, and finds it there after 
     expect(await storedLibraries()).toEqual([{ version: 2, songCount: 30, chunkCount: 1 }]);
   });
 });
+
+// Adds songs from YouTube with the host's own key. YouTube itself is replaced by canned answers,
+// so the test checks what Studio asks for and keeps, not YouTube.
+test('a host saves a YouTube key, adds a song by link and from a search, and publishes', async ({ page }) => {
+  const KEY = 'e2e-fake-key-123';
+  const ID_LINK = 'Q1w2E3r4T5y';
+  const ID_FOUND = 'Z9x8C7v6B5n';
+  const item = (id: string, title: string, over: { embeddable?: boolean } = {}) => ({
+    id,
+    snippet: { title, channelTitle: 'Sing King', liveBroadcastContent: 'none' },
+    contentDetails: { duration: 'PT3M45S' },
+    status: { embeddable: over.embeddable ?? true, privacyStatus: 'public' },
+  });
+  const all = [
+    item('dQw4w9WgXcQ', 'Key test'),
+    item(ID_LINK, 'Queen - Somebody To Love (Karaoke Version)'),
+    item(ID_FOUND, 'Abba - Waterloo (Karaoke Version)'),
+    item('Bn1m2V3c4X5', 'Blocked - Song (Karaoke)', { embeddable: false }),
+  ];
+  const seen = { keys: new Set<string>(), searches: 0 };
+
+  await page.route('https://www.googleapis.com/youtube/v3/**', async (route) => {
+    const url = new URL(route.request().url());
+    seen.keys.add(url.searchParams.get('key') ?? '');
+    if (url.pathname.endsWith('/search')) {
+      seen.searches += 1;
+      return route.fulfill({ json: { items: [ID_FOUND, 'Bn1m2V3c4X5'].map((videoId) => ({ id: { videoId } })) } });
+    }
+    const ids = (url.searchParams.get('id') ?? '').split(',');
+    return route.fulfill({ json: { items: all.filter((v) => ids.includes(v.id)) } });
+  });
+  // The preview player is not under test; keep the page from reaching YouTube.
+  await page.route('https://www.youtube.com/**', (route) => route.abort());
+
+  await resetEmulators();
+  await page.goto('studio');
+  await signInWithFakeGoogle(page, () => page.getByRole('button', { name: 'Sign in with Google' }).click());
+  await expect(page.getByTestId('publish-status')).toContainText('Nothing is published yet');
+  await addEveryGoogleUserAsHost();
+
+  await test.step('saves the key in this browser only', async () => {
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByLabel('Paste your key').fill(KEY);
+    await page.getByRole('button', { name: 'Save key' }).click();
+    await expect(page.getByTestId('key-status')).toContainText('A key is saved');
+    await expect(page.locator('body')).not.toContainText(KEY);
+    await page.reload();
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect(page.getByTestId('key-status')).toContainText('A key is saved'); // still there after a reload
+  });
+
+  await test.step('adds a song by link', async () => {
+    await page.getByRole('tab', { name: 'Add songs' }).click();
+    await page.getByLabel('YouTube link').fill(`https://youtu.be/${ID_LINK}`);
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await page.getByRole('button', { name: /^Add Queen/ }).click();
+    await expect(page.getByLabel('Singer')).toHaveValue('Queen');
+    await page.getByRole('button', { name: 'Add to library' }).click();
+    await expect(page.getByTestId('add-status')).toContainText('Added “Somebody To Love”');
+  });
+
+  await test.step('adds a song from a search, leaving out the video that cannot be embedded', async () => {
+    await page.getByLabel('Search YouTube').fill('abba waterloo karaoke');
+    await page.getByRole('button', { name: 'Search' }).click();
+    await expect(page.getByRole('heading', { name: 'Abba - Waterloo (Karaoke Version)' })).toBeVisible();
+    await expect(page.getByText('1 result was left out')).toBeVisible();
+    await expect(page.getByTestId('searches-left')).toContainText('99 of 100');
+    await page.getByRole('button', { name: /^Add Abba/ }).click();
+    await page.getByRole('button', { name: 'Add to library' }).click();
+    await expect(page.getByTestId('add-status')).toContainText('Added “Waterloo”');
+  });
+
+  await test.step('publishes both, and the key is nowhere in Firestore', async () => {
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-status')).toContainText('Published as version 1');
+    expect(await storedLibraries()).toEqual([{ version: 1, songCount: 2, chunkCount: 1 }]);
+    const everything = await (await fetch(`${DOCS}/libraries?pageSize=100`, { headers: { Authorization: 'Bearer owner' } })).text();
+    const chunks = await (await fetch(`${DOCS}/libraries/${(JSON.parse(everything).documents[0].name as string).split('/').pop()}/chunks`, { headers: { Authorization: 'Bearer owner' } })).text();
+    expect(everything + chunks).not.toContain(KEY);
+    expect(chunks).toContain('Somebody To Love');
+  });
+
+  expect([...seen.keys]).toEqual([KEY]); // the key goes to YouTube and nowhere else
+  expect(seen.searches).toBe(1);
+});

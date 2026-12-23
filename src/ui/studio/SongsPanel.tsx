@@ -4,10 +4,11 @@ import { findDuplicates, sortByTitle } from '../../core/library';
 import { bulkEdit, mergeSingers, removeSongs, addToList, updateSong, type BulkEdit, type LibraryData } from '../../core/libraryEdit';
 import type { Song, Vocal } from '../../core/model';
 import { suggestTags } from '../../core/taxonomy';
+import { BrokenSongs } from './BrokenSongs';
 import { ConfirmButton } from './Confirm';
+import type { Apply } from './messages';
 import { searchAllSongs } from './search';
 
-type Apply = (edit: (library: LibraryData) => ReturnType<typeof updateSong>) => string | null;
 
 const VOCALS: Vocal[] = ['male', 'female', 'duet', 'group'];
 const SHOW_AT_MOST = 200; // rows drawn at once; search narrows the rest
@@ -69,6 +70,8 @@ export function SongsPanel({ library, apply }: { library: LibraryData; apply: Ap
       )}
 
       <SingerMerge library={library} run={run} />
+
+      <BrokenSongs library={library} apply={apply} />
 
       {chosen.length > 0 && (
         <BulkBar

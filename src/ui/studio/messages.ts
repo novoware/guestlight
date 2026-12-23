@@ -1,4 +1,7 @@
-import type { EditError } from '../../core/libraryEdit';
+import type { EditError, EditResult, LibraryData } from '../../core/libraryEdit';
+
+// Runs an edit on the draft library. Gives back why it was refused, or null when it went through.
+export type Apply = (edit: (library: LibraryData) => EditResult | { ok: false; error: 'duplicate' }) => string | null;
 
 export function describeEdit(error: EditError | 'duplicate'): string {
   switch (error) {

@@ -21,7 +21,7 @@ One TypeScript PWA serves all three screens. Firebase's free tier holds the libr
 
 ### Non-goals
 
-- In-app YouTube search. Guests who want a song outside the library find it in their YouTube app and paste the link.
+- In-app YouTube search for guests. Guests who want a song outside the library find it in their YouTube app and paste the link. (The host can search YouTube in Studio while curating; see "What Studio does today (Phase 5b-2)".)
 - A solo or practice mode. Every session has a host Stage and guest phones.
 - Sharing libraries or lists between hosts. Each host owns their own library.
 - Hosting, downloading or modifying audio or video. That rules out vocal removal and key changes; the app relies on karaoke uploads that already show lyrics.
@@ -150,7 +150,19 @@ Studio is at `/studio`. The host signs in with Google, and the library is theirs
 
 Studio has its own small set of ports (`src/ui/studio/studioPorts.tsx`: auth, the library writer, ids, downloads, the starter file), wired in `src/composition-studio.ts`, which loads only when `/studio` opens. The code that writes libraries is therefore never in the Stage or Remote bundles.
 
-Add by link, the preview player and the broken-song list are Phase 5b-2.
+### What Studio does today (Phase 5b-2)
+
+Studio can now look videos up on YouTube. It is the only place that does, and it needs the host's own YouTube Data API key.
+
+- **The key** is typed on the Settings tab. Studio checks it with one `videos.list` call before keeping it, and stores it only in this browser's IndexedDB (`guestlight-studio`), never in Firestore. It is never shown again after saving. A key typed in one browser is not known to another.
+- **Add songs tab:** paste a YouTube link (`videos.list`, 1 unit), or search YouTube (`search.list`, one of the 100 a day). A search result is always looked up again with `videos.list`, so every title, channel, length and embedding fact comes from YouTube's own record of the video, never from the search list.
+- **What is refused:** a video that cannot be embedded, is age-restricted, is not public, is a live stream, has no length, or runs past 10 minutes. A pasted link shows the reason; a search leaves these out and says how many.
+- **Before adding:** a first guess at title, singer and language from the video's title (`Artist - Title (Karaoke Version)` becomes Queen / Somebody To Love), a hint when the title does not say karaoke, a notice when the song is already in the library (same video, or same singer and title), and a preview. The host corrects the details and adds it to the draft, then publishes as usual.
+- **Search count:** Studio counts the searches it makes today and stops offering Search at 100. The count resets at midnight Pacific time and is an estimate; YouTube's own "quota exceeded" answer is what really stops a search. Pasting a link still works when searches run out.
+- **Preview player:** one player, created the first time a preview is asked for, and every later preview is loaded into it (`loadVideoById`). Closing pauses it. Nothing is drawn over the video.
+- **Broken songs:** songs Stage marked broken get their own section at the top of the Songs tab. The host removes one, or replaces it: Studio searches for `singer title karaoke` (or takes a pasted link), and the chosen video takes the old song's place in the library and in every list, keeping its tags.
+
+The YouTube adapter (`src/adapters/yt-data.ts`) and the key store are in the Studio chunk only. A test checks that the Data API address is in no Stage or Remote chunk.
 
 ## AI curator
 

@@ -4,6 +4,9 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Auth } from '../../ports/Auth';
 import type { LibraryWriter } from '../../ports/LibraryWriter';
+import type { LocalSettings } from '../../ports/LocalSettings';
+import type { Player } from '../../ports/Player';
+import type { YouTubeData } from '../../ports/YouTubeData';
 
 export interface StudioPorts {
   auth: Auth;
@@ -12,6 +15,9 @@ export interface StudioPorts {
   now(): number;
   download(filename: string, text: string, mime: string): void; // saves text as a file
   loadStarter(): Promise<string>; // the bundled starter library, as JSON text
+  settings: LocalSettings; // this browser's private values: API key, search count
+  youtube(apiKey: string): YouTubeData; // the Data API, called with the host's own key
+  createPlayer(container: HTMLElement): Player; // the preview player
 }
 
 const StudioPortsContext = createContext<StudioPorts | null>(null);
