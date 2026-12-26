@@ -25,8 +25,9 @@ function contains(haystack: string, needle: string): boolean {
 const LYRICS_ONLY = /lyrics|sing ?along/i;
 const NO_VOCALS = /karaoke|\bktv\b|instrumental|backing track|minus one|卡拉|伴奏|伴唱|カラオケ|オフボーカル|가라오케|노래방|반주/i;
 
-// Karaoke made from the original music video, which singers like better than stock footage.
-const ORIGINAL_VIDEO = /\b(?:MV|MTV)\b|MV版|原版(?:影像|畫面|画面)|本人映像/i;
+// Karaoke made from the original music video, or released officially, which singers like better
+// than stock footage.
+const ORIGINAL_VIDEO = /\b(?:MV|MTV)\b|MV版|原版(?:影像|畫面|画面)|本人映像|\bofficial\b|官方/i;
 
 // Higher is better. null: not clearly the karaoke version of this song.
 export function matchScore(wanted: Wanted, video: YouTubeVideo): number | null {

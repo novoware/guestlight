@@ -129,7 +129,7 @@ export function createGeminiCurator(
       const raw = await ask(
         'For each song, choose the video that is its best karaoke version: the right song and singer, no original ' +
           'vocals if possible, and a length close to the original. Among equally good ones, prefer ' +
-          'karaoke that uses the original music video (原版MV, MTV, 本人映像). Answer -1 for "video" when none is this song.',
+          'karaoke that uses the original music video or is an official release (原版MV, MTV, 本人映像, official, 官方). Answer -1 for "video" when none is this song.',
         {
           songs: choices.map(({ song, videos }, index) => ({
             song: index,

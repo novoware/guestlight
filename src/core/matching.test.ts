@@ -31,7 +31,7 @@ describe('matchScore', () => {
     expect(score({})).toBeGreaterThan(score({ title: 'Queen - Somebody To Love (Lyrics)', channel: 'c' }));
     expect(score({ durationSec: 298 })).toBeGreaterThan(score({ durationSec: 500 }));
   });
-  it.each(['原版MV', '官方 MV', 'Original MTV', 'MV版', '原版畫面', '本人映像'])('adds points to karaoke with the original video (%s)', (words) => {
+  it.each(['原版MV', '官方 MV', 'Original MTV', 'MV版', '原版畫面', '本人映像', 'Official', '官方'])('adds points to karaoke with the original video (%s)', (words) => {
     const score = (title: string) => matchScore(wanted, video({ title }))!;
     expect(score(`Queen - Somebody To Love ${words} KTV`)).toBeGreaterThan(score('Queen - Somebody To Love KTV'));
   });
