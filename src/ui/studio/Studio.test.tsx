@@ -9,6 +9,7 @@ import { createFakePlayer } from '../../adapters/fake-player';
 import { YouTubeError } from '../../ports/YouTubeData';
 import { createFakeYouTube, createMemorySettings } from '../../test/fakeYouTube';
 import { createMemoryLibraryWriter } from '../../test/memoryLibrary';
+import { createFakeCurator } from '../../test/fakeCurator';
 import { createMemoryGuestPicks } from '../../test/memoryPicks';
 import type { GuestPick } from '../../core/linkSongs';
 import { resetStores } from '../hooks/stores';
@@ -64,6 +65,8 @@ function setup(
       return youtube;
     },
     createPlayer: () => player,
+    curator: () => createFakeCurator().curator,
+    defaultModel: 'model-1',
     loadStarter: async () => options.starter ?? libraryToJson({ songs: [song(D, 'Starter Song', 'Starter Singer')], lists: [] }),
   };
   render(
@@ -123,7 +126,7 @@ describe('getting in', () => {
     const writer = createMemoryLibraryWriter(library());
     const read = vi.spyOn(writer, 'read').mockRejectedValueOnce(new Error('offline'));
     render(
-      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}>
+      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), curator: () => createFakeCurator().curator, defaultModel: 'model-1', loadStarter: async () => '{}' }}>
         <Studio />
       </StudioPortsProvider>,
     );

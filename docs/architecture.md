@@ -197,6 +197,18 @@ The AI is shown video titles, channels and lengths, never video IDs, and answers
 
 The AI returns structured JSON validated against a schema. Song suggestions are treated as hints, never as facts: only YouTube's own response decides whether a video exists, is embeddable and how long it is.
 
+### What Studio does today (Phase 6b)
+
+The **Curator** tab needs the host's YouTube and Gemini keys, both typed on the Settings tab and kept in that browser only.
+
+- **Describe what you want:** Gemini suggests songs, and the ones already in the library (under any of their names) are left out. The host then presses **Find videos**, one search per song, with the karaoke word of the song's language (`KTV`, `カラオケ`, `노래방`, otherwise `karaoke`).
+- **Songs by a singer:** Gemini first says who was meant (陳奕迅 and Eason Chan are one singer), the host confirms, and one search of up to 50 videos fills the inbox.
+- **Names:** songs are filed under the spelling the library already uses, or else the original script. Romanized and English names go in `aliases`, so guests find a song by either.
+- **Inbox:** preview, choose another of the videos found, edit, approve or reject, singly or in bulk. Approved songs join the draft as `addedBy: 'ai'`, with `refreshedAt` set to when YouTube described the video; guests see them after **Publish**. Video facts older than 30 days are dropped and searched for again.
+- Leaving the tab stops a run. What was found is kept.
+
+The Chrome built-in AI adapter, the gap and tidy reports and replacement suggestions for broken songs come in Phase 6c.
+
 ## YouTube constraints
 
 During a party the app never calls YouTube search. Playback uses the IFrame player, which draws no quota, and a guest's pasted link uses no quota (oEmbed needs no key). Heavier API use happens only in Studio, while the host curates. That matters because a project's default allowance is just 100 `search.list` calls a day, in a separate bucket from 10,000 daily units for other methods such as `videos.list` at 1 unit ([quota costs](https://developers.google.com/youtube/v3/determine_quota_cost)).

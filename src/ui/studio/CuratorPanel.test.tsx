@@ -1,0 +1,198 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createFakePlayer } from '../../adapters/fake-player';
+import { normalizeArtist } from '../../core/library';
+import type { LibraryData } from '../../core/libraryEdit';
+import type { Song } from '../../core/model';
+import type { YouTubeVideo } from '../../core/youtubeVideo';
+import { CuratorError } from '../../ports/Curator';
+import { createFakeAuth } from '../../test/fakeAuth';
+import { createFakeCurator } from '../../test/fakeCurator';
+import { createFakeYouTube, createMemorySettings } from '../../test/fakeYouTube';
+import { createMemoryLibraryWriter } from '../../test/memoryLibrary';
+import { createMemoryGuestPicks } from '../../test/memoryPicks';
+import { resetStores } from '../hooks/stores';
+import Studio from './Studio';
+import { StudioPortsProvider, type StudioPorts } from './studioPorts';
+
+vi.mock('virtual:pwa-register/react', () => ({
+  useRegisterSW: () => ({ needRefresh: [false, vi.fn()], offlineReady: [false, vi.fn()], updateServiceWorker: vi.fn() }),
+}));
+
+const NOW = Date.UTC(2026, 11, 25);
+const video = (id: string, title: string, over: Partial<YouTubeVideo> = {}): YouTubeVideo => ({
+  id, title, channel: 'Sing King', durationSec: 240, embeddable: true, ageRestricted: false, isPublic: true, isLive: false, ...over,
+});
+const TEN = video('aaaaaaaaaaa', '陳奕迅 - 十年 KTV');
+const KING = video('bbbbbbbbbbb', '陳奕迅 - 浮誇 KTV');
+const eason = { name: '陳奕迅', aliases: ['Eason Chan'], language: 'Cantonese' };
+const suggestion = (title: string, extra = {}) => ({ title, artist: '陳奕迅', language: 'Cantonese', genres: ['Pop'], ...extra });
+const old: Song = {
+  id: 'ooooooooooo', title: 'Old Song', artist: 'Eason Chan', artistKey: normalizeArtist('Eason Chan'), language: 'Cantonese',
+  genres: [], durationSec: 200, channel: 'c', addedAt: 1, addedBy: 'host', status: 'live', refreshedAt: NOW,
+};
+
+function setup(
+  options: {
+    answers?: Parameters<typeof createFakeCurator>[0];
+    videos?: YouTubeVideo[];
+    settings?: Record<string, string>;
+    library?: LibraryData;
+  } = {},
+) {
+  resetStores();
+  const writer = createMemoryLibraryWriter(options.library ?? { songs: [], lists: [] });
+  const youtube = createFakeYouTube(options.videos ?? [TEN, KING]);
+  const fake = createFakeCurator(options.answers);
+  const settings = createMemorySettings(options.settings ?? { youtubeKey: 'yk', geminiKey: 'gk' });
+  let n = 0;
+  const ports: StudioPorts = {
+    auth: createFakeAuth({ uid: 'host', isHost: true }),
+    writer,
+    newId: () => `k${++n}`,
+    now: () => NOW,
+    download: vi.fn(),
+    picks: createMemoryGuestPicks(),
+    settings,
+    youtube: () => youtube,
+    curator: (key, model) => {
+      fake.asked.keys.push(`${key}/${model}`);
+      return fake.curator;
+    },
+    defaultModel: 'model-1',
+    createPlayer: () => createFakePlayer(),
+    loadStarter: async () => '{}',
+  };
+  const view = render(
+    <StudioPortsProvider ports={ports}>
+      <Studio />
+    </StudioPortsProvider>,
+  );
+  return { writer, youtube, fake, settings, view };
+}
+
+afterEach(cleanup);
+
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const open = async (tab = 'Curator') => fireEvent.click(await screen.findByRole('tab', { name: tab }));
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const ask = async (text = 'Eason Chan hits') => {
+  await screen.findByLabelText('What songs do you want?');
+  type('What songs do you want?', text);
+  click('Suggest songs');
+};
+const publish = async (writer: ReturnType<typeof createMemoryLibraryWriter>) => {
+  click('Publish');
+  await screen.findByText(/Published as version/);
+  return (await writer.read('host')).songs;
+};
+
+describe('the curator tab', () => {
+  it('asks for both keys before it can be used', async () => {
+    setup({ settings: { youtubeKey: 'yk' } });
+    await open();
+    expect(await screen.findByText(/add your YouTube API key and your Gemini API key/)).toBeInTheDocument();
+  });
+
+  it('suggests, finds videos in the song’s language, and adds what the host approves', async () => {
+    const { writer, youtube, fake } = setup({ answers: { suggestions: [suggestion('十年', { titleAliases: ['Ten Years'] })] } });
+    await open();
+    await ask();
+    expect(await screen.findByTestId('curator-note')).toHaveTextContent('1 song to look for.');
+    expect(youtube.asked.searches).toEqual([]);
+    click('Find videos for 1 song');
+    await screen.findByRole('button', { name: 'Approve 十年' });
+    expect(youtube.asked.searches).toEqual(['陳奕迅 十年 KTV']);
+    expect(screen.getByTestId('searches-left')).toHaveTextContent('99 of 100');
+    expect(fake.asked.keys).toContain('gk/model-1');
+    click('Approve 十年');
+    expect(await publish(writer)).toMatchObject([
+      { id: TEN.id, title: '十年', artist: '陳奕迅', aliases: ['Ten Years'], addedBy: 'ai', refreshedAt: NOW },
+    ]);
+  });
+
+  it('takes the AI’s choice of video', async () => {
+    setup({ answers: { suggestions: [suggestion('十年')], picks: [null] } });
+    await open();
+    await ask();
+    fireEvent.click(await screen.findByRole('button', { name: 'Find videos for 1 song' }));
+    expect(await screen.findByText('No matching video found')).toBeInTheDocument();
+  });
+
+  it('keeps the inbox when the host leaves and comes back, without searching again', async () => {
+    const { youtube } = setup({ answers: { suggestions: [suggestion('十年')] } });
+    await open();
+    await ask();
+    fireEvent.click(await screen.findByRole('button', { name: 'Find videos for 1 song' }));
+    await screen.findByRole('button', { name: 'Approve 十年' });
+    await open('Songs');
+    await open();
+    expect(await screen.findByRole('button', { name: 'Approve 十年' })).toBeInTheDocument();
+    expect(youtube.asked.searches).toHaveLength(1);
+  });
+
+  it('stops when today’s searches run out, keeping the rest', async () => {
+    const used = JSON.stringify({ day: Math.floor((NOW - 8 * 3_600_000) / 86_400_000), used: 99 });
+    setup({
+      settings: { youtubeKey: 'yk', geminiKey: 'gk', searchUsage: used },
+      answers: { suggestions: [suggestion('十年'), suggestion('浮誇')] },
+    });
+    await open();
+    await ask();
+    fireEvent.click(await screen.findByRole('button', { name: 'Find videos for 2 songs' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No searches left today');
+    expect(screen.getByRole('button', { name: 'Find videos for 1 song' })).toBeDisabled();
+  });
+
+  it('finds a singer’s songs with one search, under the name the library already uses', async () => {
+    const { writer, youtube } = setup({
+      library: { songs: [old], lists: [] },
+      answers: {
+        singer: eason,
+        identified: [
+          { index: 0, suggestion: suggestion('十年') },
+          { index: 1, suggestion: suggestion('浮誇') },
+        ],
+      },
+    });
+    await open();
+    await screen.findByLabelText('Or songs by a singer');
+    type('Or songs by a singer', 'eason chan');
+    click('Look up singer');
+    expect(await screen.findByTestId('singer-check')).toHaveTextContent('Search for 陳奕迅 (Eason Chan)?');
+    expect(youtube.asked.searches).toEqual([]);
+    click('Search');
+    expect(await screen.findByTestId('curator-note')).toHaveTextContent('Found 2 songs by Eason Chan.');
+    expect(youtube.asked.searches).toEqual(['陳奕迅 KTV']);
+    click('Select all found');
+    click('Approve selected (2)');
+    const songs = await publish(writer);
+    expect(songs.map((s) => s.artist)).toEqual(['Eason Chan', 'Eason Chan', 'Eason Chan']);
+    expect(songs[1]!.aliases).toEqual(['陳奕迅']);
+  });
+
+  it('says what Gemini said when it refuses', async () => {
+    const { fake } = setup();
+    fake.failWith(new CuratorError('quota', 'Gemini’s free limit is used up for now.'));
+    await open();
+    await ask();
+    expect(await screen.findByRole('alert')).toHaveTextContent('free limit');
+  });
+});
+
+describe('the Gemini key', () => {
+  it('is tried before it is kept, in this browser only', async () => {
+    const { settings, fake } = setup({ settings: {} });
+    await open('Settings');
+    await screen.findByLabelText('Paste your Gemini key');
+    fake.failWith(new CuratorError('bad-key', 'Gemini refused the key.'));
+    type('Paste your Gemini key', 'bad');
+    click('Save Gemini settings');
+    expect(await screen.findByRole('alert')).toHaveTextContent('refused');
+    expect(settings.values.has('geminiKey')).toBe(false);
+    fake.failWith(null);
+    type('Paste your Gemini key', 'good');
+    click('Save Gemini settings');
+    await waitFor(() => expect(settings.values.get('geminiKey')).toBe('good'));
+    expect(settings.values.get('geminiModel')).toBe('model-1');
+  });
+});

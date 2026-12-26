@@ -78,6 +78,15 @@ for (const name of ['Stage', 'Remote']) {
   }
 }
 
+// Nor may the AI: its code and its address belong to Studio alone.
+for (const name of ['Stage', 'Remote']) {
+  const hit = [...files[name]].find((f) => f.endsWith('.js') && readFileSync(`dist/${f}`, 'utf8').includes('generativelanguage.googleapis.com'));
+  if (hit) {
+    console.log(`FAIL ${name} loads code that calls Gemini (${hit})`);
+    failed = true;
+  }
+}
+
 // The end-to-end test hooks must never ship: no scripted player global, no fixture library.
 import { readdirSync } from 'node:fs';
 const jsFiles = readdirSync('dist/assets').filter((f) => f.endsWith('.js'));

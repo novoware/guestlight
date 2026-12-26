@@ -1,3 +1,4 @@
+import { createFakeCurator } from './test/fakeCurator';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { createFakePlayer } from './adapters/fake-player';
@@ -32,7 +33,9 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <App
         ports={ports}
-        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}
+        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), curator: () => createFakeCurator().curator,
+        defaultModel: 'model-1',
+        createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}
       />
     </MemoryRouter>,
   );

@@ -150,3 +150,55 @@ test('a host saves a YouTube key, adds a song by link and from a search, and pub
   expect([...seen.keys]).toEqual([KEY]); // the key goes to YouTube and nowhere else
   expect(seen.searches).toBe(1);
 });
+
+// Gemini and YouTube are answered here with canned replies: the test checks Studio's own flow,
+// through the real Gemini SDK, not what either service would say.
+test('a host asks the curator for songs, approves what it found, and publishes', async ({ page }) => {
+  const ID = 'Cu7at0r1234';
+  const found = {
+    id: ID,
+    snippet: { title: 'Queen - Flash (Karaoke Version)', channelTitle: 'Sing King', liveBroadcastContent: 'none' },
+    contentDetails: { duration: 'PT2M50S' },
+    status: { embeddable: true, privacyStatus: 'public' },
+  };
+  await page.route('https://www.googleapis.com/youtube/v3/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/search')) return route.fulfill({ json: { items: [{ id: { videoId: ID } }] } });
+    return route.fulfill({ json: { items: [found] } });
+  });
+  await page.route('https://generativelanguage.googleapis.com/**', async (route) => {
+    const body = route.request().postData() ?? '';
+    const answer = body.includes('Suggest songs')
+      ? { songs: [{ title: 'Flash', artist: 'Queen', language: 'English', genres: ['Rock'] }] }
+      : body.includes('choose the video')
+        ? { picks: [{ song: 0, video: 0 }] }
+        : { name: 'Queen', aliases: [], language: 'English' };
+    await route.fulfill({
+      json: { id: 'i', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(answer) }] }] },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    });
+  });
+  await page.route('https://www.youtube.com/**', (route) => route.abort());
+
+  await resetEmulators();
+  await page.goto('studio');
+  await signInWithFakeGoogle(page, () => page.getByRole('button', { name: 'Sign in with Google' }).click());
+  await expect(page.getByTestId('publish-status')).toContainText('Nothing is published yet');
+  await addEveryGoogleUserAsHost();
+
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByLabel('Paste your key').fill('e2e-youtube');
+  await page.getByRole('button', { name: 'Save key' }).click();
+  await expect(page.getByTestId('key-status')).toContainText('A key is saved');
+  await page.getByLabel('Paste your Gemini key').fill('e2e-gemini');
+  await page.getByRole('button', { name: 'Save Gemini settings' }).click();
+  await expect(page.getByTestId('gemini-status')).toContainText('A Gemini key is saved');
+
+  await page.getByRole('tab', { name: 'Curator' }).click();
+  await page.getByLabel('What songs do you want?').fill('a Queen song');
+  await page.getByRole('button', { name: 'Suggest songs' }).click();
+  await page.getByRole('button', { name: 'Find videos for 1 song' }).click();
+  await page.getByRole('button', { name: 'Approve Flash' }).click();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByTestId('publish-status')).toContainText('Published as version 1');
+});
