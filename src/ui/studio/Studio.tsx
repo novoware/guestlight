@@ -15,17 +15,24 @@ import { TransferPanel } from './TransferPanel';
 import { useStudioPorts } from './studioPorts';
 import { useWorkshop } from './useWorkshop';
 
-type Section = 'songs' | 'add' | 'curator' | 'reports' | 'picks' | 'lists' | 'transfer' | 'settings';
+type AddWay = 'add' | 'curator' | 'picks';
+type Section = 'songs' | AddWay | 'lists' | 'reports' | 'transfer' | 'settings';
+
+// The ways of getting a song in, under the Add songs tab.
+const ADD_WAYS: { id: AddWay; label: string }[] = [
+  { id: 'add', label: 'Search or link' },
+  { id: 'curator', label: 'AI curator' },
+  { id: 'picks', label: 'Guest picks' },
+];
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'songs', label: 'Songs' },
   { id: 'add', label: 'Add songs' },
-  { id: 'curator', label: 'Curator' },
-  { id: 'reports', label: 'Reports' },
-  { id: 'picks', label: 'Guest picks' },
   { id: 'lists', label: 'Lists' },
+  { id: 'reports', label: 'Reports' },
   { id: 'transfer', label: 'Import / Export' },
   { id: 'settings', label: 'Settings' },
 ];
+const isAddWay = (section: Section): section is AddWay => ADD_WAYS.some((w) => w.id === section);
 
 export default function Studio() {
   const { auth } = useStudioPorts();
@@ -65,6 +72,11 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
   const workshop = useWorkshop(uid);
   const [section, setSection] = useState<Section>('songs');
   const [ask, setAsk] = useState(''); // a request the Reports tab hands to the curator
+  const [addWay, setAddWay] = useState<AddWay>('add'); // the way of adding used last
+  const go = (next: Section) => {
+    if (isAddWay(next)) setAddWay(next);
+    setSection(next);
+  };
   const { status, base, draft, changed, publishing, notice } = workshop;
 
   // Closing the tab with unpublished changes loses them, so the browser asks first.
@@ -119,11 +131,28 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         )}
       </div>
 
-      <div role="tablist" className="studio-tabs">
+      <div role="tablist" aria-label="Studio" className="studio-tabs">
         {SECTIONS.map((s) => (
-          <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => { setAsk(''); setSection(s.id); }}>{s.label}</button>
+          <button
+            key={s.id}
+            role="tab"
+            aria-selected={s.id === 'add' ? isAddWay(section) : section === s.id}
+            onClick={() => {
+              setAsk('');
+              go(s.id === 'add' ? addWay : s.id);
+            }}
+          >
+            {s.label}
+          </button>
         ))}
       </div>
+      {isAddWay(section) && (
+        <div role="tablist" aria-label="Add songs" className="studio-tabs studio-subtabs">
+          {ADD_WAYS.map((w) => (
+            <button key={w.id} role="tab" aria-selected={section === w.id} onClick={() => { setAsk(''); go(w.id); }}>{w.label}</button>
+          ))}
+        </div>
+      )}
 
       <PreviewProvider>
       <div role="tabpanel">
@@ -131,7 +160,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         {section === 'add' && <AddPanel library={draft} apply={workshop.apply} />}
         {section === 'curator' && <CuratorPanel uid={uid} library={draft} apply={workshop.apply} initialPrompt={ask} />}
         {section === 'reports' && (
-          <ReportsPanel uid={uid} library={draft} apply={workshop.apply} onAsk={(text) => { setAsk(text); setSection('curator'); }} />
+          <ReportsPanel uid={uid} library={draft} apply={workshop.apply} onAsk={(text) => { setAsk(text); go('curator'); }} />
         )}
         {section === 'picks' && <GuestPicksPanel uid={uid} library={draft} apply={workshop.apply} />}
         {section === 'lists' && <ListsPanel library={draft} apply={workshop.apply} />}

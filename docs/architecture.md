@@ -160,7 +160,7 @@ Studio has its own small set of ports (`src/ui/studio/studioPorts.tsx`: auth, th
 Studio can now look videos up on YouTube. It is the only place that does, and it needs the host's own YouTube Data API key.
 
 - **The key** is typed on the Settings tab. Studio checks it with one `videos.list` call before keeping it, and stores it only in this browser's IndexedDB (`guestlight-studio`), never in Firestore. It is never shown again after saving. A key typed in one browser is not known to another.
-- **Add songs tab:** paste a YouTube link (`videos.list`, 1 unit), or search YouTube (`search.list`, one of the 100 a day). A search result is always looked up again with `videos.list`, so every title, channel, length and embedding fact comes from YouTube's own record of the video, never from the search list.
+- **Add songs** tab, **Search or link:** paste a YouTube link (`videos.list`, 1 unit), or search YouTube (`search.list`, one of the 100 a day). A search result is always looked up again with `videos.list`, so every title, channel, length and embedding fact comes from YouTube's own record of the video, never from the search list.
 - **What is refused:** a video that cannot be embedded, is age-restricted, is not public, is a live stream, has no length, or runs past 10 minutes. A pasted link shows the reason; a search leaves these out and says how many.
 - **Before adding:** a first guess at title, singer and language from the video's title (`Artist - Title (Karaoke Version)` becomes Queen / Somebody To Love), a hint when the title does not say karaoke, a notice when the song is already in the library (same video, or same singer and title), and a preview. The host corrects the details and adds it to the draft, then publishes as usual. The Add form and the Edit form share one set of fields (title, singer, language, country, genres, decade, voice). Singer, language and country are drop-downs of what the library already uses (every singer in the library can be picked, and picking one brings their country and voice along, because the same singer has the same voice), genres are chips with an "Add a genre" drop-down, and "New…" in any of them opens a box for something not in the list yet.
 - **Search count:** Studio counts the searches it makes today and stops offering Search at 100. The count resets at midnight Pacific time and is an estimate; YouTube's own "quota exceeded" answer is what really stops a search. Pasting a link still works when searches run out.
@@ -200,7 +200,9 @@ The AI returns structured JSON validated against a schema. Song suggestions are 
 
 ### What Studio does today (Phase 6b)
 
-The **Curator** tab needs the host's YouTube key and one AI key, both typed on the Settings tab and kept in that browser only.
+Studio's tabs are Songs, Add songs, Lists, Reports, Import / Export and Settings. **Add songs** holds the three ways of getting a song in: Search or link, AI curator and Guest picks. It reopens the one used last.
+
+**AI curator** (under the Add songs tab) needs the host's YouTube key and one AI key, both typed on the Settings tab and kept in that browser only.
 
 - **Describe what you want:** the AI suggests songs, and the ones already in the library (under any of their names) are left out. The host then presses **Find videos**, one search per song, with the karaoke word of the song's language (`KTV`, `カラオケ`, `노래방`, otherwise `karaoke`).
 - **Songs by a singer:** the AI first says who was meant (陳奕迅 and Eason Chan are one singer), the host confirms, and one search of up to 50 videos fills the inbox.
@@ -211,7 +213,7 @@ The **Curator** tab needs the host's YouTube key and one AI key, both typed on t
 
 ### What Studio does today (Phase 6c)
 
-- **Reports tab** (counted in `core/reports.ts`, no AI or key needed): songs per language and voice; thin spots (a language with fewer than 10 songs, or fewer than 5 duets), each with a button that fills in the request on the Curator tab; singers who look like one under two names (differing only in spacing, or one saved as the other's alias), with one tap to merge; possible duplicates, with preview and remove. Duplicates are found under aliases too. Merging keeps the old names as aliases.
+- **Reports tab** (counted in `core/reports.ts`, no AI or key needed): songs per language and voice; thin spots (a language with fewer than 10 songs, or fewer than 5 duets), each with a button that fills in the request on the AI curator; singers who look like one under two names (differing only in spacing, or one saved as the other's alias), with one tap to merge; possible duplicates, with preview and remove. Duplicates are found under aliases too. Merging keeps the old names as aliases.
 - **Broken songs:** besides looking by hand, the host can ask for a suggested replacement (1 search). The AI chooses among the videos found, or the titles decide without an AI key. Nothing changes until the host takes it.
 
 ### Singer photos

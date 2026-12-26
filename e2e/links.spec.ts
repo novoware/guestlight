@@ -129,6 +129,7 @@ test('a guest pastes a link, the TV plays it, and the host finds it in Guest pic
     await studio.goto('studio');
     await signInWithFakeGoogle(studio, () => studio.getByRole('button', { name: 'Sign in with Google' }).click());
     await expect(studio.getByTestId('publish-status')).toBeVisible();
+    await studio.getByRole('tab', { name: 'Add songs' }).click();
     await studio.getByRole('tab', { name: 'Guest picks' }).click();
     await expect(studio.getByRole('heading', { name: 'Brought By A Guest (Lyrics)' })).toBeVisible();
     await expect(studio.getByText(/Some Channel · 3:33 · sung once/)).toBeVisible();

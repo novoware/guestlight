@@ -1115,3 +1115,14 @@ a {
   object-fit: cover;
   border-radius: 8px;
 }
+
+.studio-subtabs button {
+  background: none;
+  border-width: 0 0 2px;
+  border-radius: 0;
+}
+.studio-subtabs button[aria-selected='true'] {
+  background: none;
+  color: #ffd166;
+  border-color: #ffd166;
+}

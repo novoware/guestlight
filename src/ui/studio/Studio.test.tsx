@@ -88,7 +88,10 @@ const rowOf = (title: string) => screen.getByRole('checkbox', { name: `Select ${
 const chips = () => within(screen.getByRole('group', { name: 'Genres' })).queryAllByRole('listitem').map((li) => li.textContent!.replace('×', ''));
 const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const status = () => screen.getByTestId('publish-status').textContent;
-const goTo = (tab: string) => fireEvent.click(screen.getByRole('tab', { name: tab }));
+const goTo = (tab: string) => {
+  if (tab === 'Guest picks') goTo('Add songs'); // one of the ways of adding
+  fireEvent.click(screen.getByRole('tab', { name: tab }));
+};
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const chooseFile = async (label: string, name: string, text: string) => {
@@ -1020,5 +1023,24 @@ describe('guest picks', () => {
     click('Preview Abba - Waterloo');
     await flush();
     expect(player.loads.map((l) => l.videoId)).toEqual([P2]);
+  });
+});
+
+describe('the Add songs menu', () => {
+  const tabs = (name: string) => within(screen.getByRole('tablist', { name })).getAllByRole('tab').map((t) => t.textContent);
+
+  it('holds the three ways of adding, and reopens the one used last', async () => {
+    setup();
+    await screen.findByRole('tab', { name: 'Songs' });
+    expect(tabs('Studio')).toEqual(['Songs', 'Add songs', 'Lists', 'Reports', 'Import / Export', 'Settings']);
+    expect(screen.queryByRole('tablist', { name: 'Add songs' })).not.toBeInTheDocument();
+    goTo('Add songs');
+    expect(tabs('Add songs')).toEqual(['Search or link', 'AI curator', 'Guest picks']);
+    expect(screen.getByRole('tab', { name: 'Search or link' })).toHaveAttribute('aria-selected', 'true');
+    goTo('Guest picks');
+    goTo('Songs');
+    goTo('Add songs');
+    expect(screen.getByRole('tab', { name: 'Add songs' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Guest picks' })).toHaveAttribute('aria-selected', 'true');
   });
 });

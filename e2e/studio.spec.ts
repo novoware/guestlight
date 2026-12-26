@@ -194,7 +194,8 @@ test('a host asks the curator for songs, approves what it found, and publishes',
   await page.getByRole('button', { name: 'Save Gemini settings' }).click();
   await expect(page.getByTestId('ai-status')).toContainText('A Gemini key is saved');
 
-  await page.getByRole('tab', { name: 'Curator' }).click();
+  await page.getByRole('tab', { name: 'Add songs' }).click();
+  await page.getByRole('tab', { name: 'AI curator' }).click();
   await page.getByLabel('What songs do you want?').fill('a Queen song');
   await page.getByRole('button', { name: 'Suggest songs' }).click();
   await page.getByRole('button', { name: 'Find videos for 1 song' }).click();

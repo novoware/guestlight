@@ -74,7 +74,10 @@ function setup(
 afterEach(cleanup);
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const open = async (tab = 'Curator') => fireEvent.click(await screen.findByRole('tab', { name: tab }));
+const open = async (tab = 'AI curator') => {
+  if (tab === 'AI curator') fireEvent.click(await screen.findByRole('tab', { name: 'Add songs' }));
+  fireEvent.click(await screen.findByRole('tab', { name: tab }));
+};
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const ask = async (text = 'Eason Chan hits') => {
   await screen.findByLabelText('What songs do you want?');
