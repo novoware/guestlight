@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Player } from '../../ports/Player';
 import { useStudioPorts } from './studioPorts';
 
@@ -17,6 +18,13 @@ interface Preview {
 const PreviewContext = createContext<Preview>({ show: () => undefined, videoId: null, actions: null });
 
 export const usePreview = () => useContext(PreviewContext);
+
+// Puts a button in the preview panel while it is showing this video, so the host can act on what
+// they are watching.
+export function PreviewAction({ videoId, children }: { videoId: string; children: ReactNode }) {
+  const preview = usePreview();
+  return preview.videoId === videoId && preview.actions ? createPortal(children, preview.actions) : null;
+}
 
 // One preview player for the whole workshop. It is created the first time a preview is asked
 // for and kept after that; every later preview is loaded into it, and closing only pauses it.

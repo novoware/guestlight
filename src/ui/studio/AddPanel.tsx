@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addSong, type LibraryData } from '../../core/libraryEdit';
 import { singerProfile } from '../../core/library';
 import { canonicalTag, suggestTags } from '../../core/taxonomy';
@@ -67,6 +67,9 @@ export function AddForm({
     };
   });
   const [error, setError] = useState<string | null>(null);
+  // The form opens above the results, which may be far from where Add was pressed.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,7 +80,7 @@ export function AddForm({
   };
 
   return (
-    <form className="edit-form" onSubmit={submit} aria-label={`Add ${video.title}`}>
+    <form ref={form} className="edit-form add-form" onSubmit={submit} aria-label={`Add ${video.title}`}>
       <p className="muted">Adding “{video.title}” from {video.channel}. Check the details, then add it.</p>
       <SongFields library={library} values={values} onChange={setValues} />
       {error && <p role="alert">{error}</p>}

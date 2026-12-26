@@ -1126,3 +1126,8 @@ a {
   color: #ffd166;
   border-color: #ffd166;
 }
+
+/* Room for the publish bar, which stays at the top, when the Add form is scrolled to. */
+.add-form {
+  scroll-margin-top: 10rem;
+}

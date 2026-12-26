@@ -918,6 +918,26 @@ describe('broken songs', () => {
   });
 });
 
+describe('adding from the preview', () => {
+  const panel = () => within(screen.getByRole('region', { name: 'Preview' }));
+
+  it('offers Add beside the video, opens the form and brings it into view', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    setup({ key: 'k', videos: [video('aaaaaaaaaaz', { title: 'Abba - Waterloo (Karaoke)' })] });
+    await screen.findByRole('tab', { name: 'Songs' });
+    goTo('Add songs');
+    await screen.findByLabelText('Search YouTube');
+    type('Search YouTube', 'waterloo');
+    click('Search');
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview Abba - Waterloo (Karaoke)' }));
+    fireEvent.click(panel().getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('form', { name: 'Add Abba - Waterloo (Karaoke)' })).toBeInTheDocument();
+    expect(scrolled).toHaveBeenCalled();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+});
+
 describe('guest picks', () => {
   const P1 = 'Q1w2E3r4T5y';
   const P2 = 'Z9x8C7v6B5n';

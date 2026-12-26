@@ -5,7 +5,7 @@ import { describeProblem, videoProblem, type YouTubeVideo } from '../../core/you
 import { AddForm } from './AddPanel';
 import { ConfirmButton } from './Confirm';
 import type { Apply } from './messages';
-import { usePreview } from './Preview';
+import { PreviewAction, usePreview } from './Preview';
 import { useStudioPorts } from './studioPorts';
 import { describeYouTubeError, useYouTube } from './useYouTube';
 
@@ -98,6 +98,15 @@ export function GuestPicksPanel({ uid, library, apply }: { uid: string; library:
             const inLibrary = library.songs.some((s) => s.id === pick.id);
             return (
               <li key={pick.id} className={preview.videoId === pick.id ? 'previewing' : undefined}>
+                <PreviewAction videoId={pick.id}>
+                  {inLibrary ? (
+                    <span>Already in your library</span>
+                  ) : (
+                    <button className="primary" disabled={busy === pick.id} onClick={() => void keep(pick)}>
+                      {busy === pick.id ? 'Checking…' : 'Keep'}
+                    </button>
+                  )}
+                </PreviewAction>
                 <img src={`https://i.ytimg.com/vi/${pick.id}/mqdefault.jpg`} alt="" width={120} height={68} loading="lazy" />
                 <div className="song-main">
                   <h3>{pick.title}</h3>

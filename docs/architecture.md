@@ -209,7 +209,7 @@ Studio's tabs are Songs, Add songs, Lists, Reports, Import / Export and Settings
 - **Names:** songs are filed under the spelling the library already uses, or else the original script. Romanized and English names go in `aliases`, so guests find a song by either.
 - **Inbox:** preview, choose another of the videos found, edit, approve or reject, singly or in bulk. Approved songs join the draft as `addedBy: 'ai'`, with `refreshedAt` set to when YouTube described the video, and with the country the library already has for that singer (over the AI's); guests see them after **Publish**. Video facts older than 30 days are dropped and searched for again.
 - Leaving the tab stops a run. What was found is kept.
-- **Preview:** the one preview player is docked so it stays in view while lists scroll: in a column on the right of wide (or short) screens, along the bottom otherwise. It names the song, the row playing is outlined, and for an inbox song it has Approve, Reject and Next, so a batch can be reviewed without going back to the list. Its buttons sit below the video; nothing covers it.
+- **Preview:** the one preview player is docked so it stays in view while lists scroll: in a column on the right of wide (or short) screens, along the bottom otherwise. It names the song, the row playing is outlined, and for a search result it has Add, for a guest pick Keep, and for an inbox song it has Approve, Reject and Next, so a batch can be reviewed without going back to the list. Its buttons sit below the video; nothing covers it.
 
 ### What Studio does today (Phase 6c)
 
