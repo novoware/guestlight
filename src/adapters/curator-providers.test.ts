@@ -113,3 +113,21 @@ describe('a busy model', () => {
     });
   });
 });
+
+describe('naming the song in one video', () => {
+  const video = { title: 'Queen - Flash (Karaoke)', channel: 'c', durationSec: 200 };
+  const answering = (body: unknown) => {
+    const create = vi.fn(async (_p: Record<string, unknown>) => ({ output_text: JSON.stringify(body) }));
+    return { create, curator: createGeminiCurator('k', 'm', { create }) };
+  };
+
+  it('sends the video’s title and channel, and reads the song', async () => {
+    const { create, curator } = answering({ title: 'Flash', artist: 'Queen', language: 'English', genres: ['Rock'] });
+    expect(await curator.describe(video)).toEqual({ title: 'Flash', artist: 'Queen', language: 'English', genres: ['Rock'] });
+    expect(create.mock.calls[0]![0].input).toContain('Queen - Flash (Karaoke)');
+  });
+
+  it('gives nothing when the AI cannot tell', async () => {
+    expect(await answering({ title: '', artist: '', language: '', genres: [] }).curator.describe(video)).toBeNull();
+  });
+});

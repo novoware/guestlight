@@ -50,6 +50,8 @@ export interface Curator {
   // Who the host meant: "Eason Chan" and "陳奕迅" are the same singer.
   singer(typed: string): Promise<SingerName>;
   suggest(request: SuggestRequest): Promise<Suggestion[]>;
+  // Which song one video is, with its tags; null when the AI cannot tell.
+  describe(video: VideoFacts): Promise<Suggestion | null>;
   // Which song each video is a karaoke version of, for videos of one singer. Videos that are not
   // karaoke, or are by someone else, are left out.
   identify(singer: SingerName, videos: readonly VideoFacts[]): Promise<Identified[]>;

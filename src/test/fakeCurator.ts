@@ -8,9 +8,10 @@ export function createFakeCurator(
     suggestions?: Suggestion[];
     identified?: Identified[];
     picks?: (number | null | undefined)[];
+    described?: Suggestion;
   } = {},
 ) {
-  const asked = { suggest: [] as SuggestRequest[], singer: [] as string[], keys: [] as string[] };
+  const asked = { suggest: [] as SuggestRequest[], singer: [] as string[], keys: [] as string[], describe: [] as string[] };
   let failure: CuratorError | null = null;
   const check = () => {
     if (failure) throw failure;
@@ -25,6 +26,11 @@ export function createFakeCurator(
       asked.suggest.push(request);
       check();
       return answers.suggestions ?? [];
+    },
+    async describe(video) {
+      asked.describe.push(video.title);
+      check();
+      return answers.described ?? null;
     },
     async identify() {
       check();

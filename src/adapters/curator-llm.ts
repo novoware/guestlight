@@ -137,6 +137,16 @@ export function createLlmCurator(model: string, { name, send, fallbackModel }: P
       return parseSuggestions(raw);
     },
 
+    async describe({ title, channel, durationSec }) {
+      const raw = await ask(
+        'Which song is this karaoke video? Give its title, singer and tags. Name the original singer, not the channel ' +
+          'that made the karaoke. If you cannot tell, give an empty title and singer.',
+        { title, channel, seconds: durationSec },
+        object(SONG, SONG_REQUIRED),
+      );
+      return parseSuggestions({ songs: [raw] })[0] ?? null;
+    },
+
     async identify(singer, videos) {
       const raw = await ask(
         'These are YouTube search results. For each one that is a karaoke, instrumental or lyrics version of a song by ' +

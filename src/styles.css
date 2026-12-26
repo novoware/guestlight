@@ -1131,3 +1131,7 @@ a {
 .add-form {
   scroll-margin-top: 10rem;
 }
+
+fieldset.plain {
+  display: contents;
+}

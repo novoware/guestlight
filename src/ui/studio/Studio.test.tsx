@@ -4,6 +4,7 @@ import { normalizeArtist } from '../../core/library';
 import type { LibraryData } from '../../core/libraryEdit';
 import { libraryToJson, songsToCsv } from '../../core/libraryTransfer';
 import type { Song } from '../../core/model';
+import { CuratorError } from '../../ports/Curator';
 import { createFakeAuth } from '../../test/fakeAuth';
 import type { YouTubeVideo } from '../../core/youtubeVideo';
 import { createFakePlayer } from '../../adapters/fake-player';
@@ -41,7 +42,7 @@ const library = (): LibraryData => ({
 });
 
 function setup(
-  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; picks?: GuestPick[]; key?: string; settings?: Record<string, string> } = {},
+  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; picks?: GuestPick[]; key?: string; settings?: Record<string, string>; ai?: ReturnType<typeof createFakeCurator> } = {},
 ) {
   resetStores();
   const auth = createFakeAuth(options.user === undefined ? { uid: 'host', isHost: true } : options.user);
@@ -66,7 +67,7 @@ function setup(
       return youtube;
     },
     createPlayer: () => player,
-    photos: createFakePhotos().photos, curator: () => createFakeCurator().curator,
+    photos: createFakePhotos().photos, curator: () => (options.ai ?? createFakeCurator()).curator,
     aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' },
     loadStarter: async () => options.starter ?? libraryToJson({ songs: [song(D, 'Starter Song', 'Starter Singer')], lists: [] }),
   };
@@ -938,6 +939,57 @@ describe('adding from the preview', () => {
     click('Cancel'); // closing the form runs the effect's cleanup
     expect(screen.getByRole('tab', { name: 'Songs' })).toBeInTheDocument();
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+});
+
+describe('filling in the Add form with AI', () => {
+  const waterloo = video('aaaaaaaaaaz', { title: 'abba waterloo ktv' });
+  const described = {
+    title: 'Waterloo', artist: 'abba', language: 'english', genres: ['pop'], decade: '1970s', vocal: 'group' as const,
+    country: 'Sweden', artistAliases: ['アバ'],
+  };
+  const openForm = async (settings: Record<string, string>, ai = createFakeCurator({ described })) => {
+    const made = setup({ settings, ai, videos: [waterloo] });
+    await screen.findByRole('tab', { name: 'Songs' });
+    goTo('Add songs');
+    await screen.findByLabelText('Search YouTube');
+    type('Search YouTube', 'waterloo');
+    click('Search');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add abba waterloo ktv' }));
+    return made;
+  };
+  const keys = { youtubeKey: 'k', geminiKey: 'g' };
+
+  it('fills the details for the host to check, and adds them only on Add to library', async () => {
+    const { writer } = await openForm(keys);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill in with AI' }));
+    expect(await screen.findByTestId('ai-filled')).toHaveTextContent('アバ');
+    expect(screen.getByLabelText('Title')).toHaveValue('Waterloo');
+    click('Add to library');
+    click('Publish');
+    await screen.findByText(/Published as version/);
+    const added = (await writer.read('host')).songs.find((s) => s.id === waterloo.id);
+    expect(added).toMatchObject({
+      title: 'Waterloo', artist: 'abba', language: 'English', genres: ['Pop'], decade: '1970s', vocal: 'group',
+      country: 'Sweden', aliases: ['アバ'], addedBy: 'host',
+    });
+  });
+
+  it('says when it cannot tell, or when the AI fails, and leaves the form alone', async () => {
+    const ai = createFakeCurator();
+    await openForm(keys, ai);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill in with AI' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not tell');
+    ai.failWith(new CuratorError('quota', 'Gemini’s limit is used up.'));
+    click('Fill in with AI');
+    expect(await screen.findByText('Gemini’s limit is used up.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to library' })).toBeEnabled();
+  });
+
+  it('says where to add a key when there is none', async () => {
+    await openForm({ youtubeKey: 'k' });
+    expect(await screen.findByText(/add an AI key on the Settings tab/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fill in with AI' })).not.toBeInTheDocument();
   });
 });
 
