@@ -417,6 +417,10 @@ a {
   padding-right: 2rem; /* keep clear of the exit icon */
 }
 .fs-song {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-weight: 700;
   font-size: 1.3rem;
 }
@@ -427,14 +431,12 @@ a {
   letter-spacing: 0.1em;
   color: #b9b0e8;
 }
-.fs-list {
-  margin: 0;
-  padding-left: 1.2rem;
+/* One line, however long the names are: the box must not grow over the video. */
+.fs-overlay .fs-upnext {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 0.95rem;
-}
-.fs-list li {
-  margin-bottom: 0.15rem;
-  overflow-wrap: anywhere;
 }
 .fs-next {
   color: #b9b0e8;
