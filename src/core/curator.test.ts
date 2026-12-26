@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { newSuggestions, parseIdentified, parseSuggestions, type Suggestion } from './curator';
+import {
+  karaokeQuery, librarySinger, newSuggestions, parseIdentified, parseSinger, parseSuggestions, songAliases, type Suggestion,
+} from './curator';
 import type { Song } from './model';
 
 const suggestion = (over: Partial<Suggestion> = {}): Suggestion => ({
@@ -81,5 +83,38 @@ describe('parseIdentified', () => {
   it('drops positions that were never offered or are used twice', () => {
     const raw = { songs: [entry(-1), entry(3), entry(1.5), entry('0'), entry(0), entry(0, { title: 'Flash' })] };
     expect(parseIdentified(raw, 3)).toEqual([{ index: 0, suggestion: suggestion() }]);
+  });
+});
+
+describe('other names', () => {
+  const eason = { title: '十年', artist: '陳奕迅', language: 'Cantonese', genres: [], titleAliases: ['Ten Years'], artistAliases: ['Eason Chan'] };
+
+  it('knows a library song by any of its names', () => {
+    expect(newSuggestions([song('Ten Years', 'Eason Chan')], [eason]).fresh).toEqual([]);
+    expect(newSuggestions([{ ...song('十年', '陳奕迅'), aliases: ['Eason Chan'] }], [{ ...suggestion(), title: '十年', artist: 'Eason Chan' }]).fresh).toEqual([]);
+  });
+
+  it('files a new song under the spelling the library has, keeping the others as aliases', () => {
+    const [read] = newSuggestions([song('Other', 'Eason Chan')], [eason]).fresh;
+    expect(read!.artist).toBe('Eason Chan');
+    expect(songAliases(read!)).toEqual(['陳奕迅', 'Ten Years']);
+  });
+
+  it('uses the singer name as understood when the library has none', () => {
+    expect(librarySinger([], { name: '陳奕迅', aliases: ['Eason Chan'] })).toEqual({ name: '陳奕迅', aliases: ['Eason Chan'] });
+  });
+
+  it('reads who the host meant', () => {
+    expect(parseSinger({ name: ' 陳奕迅 ', aliases: ['Eason Chan', 1], language: 'Cantonese' })).toEqual({
+      name: '陳奕迅', aliases: ['Eason Chan'], language: 'Cantonese',
+    });
+    expect(parseSinger({ name: '' })).toBeNull();
+  });
+
+  it('searches with the karaoke word of the language', () => {
+    expect(karaokeQuery('陳奕迅', '十年', 'Cantonese')).toBe('陳奕迅 十年 KTV');
+    expect(karaokeQuery('宇多田ヒカル', '', 'Japanese')).toBe('宇多田ヒカル カラオケ');
+    expect(karaokeQuery('BTS', 'Dynamite', 'Korean')).toBe('BTS Dynamite 노래방');
+    expect(karaokeQuery('Queen', 'Flash', 'English')).toBe('Queen Flash karaoke');
   });
 });

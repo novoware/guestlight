@@ -3,6 +3,8 @@
 // Each function gives back a new inbox.
 
 import type { Suggestion } from './curator';
+import { STALE_AFTER_DAYS } from './library';
+import { chooseVideo } from './matching';
 import type { YouTubeVideo } from './youtubeVideo';
 
 export type InboxStatus = 'waiting' | 'found' | 'not-found' | 'added' | 'rejected';
@@ -13,6 +15,7 @@ export interface InboxItem {
   status: InboxStatus;
   candidates: YouTubeVideo[];
   videoId?: string; // always one of the candidates
+  foundAt?: number; // when YouTube described the candidates: the song's refreshedAt
 }
 
 export function addToInbox(inbox: readonly InboxItem[], suggestions: readonly Suggestion[], newKey: () => string): InboxItem[] {
@@ -29,10 +32,47 @@ export function foundInInbox(
   key: string,
   candidates: readonly YouTubeVideo[],
   videoId: string | undefined,
+  nowMs: number,
 ): InboxItem[] {
   return change(inbox, key, ({ videoId: _old, ...item }) => {
-    const next: InboxItem = { ...item, candidates: [...candidates], status: 'not-found' };
+    const next: InboxItem = { ...item, candidates: [...candidates], status: 'not-found', foundAt: nowMs };
     return videoId && candidates.some((v) => v.id === videoId) ? { ...next, status: 'found', videoId } : next;
+  });
+}
+
+// The AI's choice among a song's candidates, arriving after the score's own choice was recorded.
+// It never undoes what the host has since decided.
+export function pickInInbox(inbox: readonly InboxItem[], key: string, pick: number | null | undefined): InboxItem[] {
+  return change(inbox, key, (item) => {
+    if (pick === undefined || (item.status !== 'found' && item.status !== 'not-found')) return item;
+    const { videoId: _old, ...rest } = item;
+    const video = chooseVideo(item.suggestion, item.candidates, pick);
+    return video ? { ...rest, status: 'found', videoId: video.id } : { ...rest, status: 'not-found' };
+  });
+}
+
+// Songs that came with their videos already (a singer search).
+export function addFoundToInbox(
+  inbox: readonly InboxItem[],
+  found: readonly { suggestion: Suggestion; candidates: YouTubeVideo[] }[],
+  newKey: () => string,
+  nowMs: number,
+): InboxItem[] {
+  return [
+    ...inbox,
+    ...found.map(({ suggestion, candidates }) => ({
+      key: newKey(), suggestion, candidates, status: 'found' as const, videoId: candidates[0]!.id, foundAt: nowMs,
+    })),
+  ];
+}
+
+// YouTube's facts may be kept for 30 days: older ones are forgotten and searched for again.
+export function dropStale(inbox: readonly InboxItem[], nowMs: number): InboxItem[] {
+  return inbox.map((item) => {
+    if (item.foundAt === undefined || nowMs - item.foundAt <= STALE_AFTER_DAYS * 86_400_000) return item;
+    const { videoId: _v, foundAt: _f, ...rest } = item;
+    const done = item.status === 'added' || item.status === 'rejected';
+    return { ...rest, candidates: [], status: done ? item.status : 'waiting' };
   });
 }
 

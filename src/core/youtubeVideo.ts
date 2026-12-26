@@ -74,6 +74,7 @@ export interface SongDraft {
   country?: string;
   decade?: string;
   vocal?: Vocal;
+  aliases?: string[];
 }
 
 // Brackets that only say "karaoke version", never "(Live)" or "(Remix)".
@@ -123,10 +124,11 @@ export function songFromVideo(
   addedBy: Song['addedBy'] = 'host',
 ): Song {
   const artist = draft.artist.trim();
-  const optional: Partial<Pick<Song, 'country' | 'decade' | 'vocal'>> = {};
+  const optional: Partial<Pick<Song, 'country' | 'decade' | 'vocal' | 'aliases'>> = {};
   if (draft.country?.trim()) optional.country = draft.country.trim();
   if (draft.decade?.trim()) optional.decade = draft.decade.trim();
   if (draft.vocal) optional.vocal = draft.vocal;
+  if (draft.aliases?.length) optional.aliases = draft.aliases;
   return {
     ...optional,
     id: video.id,

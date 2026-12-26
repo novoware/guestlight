@@ -9,6 +9,8 @@ export interface Wanted {
   title: string;
   artist: string;
   durationSec?: number;
+  titleAliases?: string[];
+  artistAliases?: string[];
 }
 
 // Scripts written without spaces between words, where "whole word" means nothing.
@@ -26,13 +28,15 @@ const NO_VOCALS = /karaoke|\bktv\b|instrumental|backing track|minus one|卡拉|�
 // Higher is better. null: not clearly the karaoke version of this song.
 export function matchScore(wanted: Wanted, video: YouTubeVideo): number | null {
   const title = plainText(video.title);
-  if (!contains(title, normalizeTitle(wanted.title))) return null;
+  const titles = [wanted.title, ...(wanted.titleAliases ?? [])];
+  if (!titles.some((t) => contains(title, normalizeTitle(t)))) return null;
   const words = `${video.title} ${video.channel}`;
   if (!looksLikeKaraoke(words)) return null;
 
-  const artist = normalizeArtist(wanted.artist);
+  const channel = plainText(video.channel);
+  const artists = [wanted.artist, ...(wanted.artistAliases ?? [])].map(normalizeArtist);
   let score = 0;
-  if (contains(title, artist) || contains(plainText(video.channel), artist)) score += 100;
+  if (artists.some((a) => contains(title, a) || contains(channel, a))) score += 100;
   if (NO_VOCALS.test(words)) score += 50;
   else if (LYRICS_ONLY.test(words)) score += 10;
   if (wanted.durationSec) score += Math.max(0, 40 - Math.abs(video.durationSec - wanted.durationSec) / 3);

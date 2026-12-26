@@ -2,7 +2,7 @@
 // video titles, channels and lengths, never ids, and answers with positions in what it was shown,
 // so it cannot supply a video.
 
-import type { Identified, Suggestion } from '../core/curator';
+import type { Identified, SingerName, Suggestion } from '../core/curator';
 
 export type CuratorErrorCode =
   | 'bad-key' // the key is missing or wrong
@@ -36,10 +36,13 @@ export interface SuggestRequest {
 }
 
 export interface Curator {
+  // Who the host meant: "Eason Chan" and "陳奕迅" are the same singer.
+  singer(typed: string): Promise<SingerName>;
   suggest(request: SuggestRequest): Promise<Suggestion[]>;
   // Which song each video is a karaoke version of, for videos of one singer. Videos that are not
   // karaoke, or are by someone else, are left out.
-  identify(artist: string, videos: readonly VideoFacts[]): Promise<Identified[]>;
-  // For each song, the position of its best karaoke video, or null when none fits.
-  pick(choices: readonly { song: Suggestion; videos: readonly VideoFacts[] }[]): Promise<(number | null)[]>;
+  identify(singer: SingerName, videos: readonly VideoFacts[]): Promise<Identified[]>;
+  // For each song, the position of its best karaoke video, null when none fits, or undefined
+  // when the AI gave no answer for it.
+  pick(choices: readonly { song: Suggestion; videos: readonly VideoFacts[] }[]): Promise<(number | null | undefined)[]>;
 }
