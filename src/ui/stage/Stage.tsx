@@ -15,7 +15,6 @@ import { enterFullscreen, exitFullscreen, useFullscreen } from './useFullscreen'
 import { useWakeLock } from './useWakeLock';
 
 // How many songs the full-screen corner box lists under "Up next".
-const FS_UP_NEXT = 4;
 
 export default function Stage() {
   const { auth, library } = usePorts();
@@ -272,14 +271,12 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
             {upNext.length === 0 ? (
               <p className="fs-next">Nothing queued yet</p>
             ) : (
-              <ol className="fs-list">
-                {upNext.slice(0, FS_UP_NEXT).map((item) => (
-                  <li key={item.id}>
-                    <span className="avatar" aria-hidden="true">{iconOf(item.singerUid)}</span> <strong>{nameOf(item.singerUid)}</strong> · {label(item).title}
-                  </li>
-                ))}
-                {upNext.length > FS_UP_NEXT && <li className="fs-next">and {upNext.length - FS_UP_NEXT} more</li>}
-              </ol>
+              <>
+                <p className="fs-upnext">
+                  <span className="avatar" aria-hidden="true">{iconOf(upNext[0]!.singerUid)}</span> <strong>{nameOf(upNext[0]!.singerUid)}</strong> · {label(upNext[0]!).title}
+                </p>
+                {upNext.length > 1 && <p className="fs-next">and {upNext.length - 1} more</p>}
+              </>
             )}
             {autoplayBlocked && (
               <button className="fs-button" onClick={() => controllerRef.current?.resumePlayback()}>
