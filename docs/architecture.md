@@ -205,7 +205,7 @@ The **Curator** tab needs the host's YouTube key and one AI key, both typed on t
 - **Describe what you want:** the AI suggests songs, and the ones already in the library (under any of their names) are left out. The host then presses **Find videos**, one search per song, with the karaoke word of the song's language (`KTV`, `カラオケ`, `노래방`, otherwise `karaoke`).
 - **Songs by a singer:** the AI first says who was meant (陳奕迅 and Eason Chan are one singer), the host confirms, and one search of up to 50 videos fills the inbox.
 - **Names:** songs are filed under the spelling the library already uses, or else the original script. Romanized and English names go in `aliases`, so guests find a song by either.
-- **Inbox:** preview, choose another of the videos found, edit, approve or reject, singly or in bulk. Approved songs join the draft as `addedBy: 'ai'`, with `refreshedAt` set to when YouTube described the video; guests see them after **Publish**. Video facts older than 30 days are dropped and searched for again.
+- **Inbox:** preview, choose another of the videos found, edit, approve or reject, singly or in bulk. Approved songs join the draft as `addedBy: 'ai'`, with `refreshedAt` set to when YouTube described the video, and with the country the library already has for that singer (over the AI's); guests see them after **Publish**. Video facts older than 30 days are dropped and searched for again.
 - Leaving the tab stops a run. What was found is kept.
 
 ### What Studio does today (Phase 6c)

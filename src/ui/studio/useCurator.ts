@@ -192,14 +192,16 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
         artist: s.artist,
         language: s.language,
         genres: s.genres,
-        country: s.country ?? known.country,
         decade: s.decade,
         vocal: s.vocal ?? known.vocal,
         aliases: songAliases(s),
       };
       const problem = apply((l) => {
         // refreshedAt is when YouTube described the video, which may be days before approval.
-        const song = songFromVideo(video, draft, now(), suggestTags(l.songs), 'ai');
+        // A singer already in the library keeps the country they have there, whatever the AI says.
+        // Read from `l`, so songs approved together agree with each other too.
+        const country = singerProfile(l.songs, s.artist).country ?? s.country;
+        const song = songFromVideo(video, { ...draft, country }, now(), suggestTags(l.songs), 'ai');
         return addSong(l, { ...song, refreshedAt: item.foundAt ?? song.refreshedAt });
       });
       if (problem) refused = `${s.title}: ${problem}`;

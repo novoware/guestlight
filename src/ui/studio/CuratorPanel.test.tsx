@@ -111,6 +111,18 @@ describe('the curator tab', () => {
     ]);
   });
 
+  it('keeps the country the library already has for a singer', async () => {
+    const { writer } = setup({
+      library: { songs: [{ ...old, country: 'Hong Kong' }], lists: [] },
+      answers: { suggestions: [suggestion('十年', { country: 'China', artistAliases: ['Eason Chan'] })] },
+    });
+    await open();
+    await ask();
+    fireEvent.click(await screen.findByRole('button', { name: 'Find videos for 1 song' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve 十年' }));
+    expect((await publish(writer)).map((s) => s.country)).toEqual(['Hong Kong', 'Hong Kong']);
+  });
+
   it('takes the AI’s choice of video', async () => {
     setup({ answers: { suggestions: [suggestion('十年')], picks: [null] } });
     await open();
