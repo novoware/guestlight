@@ -7,6 +7,7 @@ import { draftFromVideo, songFromVideo, type YouTubeVideo } from '../../core/you
 import type { Apply } from './messages';
 import { knownSinger, SongFields, type SongValues } from './SongFields';
 import { useStudioPorts } from './studioPorts';
+import { SparkleIcon } from './icons';
 import { useAi } from './useAi';
 import { VideoFinder } from './VideoFinder';
 
@@ -128,7 +129,8 @@ export function AddForm({
       {ai.loaded &&
         (ai.ai ? (
           <div className="row">
-            <button type="button" disabled={filling} onClick={() => void fillIn()}>
+            <button type="button" className="with-icon" disabled={filling} onClick={() => void fillIn()}>
+              <SparkleIcon />
               {filling ? `Asking ${ai.name}…` : 'Fill in with AI'}
             </button>
           </div>

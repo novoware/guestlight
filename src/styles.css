@@ -1135,3 +1135,24 @@ a {
 fieldset.plain {
   display: contents;
 }
+
+.studio-tabs button,
+.studio .with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.icon {
+  flex: none;
+}
+/* On a phone the icon sits above its label, so the menus do not wrap onto extra rows. */
+@media (max-width: 32rem) {
+  .studio-tabs button {
+    flex: 1 1 30%;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding-inline: 0.25rem;
+    font-size: 0.8rem;
+  }
+}

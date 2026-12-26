@@ -6,6 +6,9 @@ import { AddPanel } from './AddPanel';
 import { AiSettings } from './AiSettings';
 import { CuratorPanel } from './CuratorPanel';
 import { GuestPicksPanel } from './GuestPicksPanel';
+import {
+  AddIcon, GuestsIcon, ListsIcon, ReportsIcon, SearchIcon, SettingsIcon, SongsIcon, SparkleIcon, TransferIcon,
+} from './icons';
 import { ListsPanel } from './ListsPanel';
 import { PreviewProvider } from './Preview';
 import { ReportsPanel } from './ReportsPanel';
@@ -19,18 +22,18 @@ type AddWay = 'add' | 'curator' | 'picks';
 type Section = 'songs' | AddWay | 'lists' | 'reports' | 'transfer' | 'settings';
 
 // The ways of getting a song in, under the Add songs tab.
-const ADD_WAYS: { id: AddWay; label: string }[] = [
-  { id: 'add', label: 'Search or link' },
-  { id: 'curator', label: 'AI curator' },
-  { id: 'picks', label: 'Guest picks' },
+const ADD_WAYS: { id: AddWay; label: string; Icon: () => React.JSX.Element }[] = [
+  { id: 'add', label: 'Search or link', Icon: SearchIcon },
+  { id: 'curator', label: 'AI curator', Icon: SparkleIcon },
+  { id: 'picks', label: 'Guest picks', Icon: GuestsIcon },
 ];
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: 'songs', label: 'Songs' },
-  { id: 'add', label: 'Add songs' },
-  { id: 'lists', label: 'Lists' },
-  { id: 'reports', label: 'Reports' },
-  { id: 'transfer', label: 'Import / Export' },
-  { id: 'settings', label: 'Settings' },
+const SECTIONS: { id: Section; label: string; Icon: () => React.JSX.Element }[] = [
+  { id: 'songs', label: 'Songs', Icon: SongsIcon },
+  { id: 'add', label: 'Add songs', Icon: AddIcon },
+  { id: 'lists', label: 'Lists', Icon: ListsIcon },
+  { id: 'reports', label: 'Reports', Icon: ReportsIcon },
+  { id: 'transfer', label: 'Import / Export', Icon: TransferIcon },
+  { id: 'settings', label: 'Settings', Icon: SettingsIcon },
 ];
 const isAddWay = (section: Section): section is AddWay => ADD_WAYS.some((w) => w.id === section);
 
@@ -142,6 +145,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
               go(s.id === 'add' ? addWay : s.id);
             }}
           >
+            <s.Icon />
             {s.label}
           </button>
         ))}
@@ -149,7 +153,10 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
       {isAddWay(section) && (
         <div role="tablist" aria-label="Add songs" className="studio-tabs studio-subtabs">
           {ADD_WAYS.map((w) => (
-            <button key={w.id} role="tab" aria-selected={section === w.id} onClick={() => { setAsk(''); go(w.id); }}>{w.label}</button>
+            <button key={w.id} role="tab" aria-selected={section === w.id} onClick={() => { setAsk(''); go(w.id); }}>
+              <w.Icon />
+              {w.label}
+            </button>
           ))}
         </div>
       )}
