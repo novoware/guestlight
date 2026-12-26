@@ -24,7 +24,7 @@ GuestLight is a static web app (PWA) with no backend server:
 | Firebase (free Spark plan) | Host Google sign-in, anonymous guests, the song library and live party rooms in Firestore |
 | YouTube IFrame Player | Playback on the TV |
 | YouTube Data API | Checking videos when the host curates or a guest pastes a link (the app never searches YouTube for guests) |
-| Gemini API | The AI curator in Studio (optional) |
+| Gemini, Claude or OpenAI API | The AI curator in Studio (optional) |
 | Google Drive | Library backup, in the host's own Drive |
 | GitHub Pages + Actions | Hosting, CI, and nightly cleanup and refresh jobs |
 
@@ -37,7 +37,7 @@ You'll need:
 - Node.js (LTS)
 - A Firebase project on the Spark plan, with Google and Anonymous sign-in turned on and Firestore created
 - A YouTube Data API v3 browser key, restricted to your site's domain and `localhost`
-- Optionally, a Gemini API key from Google AI Studio
+- Optionally, an AI key for the curator: Gemini (free tier, from Google AI Studio), Claude or OpenAI (both paid)
 
 Put your keys in `.env.local`, which git ignores (copy `.env.local.example`). Never commit keys.
 

@@ -8,7 +8,7 @@ import { ConfirmButton } from './Confirm';
 import type { Apply } from './messages';
 import { usePreview } from './Preview';
 import { useStudioPorts } from './studioPorts';
-import { useGemini } from './useGemini';
+import { useAi } from './useAi';
 import { describeYouTubeError, useYouTube } from './useYouTube';
 import { VideoFinder } from './VideoFinder';
 
@@ -19,7 +19,7 @@ export function BrokenSongs({ library, apply }: { library: LibraryData; apply: A
   const [replacing, setReplacing] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const yt = useYouTube();
-  const gemini = useGemini();
+  const ai = useAi();
   if (broken.length === 0) return null;
 
   return (
@@ -45,7 +45,7 @@ export function BrokenSongs({ library, apply }: { library: LibraryData; apply: A
               />
             </div>
             {yt.data && (
-              <SuggestedReplacement song={song} library={library} apply={apply} yt={yt} ai={gemini.ai} onDone={setNote} />
+              <SuggestedReplacement song={song} library={library} apply={apply} yt={yt} ai={ai.ai} onDone={setNote} />
             )}
             {replacing === song.id && (
               <Replacement
@@ -85,8 +85,8 @@ function Replacement({
   );
 }
 
-// One search for another video of a broken song. Gemini chooses among what was found, or the
-// titles decide when there is no Gemini key. Nothing changes until the host takes it.
+// One search for another video of a broken song. The AI chooses among what was found, or the
+// titles decide when there is no AI key. Nothing changes until the host takes it.
 function SuggestedReplacement({
   song, library, apply, yt, ai, onDone,
 }: {
@@ -94,7 +94,7 @@ function SuggestedReplacement({
   library: LibraryData;
   apply: Apply;
   yt: ReturnType<typeof useYouTube>;
-  ai: ReturnType<typeof useGemini>['ai'];
+  ai: ReturnType<typeof useAi>['ai'];
   onDone: (problem: string | null) => void;
 }) {
   const { now } = useStudioPorts();

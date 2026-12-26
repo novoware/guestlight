@@ -6,7 +6,7 @@ import type { Apply } from './messages';
 import { usePreview } from './Preview';
 import { SongFields, type SongValues } from './SongFields';
 import { useCurator, type CuratorTools } from './useCurator';
-import { useGemini } from './useGemini';
+import { useAi } from './useAi';
 import { useYouTube } from './useYouTube';
 
 export function CuratorPanel({
@@ -18,18 +18,18 @@ export function CuratorPanel({
   initialPrompt?: string;
 }) {
   const yt = useYouTube();
-  const gemini = useGemini();
+  const ai = useAi();
   const curator = useCurator(uid, library, apply);
   const [prompt, setPrompt] = useState(initialPrompt);
   const [typed, setTyped] = useState('');
   const [singer, setSinger] = useState<SingerName | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
-  if (!yt.loaded || !gemini.loaded || !curator.inbox) return <p className="muted">Loading…</p>;
-  if (!yt.data || !gemini.ai) {
-    return <p role="status">To use the curator, add your YouTube API key and your Gemini API key on the Settings tab first.</p>;
+  if (!yt.loaded || !ai.loaded || !curator.inbox) return <p className="muted">Loading…</p>;
+  if (!yt.data || !ai.ai) {
+    return <p role="status">To use the curator, add your YouTube API key and your {ai.name} API key on the Settings tab first.</p>;
   }
-  const tools: CuratorTools = { ai: gemini.ai, youtube: yt.data, searchesLeft: yt.searchesLeft, countSearch: yt.countSearch };
+  const tools: CuratorTools = { ai: ai.ai, aiName: ai.name, youtube: yt.data, searchesLeft: yt.searchesLeft, countSearch: yt.countSearch };
   const { inbox, busy } = curator;
   const waiting = toSearch(inbox).length;
 

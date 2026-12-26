@@ -48,7 +48,7 @@ describe('the Gemini curator', () => {
     [{ status: 401 }, 'bad-key'],
     [{ status: 429 }, 'quota'],
     [{ status: 404 }, 'unavailable'],
-    [{ status: 503 }, 'other'],
+    [{ status: 503 }, 'busy'],
     [new TypeError('fetch failed'), 'network'],
   ])('explains %o', async (error, code) => {
     await expect(createGeminiCurator('k', 'm', failing(error)).singer('x')).rejects.toMatchObject({ code });

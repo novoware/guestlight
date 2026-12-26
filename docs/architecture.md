@@ -185,23 +185,25 @@ The AI curator is an assistant inside Studio that turns a plain request into app
 
 ### Which AI it uses
 
-The curator sits behind one `Curator` interface, so the AI service can be swapped, and none is required to run a party. There is one adapter, for Gemini. An adapter for Chrome's built-in AI was planned and dropped: it accepts only English, Japanese, Spanish, German and French, and needs a capable desktop computer.
+The curator sits behind one `Curator` interface, so the AI service can be swapped, and none is required to run a party. The host picks Gemini, Claude or ChatGPT on the Settings tab, each with its own key and model. Gemini is the default because it has a free tier; the other two are paid by use. An adapter for Chrome's built-in AI was planned and dropped: it accepts only English, Japanese, Spanish, German and French, and needs a capable desktop computer.
 
 | Adapter | Cost | Where it runs | Notes |
 | --- | --- | --- | --- |
 | Gemini API with the host's own key from Google AI Studio | Free tier | Google's servers, called from the host's browser | Best quality. A free tier exists, with limits set per project that the host can check in AI Studio ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)). The key stays in the host's browser. |
+| Claude API with the host's own key | Paid by use | Anthropic's servers, called from the host's browser | Default model `claude-opus-5-6`. The SDK must be told to allow browser use. |
+| OpenAI API (ChatGPT) with the host's own key | Paid by use; a ChatGPT subscription does not cover it | OpenAI's servers, called from the host's browser | Default model `gpt-6.2-sol`. The SDK must be told to allow browser use. |
 | None | Free | — | Manual curation with link paste and bulk edit. |
 
-The AI is shown video titles, channels and lengths, never video IDs, and answers with a position in the list it was given. If it gives no usable answer, `core/matching.ts` picks by score, and leaves a song as not found when nothing clearly matches. Both prefer karaoke made with the original music video (原版MV, MTV, 本人映像) or released officially (official, 官方) over stock footage, after the right song and singer. The inbox is kept in the host's browser (plain IndexedDB), so a run that stops can resume without searching twice. The Gemini model defaults to `gemini-3.8-flash` and can be changed in Settings.
+The AI is shown video titles, channels and lengths, never video IDs, and answers with a position in the list it was given. If it gives no usable answer, `core/matching.ts` picks by score, and leaves a song as not found when nothing clearly matches. Both prefer karaoke made with the original music video (原版MV, MTV, 本人映像) or released officially (official, 官方) over stock footage, after the right song and singer. The inbox is kept in the host's browser (plain IndexedDB), so a run that stops can resume without searching twice. The Gemini model defaults to `gemini-3.8-flash`; when it is too busy to answer, the curator carries on with `gemini-3.5-flash-lite` and says so. A busy model or a used-up limit does not stop a key being saved. The adapters share their instructions and answer checks (`adapters/curator-llm.ts`).
 
 The AI returns structured JSON validated against a schema. Song suggestions are treated as hints, never as facts: only YouTube's own response decides whether a video exists, is embeddable and how long it is.
 
 ### What Studio does today (Phase 6b)
 
-The **Curator** tab needs the host's YouTube and Gemini keys, both typed on the Settings tab and kept in that browser only.
+The **Curator** tab needs the host's YouTube key and one AI key, both typed on the Settings tab and kept in that browser only.
 
-- **Describe what you want:** Gemini suggests songs, and the ones already in the library (under any of their names) are left out. The host then presses **Find videos**, one search per song, with the karaoke word of the song's language (`KTV`, `カラオケ`, `노래방`, otherwise `karaoke`).
-- **Songs by a singer:** Gemini first says who was meant (陳奕迅 and Eason Chan are one singer), the host confirms, and one search of up to 50 videos fills the inbox.
+- **Describe what you want:** the AI suggests songs, and the ones already in the library (under any of their names) are left out. The host then presses **Find videos**, one search per song, with the karaoke word of the song's language (`KTV`, `カラオケ`, `노래방`, otherwise `karaoke`).
+- **Songs by a singer:** the AI first says who was meant (陳奕迅 and Eason Chan are one singer), the host confirms, and one search of up to 50 videos fills the inbox.
 - **Names:** songs are filed under the spelling the library already uses, or else the original script. Romanized and English names go in `aliases`, so guests find a song by either.
 - **Inbox:** preview, choose another of the videos found, edit, approve or reject, singly or in bulk. Approved songs join the draft as `addedBy: 'ai'`, with `refreshedAt` set to when YouTube described the video; guests see them after **Publish**. Video facts older than 30 days are dropped and searched for again.
 - Leaving the tab stops a run. What was found is kept.
@@ -209,7 +211,7 @@ The **Curator** tab needs the host's YouTube and Gemini keys, both typed on the 
 ### What Studio does today (Phase 6c)
 
 - **Reports tab** (counted in `core/reports.ts`, no AI or key needed): songs per language and voice; thin spots (a language with fewer than 10 songs, or fewer than 5 duets), each with a button that fills in the request on the Curator tab; singers who look like one under two names (differing only in spacing, or one saved as the other's alias), with one tap to merge; possible duplicates, with preview and remove. Duplicates are found under aliases too. Merging keeps the old names as aliases.
-- **Broken songs:** besides looking by hand, the host can ask for a suggested replacement (1 search). Gemini chooses among the videos found, or the titles decide without a Gemini key. Nothing changes until the host takes it.
+- **Broken songs:** besides looking by hand, the host can ask for a suggested replacement (1 search). The AI chooses among the videos found, or the titles decide without an AI key. Nothing changes until the host takes it.
 
 ## YouTube constraints
 
@@ -257,7 +259,7 @@ flowchart LR
   Pages["GitHub Pages<br/>static PWA"]
   Firebase["Firebase Spark<br/>Auth + Firestore:<br/>host library, live room"]
   YouTube["YouTube<br/>IFrame Player (playback)<br/>Data API (curation, link checks, refresh)"]
-  AI["AI curator engine<br/>Gemini API (host key)"]
+  AI["AI curator engine<br/>Gemini, Claude or OpenAI API (host key)"]
   Drive["Host's Google Drive<br/>library backup"]
   Clients -->|app files| Pages
   Clients <-->|library, room, auth| Firebase
@@ -297,7 +299,7 @@ The client is a TypeScript single-page PWA built with React and Vite, exported a
 | Realtime and data | Firebase JS SDK (modular): Auth, Firestore | Free tier, Google sign-in, offline cache built in |
 | Library search | MiniSearch over the cached library | Fuzzy, prefix, accent-insensitive, field-weighted, all on the phone |
 | Local storage | IndexedDB | Cached library by version, Studio's keys and AI inbox |
-| AI curator | `@google/genai` (Gemini API) | One adapter behind the `Curator` interface; optional |
+| AI curator | `@google/genai`, `@anthropic-ai/sdk`, `openai` | Three adapters behind the `Curator` interface; all optional, each SDK loaded only when used |
 | Backup | Google Identity Services + Drive REST v3, `drive.appdata` scope | Host-only, hidden per-app folder |
 | QR | `qrcode` generator | Join QR on Stage |
 | Testing | Vitest, Playwright (TV and mobile viewports), Firebase Emulator Suite | Rotation, sync and rules tested offline |
@@ -322,6 +324,8 @@ src/
     yt-player.ts         # Player over the IFrame API
     yt-data.ts           # videos.list, search.list (Studio, guest links, refresh)
     curator-gemini.ts    # Curator over the Gemini API, host's key
+    curator-claude.ts    # Curator over the Claude API, host's key
+    curator-openai.ts    # Curator over the OpenAI API, host's key
     drive-backup.ts      # Backup over Drive appDataFolder
   ui/                    # React
     stage/  remote/  studio/   # screen components, one lazy chunk each
@@ -440,7 +444,7 @@ The cache is plain IndexedDB (one record per host), not Dexie. Search runs in me
 - **Guest:** `signInAnonymously()` on first visit, cached so a reload keeps the same singer.
 - **A dead stored login is dropped.** Firebase remembers the signed-in user between visits. If it can no longer renew that login (the Auth emulator was restarted, or an account was deleted or disabled), the SDK can leave the user "signed in" while every request fails, and Firestore says "client is offline". At startup the auth adapter asks for a token and signs the user out if Firebase reports the login dead (`auth/invalid-refresh-token`, `user-token-expired`, `user-disabled`, `user-not-found`, `invalid-user-token`). A phone that is merely offline keeps its login. The app is not told someone is signed in until this check is done (at most 8 seconds).
 - **Drive backup:** asked for separately in Studio, with the narrow `drive.appdata` scope. That gives a hidden per-app folder and no access to the host's other files.
-- **API keys** (YouTube and Gemini) are typed in Studio and stored only in that browser's IndexedDB. They are never written to Firestore or sent anywhere but the API they belong to.
+- **API keys** (YouTube and the AI's) are typed in Studio and stored only in that browser's IndexedDB. They are never written to Firestore or sent anywhere but the API they belong to.
 
 ### Backup and restore
 
@@ -448,7 +452,7 @@ Studio writes a dated snapshot to Drive after each editing session (keeping the 
 
 ## Hosting, CI/CD and free-tier budget
 
-The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, the YouTube Data API default quota, the Gemini API free tier, and the host's own Drive. There are no servers to patch; the only backend logic is Firestore security rules.
+The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, the YouTube Data API default quota, the Gemini API free tier (Claude and OpenAI are paid options), and the host's own Drive. There are no servers to patch; the only backend logic is Firestore security rules.
 
 ### Free-tier budget
 
@@ -492,7 +496,7 @@ With no server code, Firestore security rules are the security boundary. The cur
 | Guest floods Now Playing | A guest write may add at most 1 item, must bump `rev` by 1, and must keep `counts[uid]` at or under `maxPerGuest`. |
 | Guest skips other people's songs | Only the host's UID may write `control`, with one exception: the singer of the song playing now may write a skip that names that song. Rules check the singer, the song and that nothing else changes. Reordering and removing waiting songs is open to every guest (guests are trusted). |
 | Guest edits the library | Library documents are writable only by `hostUid`. |
-| Leaked API keys | YouTube and Gemini keys live only in the host's browser. The Firebase web config is public by design and protected by referrer limits and App Check. |
+| Leaked API keys | YouTube and AI keys live only in the host's browser. The Firebase web config is public by design and protected by referrer limits and App Check. |
 | Unwanted guest | The host removes them and adds the UID to `banned`; rules reject further writes. |
 
 ### Privacy
@@ -564,7 +568,7 @@ Build in seven phases, each ending in something you can run. Claude Code writes 
    - Guest Paste a YouTube link flow, with the checks and host settings from the doc, and Guest picks in the Studio inbox.
    - Done when: you build a 100-song library by hand and a guest adds a song by link.
 6. **AI curator (Claude).**
-   - `Curator` port with a Gemini adapter; JSON schema for suggestions.
+   - `Curator` port with Gemini, Claude and OpenAI adapters; JSON schema for suggestions.
    - Search per suggestion, verify with `videos.list`, review inbox with preview and bulk approve, gap and tidy reports.
    - Done when: "20 OPM love-song duets" lands 20 reviewable songs in the inbox, with no invented video IDs.
 7. **Compliance, backup and hardening (Claude, you review).**

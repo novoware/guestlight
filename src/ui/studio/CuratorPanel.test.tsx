@@ -54,11 +54,11 @@ function setup(
     picks: createMemoryGuestPicks(),
     settings,
     youtube: () => youtube,
-    curator: (key, model) => {
-      fake.asked.keys.push(`${key}/${model}`);
+    curator: (provider, key, model) => {
+      fake.asked.keys.push(`${provider}/${key}/${model}`);
       return fake.curator;
     },
-    defaultModel: 'model-1',
+    aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' },
     createPlayer: () => createFakePlayer(),
     loadStarter: async () => '{}',
   };
@@ -103,7 +103,7 @@ describe('the curator tab', () => {
     await screen.findByRole('button', { name: 'Approve 十年' });
     expect(youtube.asked.searches).toEqual(['陳奕迅 十年 KTV']);
     expect(screen.getByTestId('searches-left')).toHaveTextContent('99 of 100');
-    expect(fake.asked.keys).toContain('gk/model-1');
+    expect(fake.asked.keys).toContain('gemini/gk/model-1');
     click('Approve 十年');
     expect(await publish(writer)).toMatchObject([
       { id: TEN.id, title: '十年', artist: '陳奕迅', aliases: ['Ten Years'], addedBy: 'ai', refreshedAt: NOW },
@@ -195,6 +195,17 @@ describe('the Gemini key', () => {
     await waitFor(() => expect(settings.values.get('geminiKey')).toBe('good'));
     expect(settings.values.get('geminiModel')).toBe('model-1');
   });
+
+  it('is kept when the model is only busy', async () => {
+    const { settings, fake } = setup({ settings: {} });
+    await open('Settings');
+    await screen.findByLabelText('Paste your Gemini key');
+    fake.failWith(new CuratorError('busy', 'Gemini’s model model-1 is busy right now.'));
+    type('Paste your Gemini key', 'good');
+    click('Save Gemini settings');
+    expect(await screen.findByText(/Saved in this browser\. .*is busy/)).toBeInTheDocument();
+    expect(settings.values.get('geminiKey')).toBe('good');
+  });
 });
 
 describe('reports', () => {
@@ -243,4 +254,21 @@ describe('a broken song', () => {
       expect(await publish(writer)).toMatchObject([{ id: other.id, title: '十年', status: 'live' }]);
     },
   );
+});
+
+describe('choosing another AI', () => {
+  it.each([['claude', 'Claude', 'model-2'], ['openai', 'ChatGPT', 'model-3']])('keeps a key for %s and curates with it', async (id, name, model) => {
+    const { settings, fake } = setup({ answers: { suggestions: [suggestion('十年')] } });
+    await open('Settings');
+    fireEvent.change(await screen.findByLabelText('Which AI'), { target: { value: id } });
+    await screen.findByLabelText(`Paste your ${name} key`);
+    type(`Paste your ${name} key`, 'other-key');
+    click(`Save ${name} settings`);
+    await waitFor(() => expect(settings.values.get(`${id}Key`)).toBe('other-key'));
+    expect(settings.values.get('geminiKey')).toBe('gk');
+    await open();
+    await ask();
+    expect(await screen.findByTestId('curator-note')).toHaveTextContent('1 song to look for.');
+    expect(fake.asked.keys.at(-1)).toBe(`${id}/other-key/${model}`);
+  });
 });

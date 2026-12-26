@@ -192,7 +192,7 @@ test('a host asks the curator for songs, approves what it found, and publishes',
   await expect(page.getByTestId('key-status')).toContainText('A key is saved');
   await page.getByLabel('Paste your Gemini key').fill('e2e-gemini');
   await page.getByRole('button', { name: 'Save Gemini settings' }).click();
-  await expect(page.getByTestId('gemini-status')).toContainText('A Gemini key is saved');
+  await expect(page.getByTestId('ai-status')).toContainText('A Gemini key is saved');
 
   await page.getByRole('tab', { name: 'Curator' }).click();
   await page.getByLabel('What songs do you want?').fill('a Queen song');

@@ -28,6 +28,7 @@ const count = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 
 export interface CuratorTools {
   ai: Curator;
+  aiName: string;
   youtube: YouTubeData;
   searchesLeft: number;
   countSearch(): void;
@@ -84,8 +85,11 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
     }
   };
 
+  // A note, with anything the AI has to add (such as that a lighter model answered).
+  const say = (tools: CuratorTools, text: string) => setNote([text, tools.ai.takeNotice?.()].filter(Boolean).join(' '));
+
   const suggest = (tools: CuratorTools, prompt: string) =>
-    run('Asking Gemini for songs…', async () => {
+    run(`Asking ${tools.aiName} for songs…`, async () => {
       const tags = suggestTags(songs.current);
       const answer = await tools.ai.suggest({
         prompt,
@@ -95,9 +99,10 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
       });
       const { fresh, known } = newSuggestions(songs.current, answer, items.current.map((i) => i.suggestion));
       update((inbox) => addToInbox(inbox, fresh, newId));
-      setNote(
+      say(
+        tools,
         answer.length === 0
-          ? 'Gemini suggested nothing. Try saying it another way.'
+          ? `${tools.aiName} suggested nothing. Try saying it another way.`
           : `${count(fresh.length)} to look for.${known ? ` ${known} you already have were left out.` : ''}`,
       );
     });
@@ -137,6 +142,8 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
           setNote(`${describe(e)} The videos were chosen by their titles instead, so preview them with care.`);
         }
       }
+      const notice = tools.ai.takeNotice?.();
+      if (notice) setNote(notice);
       if (problem) setError(problem);
       else if (searched < waiting.length && left === 0) {
         setError('No searches left today. The rest are kept here: find their videos tomorrow.');
@@ -167,7 +174,7 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
       }));
       update((inbox) => addFoundToInbox(inbox, entries, newId, now()));
       const by = librarySinger(songs.current, singer).name;
-      setNote(`Found ${count(entries.length)} by ${by}.${known ? ` ${known} you already have were left out.` : ''}`);
+      say(tools, `Found ${count(entries.length)} by ${by}.${known ? ` ${known} you already have were left out.` : ''}`);
     });
 
   // Puts found songs into the draft library. Gives back nothing; what was refused is shown.
@@ -212,8 +219,9 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
     },
     lookUpSinger: async (tools: CuratorTools, typed: string): Promise<SingerName | null> => {
       let singer: SingerName | null = null;
-      await run('Asking Gemini who that is…', async () => {
+      await run(`Asking ${tools.aiName} who that is…`, async () => {
         singer = await tools.ai.singer(typed);
+        setNote(tools.ai.takeNotice?.() ?? null);
       });
       return singer;
     },

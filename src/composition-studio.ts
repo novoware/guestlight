@@ -1,7 +1,9 @@
 // Studio's composition root: wires the real adapters to the ports Studio uses. Loaded only when
 // /studio opens, so the code that writes libraries never reaches Stage or Remote phones.
 
+import { createClaudeCurator, DEFAULT_CLAUDE_MODEL } from './adapters/curator-claude';
 import { createGeminiCurator, DEFAULT_GEMINI_MODEL } from './adapters/curator-gemini';
+import { createOpenAiCurator, DEFAULT_OPENAI_MODEL } from './adapters/curator-openai';
 import { defaultFirebase } from './adapters/firebase-app';
 import { createFirestoreGuestPicks } from './adapters/firestore-guest-picks';
 import { createFirestoreLibraryWriter } from './adapters/firestore-library-writer';
@@ -25,6 +27,8 @@ function download(filename: string, text: string, mime: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
+const CURATORS = { gemini: createGeminiCurator, claude: createClaudeCurator, openai: createOpenAiCurator };
+
 let ports: StudioPorts | undefined;
 
 export function getStudioPorts(): StudioPorts {
@@ -40,8 +44,8 @@ export function getStudioPorts(): StudioPorts {
     settings: createIndexedDbSettings(),
     youtube: (apiKey) => createYouTubeData(apiKey),
     createPlayer: (container) => createYouTubePlayer(container),
-    curator: (apiKey, model) => createGeminiCurator(apiKey, model),
-    defaultModel: DEFAULT_GEMINI_MODEL,
+    curator: (provider, apiKey, model) => CURATORS[provider](apiKey, model),
+    aiDefaults: { gemini: DEFAULT_GEMINI_MODEL, claude: DEFAULT_CLAUDE_MODEL, openai: DEFAULT_OPENAI_MODEL },
     loadStarter: async () => JSON.stringify((await import('./data/starter-library.json')).default),
   };
   return ports;

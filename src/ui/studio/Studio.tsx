@@ -3,8 +3,8 @@ import { Wordmark } from '../Brand';
 import { connectAuth, useAuthStore } from '../hooks/stores';
 import { UpdatePrompt } from '../hooks/UpdatePrompt';
 import { AddPanel } from './AddPanel';
+import { AiSettings } from './AiSettings';
 import { CuratorPanel } from './CuratorPanel';
-import { GeminiSettings } from './GeminiSettings';
 import { GuestPicksPanel } from './GuestPicksPanel';
 import { ListsPanel } from './ListsPanel';
 import { PreviewProvider } from './Preview';
@@ -140,7 +140,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
           <>
             <SettingsPanel />
             <section className="settings">
-              <GeminiSettings />
+              <AiSettings />
             </section>
           </>
         )}

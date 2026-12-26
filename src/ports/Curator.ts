@@ -4,10 +4,19 @@
 
 import type { Identified, SingerName, Suggestion } from '../core/curator';
 
+export type AiProvider = 'gemini' | 'claude' | 'openai';
+
+export const AI_PROVIDERS: readonly { id: AiProvider; name: string }[] = [
+  { id: 'gemini', name: 'Gemini' },
+  { id: 'claude', name: 'Claude' },
+  { id: 'openai', name: 'ChatGPT' },
+];
+
 export type CuratorErrorCode =
   | 'bad-key' // the key is missing or wrong
-  | 'quota' // the free tier's limit is used up for now
-  | 'unavailable' // no AI here: unsupported browser, or a model that is not there
+  | 'quota' // the limit or credit is used up for now
+  | 'busy' // the model is overloaded
+  | 'unavailable' // a model that is not there
   | 'network'
   | 'bad-answer' // the AI answered, but not in the shape asked for
   | 'other';
@@ -36,6 +45,8 @@ export interface SuggestRequest {
 }
 
 export interface Curator {
+  // Something the host should be told about the last answers, once.
+  takeNotice?(): string | undefined;
   // Who the host meant: "Eason Chan" and "陳奕迅" are the same singer.
   singer(typed: string): Promise<SingerName>;
   suggest(request: SuggestRequest): Promise<Suggestion[]>;

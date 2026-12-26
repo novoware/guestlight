@@ -7,12 +7,24 @@ import { VitePWA } from 'vite-plugin-pwa';
 // GitHub Pages serves the site at /guestlight/.
 const base = '/guestlight/';
 
+// The AI libraries only Studio uses, and only once a host picks that AI. Their chunks are named
+// "ai-…" so phones never precache them.
+const AI_SDK = /node_modules\/(?:@google\/genai|@anthropic-ai\/sdk|openai)\//;
+
 // `vite build --mode e2e` is the build Playwright drives: emulators, a scripted player and a small
 // fixture library. __E2E__ is a constant, so none of that is in the production bundle.
 export default defineConfig(({ mode }) => ({
   define: { __E2E__: JSON.stringify(mode === 'e2e') },
   base,
-  build: { manifest: true },
+  build: {
+    manifest: true,
+    rollupOptions: {
+      output: {
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => AI_SDK.test(id)) ? 'assets/ai-[name]-[hash].js' : 'assets/[name]-[hash].js',
+      },
+    },
+  },
   plugins: [
     react(),
     // Older smart-TV engines (Tizen, webOS) need ES2017-level output. Modern browsers
@@ -39,7 +51,7 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
         // Legacy (TV) bundles are fetched by old browsers only; never precache them on phones.
-        globIgnores: ['**/*-legacy-*.js'],
+        globIgnores: ['**/*-legacy-*.js', '**/ai-*.js'],
         navigateFallback: `${base}index.html`,
       },
     }),
