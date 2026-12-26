@@ -97,7 +97,7 @@ export function GuestPicksPanel({ uid, library, apply }: { uid: string; library:
           {list.map((pick) => {
             const inLibrary = library.songs.some((s) => s.id === pick.id);
             return (
-              <li key={pick.id}>
+              <li key={pick.id} className={preview.videoId === pick.id ? 'previewing' : undefined}>
                 <img src={`https://i.ytimg.com/vi/${pick.id}/mqdefault.jpg`} alt="" width={120} height={68} loading="lazy" />
                 <div className="song-main">
                   <h3>{pick.title}</h3>
@@ -108,7 +108,7 @@ export function GuestPicksPanel({ uid, library, apply }: { uid: string; library:
                   {inLibrary && <p className="muted">Already in your library.</p>}
                 </div>
                 <div className="row">
-                  <button aria-label={`Preview ${pick.title}`} onClick={() => preview(pick.id)}>Preview</button>
+                  <button aria-label={`Preview ${pick.title}`} onClick={() => preview.show({ videoId: pick.id, title: pick.title, sub: pick.channel })}>Preview</button>
                   <button aria-label={`Keep ${pick.title}`} className="primary" disabled={inLibrary || busy === pick.id} onClick={() => void keep(pick)}>
                     {busy === pick.id ? 'Checking…' : 'Keep'}
                   </button>

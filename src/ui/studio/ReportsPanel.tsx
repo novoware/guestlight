@@ -79,9 +79,9 @@ export function ReportsPanel({
             <h3>{group[0]!.title} · {group[0]!.artist}</h3>
             <ul>
               {group.map((song) => (
-                <li key={song.id} className="row">
+                <li key={song.id} className={preview.videoId === song.id ? 'row previewing' : 'row'}>
                   <p>{song.title} · {song.artist} · {song.channel}{song.status === 'broken' && ' · Broken'}</p>
-                  <button onClick={() => preview(song.id)}>Preview</button>
+                  <button onClick={() => preview.show({ videoId: song.id, title: song.title, sub: song.artist })}>Preview</button>
                   <ConfirmButton
                     label="Remove this copy"
                     confirmLabel="Yes, remove"

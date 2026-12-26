@@ -177,7 +177,7 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
       say(tools, `Found ${count(entries.length)} by ${by}.${known ? ` ${known} you already have were left out.` : ''}`);
     });
 
-  // Puts found songs into the draft library. Gives back nothing; what was refused is shown.
+  // Puts found songs into the draft library. Gives back why one was refused, or null.
   const approve = (keys: readonly string[]) => {
     let added = 0;
     let refused: string | null = null;
@@ -212,6 +212,7 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
     }
     setError(refused);
     setNote(added ? `Added ${count(added)}. Publish to share with guests.` : null);
+    return refused;
   };
 
   return {

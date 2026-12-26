@@ -141,7 +141,7 @@ function SuggestedReplacement({
       {video && (
         <div className="row">
           <p>{video.title} — {video.channel}</p>
-          <button aria-label={`Preview replacement for ${song.title}`} onClick={() => preview(video.id)}>Preview</button>
+          <button aria-label={`Preview replacement for ${song.title}`} onClick={() => preview.show({ videoId: video.id, title: song.title, sub: video.title })}>Preview</button>
           <button
             className="primary"
             aria-label={`Use suggestion for ${song.title}`}

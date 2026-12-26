@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { songAliases, type SingerName } from '../../core/curator';
 import { chooseInInbox, editInInbox, markInInbox, removeFinished, toSearch, type InboxItem } from '../../core/inbox';
 import type { LibraryData } from '../../core/libraryEdit';
@@ -20,6 +21,7 @@ export function CuratorPanel({
   const yt = useYouTube();
   const ai = useAi();
   const curator = useCurator(uid, library, apply);
+  const preview = usePreview();
   const [prompt, setPrompt] = useState(initialPrompt);
   const [typed, setTyped] = useState('');
   const [singer, setSinger] = useState<SingerName | null>(null);
@@ -46,8 +48,49 @@ export function CuratorPanel({
     setSelected(next);
   };
 
+  const videoOf = (item: InboxItem) => item.candidates.find((v) => v.id === item.videoId);
+  const play = (item: InboxItem) => {
+    const video = videoOf(item);
+    if (video) preview.show({ videoId: video.id, title: item.suggestion.title, sub: item.suggestion.artist });
+  };
+  // The song in the preview player, and the next one waiting to be reviewed after it.
+  const at = inbox.findIndex((i) => preview.videoId !== null && i.videoId === preview.videoId);
+  const current = inbox[at];
+  const next = current && inbox.slice(at + 1).find((i) => statusOf(i) === 'found');
+
   return (
     <section className="curator">
+      {current &&
+        preview.actions &&
+        createPortal(
+          <>
+            {statusOf(current) === 'found' ? (
+              <>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    if (!curator.approve([current.key]) && next) play(next);
+                  }}
+                >
+                  Approve
+                </button>
+                <button
+                  onClick={() => {
+                    curator.update((i) => markInInbox(i, current.key, 'rejected'));
+                    if (next) play(next);
+                  }}
+                >
+                  Reject
+                </button>
+              </>
+            ) : (
+              <span>{LABELS[statusOf(current)]}</span>
+            )}
+            {next && <button onClick={() => play(next)}>Next</button>}
+            {curator.error && <p role="alert">{curator.error}</p>}
+          </>,
+          preview.actions,
+        )}
       <form
         className="finder-form"
         onSubmit={(e) => {
@@ -153,6 +196,7 @@ export function CuratorPanel({
             selected={selected.has(item.key)}
             onSelect={(on) => toggle(item.key, on)}
             curator={curator}
+            onPlay={play}
           />
         ))}
       </ul>
@@ -163,7 +207,7 @@ export function CuratorPanel({
 const LABELS = { waiting: 'Not searched yet', found: '', 'not-found': 'No matching video found', added: 'Added', rejected: 'Rejected' };
 
 function InboxRow({
-  item, status, library, selected, onSelect, curator,
+  item, status, library, selected, onSelect, curator, onPlay,
 }: {
   item: InboxItem;
   status: InboxItem['status'];
@@ -171,6 +215,7 @@ function InboxRow({
   selected: boolean;
   onSelect: (on: boolean) => void;
   curator: ReturnType<typeof useCurator>;
+  onPlay: (item: InboxItem) => void;
 }) {
   const preview = usePreview();
   const [editing, setEditing] = useState<SongValues | null>(null);
@@ -180,7 +225,7 @@ function InboxRow({
   const also = songAliases(s);
 
   return (
-    <li data-testid="inbox-item">
+    <li data-testid="inbox-item" className={video && preview.videoId === video.id ? 'previewing' : undefined}>
       {status === 'found' && (
         <input type="checkbox" aria-label={`Select ${s.title}`} checked={selected} onChange={(e) => onSelect(e.target.checked)} />
       )}
@@ -197,7 +242,12 @@ function InboxRow({
             <select
               aria-label={`Video for ${s.title}`}
               value={item.videoId ?? ''}
-              onChange={(e) => curator.update((i) => chooseInInbox(i, item.key, e.target.value))}
+              onChange={(e) => {
+                const videoId = e.target.value;
+                curator.update((i) => chooseInInbox(i, item.key, videoId));
+                // Keep the preview on this song when its video is swapped.
+                if (video && preview.videoId === video.id) onPlay({ ...item, videoId });
+              }}
             >
               {!video && <option value="">Choose one…</option>}
               {item.candidates.map((v) => <option key={v.id} value={v.id}>{v.title} ({v.channel})</option>)}
@@ -206,7 +256,7 @@ function InboxRow({
         )}
       </div>
       <div className="row">
-        {video && <button aria-label={`Preview ${s.title}`} onClick={() => preview(video.id)}>Preview</button>}
+        {video && <button aria-label={`Preview ${s.title}`} onClick={() => onPlay(item)}>Preview</button>}
         {open && (
           <>
             {status === 'found' && (

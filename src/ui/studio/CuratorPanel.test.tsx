@@ -1,5 +1,5 @@
 import { createFakePhotos } from '../../test/fakePhotos';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createFakePlayer } from '../../adapters/fake-player';
 import { normalizeArtist } from '../../core/library';
 import type { LibraryData } from '../../core/libraryEdit';
@@ -283,5 +283,41 @@ describe('choosing another AI', () => {
     await ask();
     expect(await screen.findByTestId('curator-note')).toHaveTextContent('1 song to look for.');
     expect(fake.asked.keys.at(-1)).toBe(`${id}/other-key/${model}`);
+  });
+});
+
+describe('reviewing from the preview', () => {
+  const two = () => setup({ answers: { suggestions: [suggestion('十年'), suggestion('浮誇')], picks: [0, 0] } });
+  const panel = () => within(screen.getByRole('region', { name: 'Preview' }));
+  const now = () => screen.getByTestId('preview-now').textContent;
+  const reviewing = async () => {
+    await open();
+    await ask();
+    fireEvent.click(await screen.findByRole('button', { name: 'Find videos for 2 songs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview 十年' }));
+  };
+
+  it('highlights the song playing, and approves or rejects on to the next', async () => {
+    const { writer, youtube } = two();
+    youtube.setSearchResults([TEN.id, KING.id]);
+    await reviewing();
+    expect(now()).toContain('十年');
+    expect(screen.getAllByTestId('inbox-item')[0]).toHaveClass('previewing');
+    fireEvent.click(panel().getByRole('button', { name: 'Approve' }));
+    expect(now()).toContain('浮誇');
+    expect(screen.getAllByTestId('inbox-item')[1]).toHaveClass('previewing');
+    fireEvent.click(panel().getByRole('button', { name: 'Reject' }));
+    expect(panel().getByText('Rejected')).toBeInTheDocument();
+    expect((await publish(writer)).map((s) => s.title)).toEqual(['十年']);
+  });
+
+  it('skips on with Next, and drops the review buttons when the panel is closed', async () => {
+    two();
+    await reviewing();
+    fireEvent.click(panel().getByRole('button', { name: 'Next' }));
+    expect(now()).toContain('浮誇');
+    expect(panel().queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    click('Close preview');
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });
 });
