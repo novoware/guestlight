@@ -31,6 +31,19 @@ describe('matchScore', () => {
     expect(score({})).toBeGreaterThan(score({ title: 'Queen - Somebody To Love (Lyrics)', channel: 'c' }));
     expect(score({ durationSec: 298 })).toBeGreaterThan(score({ durationSec: 500 }));
   });
+  it.each(['原版MV', '官方 MV', 'Original MTV', 'MV版', '原版畫面', '本人映像'])('adds points to karaoke with the original video (%s)', (words) => {
+    const score = (title: string) => matchScore(wanted, video({ title }))!;
+    expect(score(`Queen - Somebody To Love ${words} KTV`)).toBeGreaterThan(score('Queen - Somebody To Love KTV'));
+  });
+  it('keeps the right singer ahead of an original video', () => {
+    const score = (title: string) => matchScore(wanted, video({ title }))!;
+    expect(score('Queen - Somebody To Love (Karaoke)')).toBeGreaterThan(score('Somebody To Love (Karaoke) Original MV'));
+  });
+  it('gives no such points to a music video that is not karaoke', () => {
+    expect(matchScore(wanted, video({ title: 'Queen - Somebody To Love (Official MV)', channel: 'Queen' }))).toBeNull();
+    const score = (title: string) => matchScore(wanted, video({ title, channel: 'c' }))!;
+    expect(score('Queen - Somebody To Love Official MV Lyrics')).toBe(score('Queen - Somebody To Love Lyrics'));
+  });
 });
 
 describe('usableCandidates', () => {

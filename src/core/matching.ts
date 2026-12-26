@@ -25,6 +25,9 @@ function contains(haystack: string, needle: string): boolean {
 const LYRICS_ONLY = /lyrics|sing ?along/i;
 const NO_VOCALS = /karaoke|\bktv\b|instrumental|backing track|minus one|卡拉|伴奏|伴唱|カラオケ|オフボーカル|가라오케|노래방|반주/i;
 
+// Karaoke made from the original music video, which singers like better than stock footage.
+const ORIGINAL_VIDEO = /\b(?:MV|MTV)\b|MV版|原版(?:影像|畫面|画面)|本人映像/i;
+
 // Higher is better. null: not clearly the karaoke version of this song.
 export function matchScore(wanted: Wanted, video: YouTubeVideo): number | null {
   const title = plainText(video.title);
@@ -37,7 +40,7 @@ export function matchScore(wanted: Wanted, video: YouTubeVideo): number | null {
   const artists = [wanted.artist, ...(wanted.artistAliases ?? [])].map(normalizeArtist);
   let score = 0;
   if (artists.some((a) => contains(title, a) || contains(channel, a))) score += 100;
-  if (NO_VOCALS.test(words)) score += 50;
+  if (NO_VOCALS.test(words)) score += ORIGINAL_VIDEO.test(video.title) ? 80 : 50;
   else if (LYRICS_ONLY.test(words)) score += 10;
   if (wanted.durationSec) score += Math.max(0, 40 - Math.abs(video.durationSec - wanted.durationSec) / 3);
   return score;
