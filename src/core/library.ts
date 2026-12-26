@@ -228,14 +228,23 @@ export function groupByLetter(sorted: readonly Song[]): LetterGroup[] {
 
 const songKey = (artist: string, title: string) => `${normalizeArtist(artist)}|${normalizeTitle(title)}`;
 
+// Are two songs the same one? The singer may go by a saved alias, and one title may be saved
+// as the other's alias.
+function sameSong(a: Song, b: Song): boolean {
+  const singer = (x: Song, y: Song) => x.artistKey === y.artistKey || (y.aliases ?? []).some((n) => normalizeArtist(n) === x.artistKey);
+  const title = (x: Song, y: Song) => [y.title, ...(y.aliases ?? [])].some((n) => normalizeTitle(n) === normalizeTitle(x.title));
+  return (singer(a, b) || singer(b, a)) && (title(a, b) || title(b, a));
+}
+
 // Groups of two or more songs with the same singer and title. Includes broken songs.
 export function findDuplicates(songs: readonly Song[]): Song[][] {
-  const groups = new Map<string, Song[]>();
+  const groups: Song[][] = [];
   for (const s of songs) {
-    const key = `${s.artistKey}|${normalizeTitle(s.title)}`;
-    groups.set(key, [...(groups.get(key) ?? []), s]);
+    const group = groups.find((g) => g.some((other) => sameSong(s, other)));
+    if (group) group.push(s);
+    else groups.push([s]);
   }
-  return [...groups.values()].filter((g) => g.length > 1);
+  return groups.filter((g) => g.length > 1);
 }
 
 // The library song a candidate (a pasted link, an AI suggestion) would duplicate, if any.

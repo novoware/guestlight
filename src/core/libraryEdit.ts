@@ -169,7 +169,14 @@ export function mergeSingers(library: LibraryData, artistKeys: readonly string[]
   const hit = library.songs.filter((s) => keys.has(s.artistKey));
   if (hit.length === 0) return fail('not-found');
   const artistKey = normalizeArtist(artist);
-  return done(replaceSongs(library, new Map(hit.map((s) => [s.id, { ...s, artist, artistKey }]))));
+  // The old names are kept as aliases, so guests still find the songs by them.
+  const rename = (s: Song): Song => {
+    const names = [...(s.aliases ?? []), s.artist].filter((n) => n.toLowerCase() !== artist.toLowerCase());
+    const aliases = [...new Set(names)];
+    const { aliases: _old, ...rest } = s;
+    return { ...rest, artist, artistKey, ...(aliases.length ? { aliases } : {}) };
+  };
+  return done(replaceSongs(library, new Map(hit.map((s) => [s.id, rename(s)]))));
 }
 
 // ---- lists -----------------------------------------------------------------------------
