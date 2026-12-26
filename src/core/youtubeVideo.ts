@@ -120,6 +120,7 @@ export function songFromVideo(
   draft: SongDraft,
   nowMs: number,
   known: KnownTags = { genres: DEFAULT_GENRES, languages: DEFAULT_LANGUAGES },
+  addedBy: Song['addedBy'] = 'host',
 ): Song {
   const artist = draft.artist.trim();
   const optional: Partial<Pick<Song, 'country' | 'decade' | 'vocal'>> = {};
@@ -137,7 +138,7 @@ export function songFromVideo(
     durationSec: video.durationSec,
     channel: video.channel,
     addedAt: nowMs,
-    addedBy: 'host',
+    addedBy,
     status: 'live',
     refreshedAt: nowMs,
   };

@@ -22,6 +22,11 @@ function squash(text: string): string {
     .trim();
 }
 
+// Text ready to be compared word by word: no accents, capitals or punctuation, nothing left out.
+export function plainText(text: string): string {
+  return squash(fold(text));
+}
+
 // One key per singer, so "Beyoncé", "BEYONCE" and "The Beatles"/"Beatles" group together.
 // A "feat." tail is dropped: Queen feat. David Bowie is filed under Queen.
 export function normalizeArtist(name: string): string {
