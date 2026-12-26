@@ -1,6 +1,6 @@
 # GuestLight: product and architecture
 
-Last updated Dec 14, 2026. Source of truth for the design; keep it in sync when the design changes.
+Last updated Dec 25, 2026. Source of truth for the design; keep it in sync when the design changes.
 
 ## Summary
 
@@ -180,7 +180,8 @@ The AI curator is an assistant inside Studio that turns a plain request into app
 3. **Pick the best match.** The AI ranks candidates by title match, "karaoke" or "instrumental" wording, channel, duration close to the original, and embeddability.
 4. **Auto-tag.** It fills language, genre, decade and vocal type, and normalizes the singer's name.
 5. **Review inbox.** Results land in an inbox with a preview button per song. The host approves, edits or rejects, singly or in bulk.
-6. **Gap and tidy reports.** "You have 120 English pop songs but only 3 Tagalog duets", duplicate videos, inconsistent singer names, broken videos with suggested replacements.
+6. **Songs by a singer.** The host names a singer. Studio runs one YouTube search for that singer's karaoke videos (up to 50 results, 1 of the 100 daily searches), and the AI says which song each video is, leaving out other singers and non-karaoke uploads. The new songs land in the inbox with their videos already found. The host can then search one by one for hits that are missing.
+7. **Gap and tidy reports.** "You have 120 English pop songs but only 3 Tagalog duets", duplicate videos, inconsistent singer names, broken videos with suggested replacements.
 
 ### Which AI it uses
 
@@ -191,6 +192,8 @@ The curator sits behind one `Curator` interface with interchangeable adapters, s
 | Gemini API with the host's own key from Google AI Studio | Free tier | Google's servers, called from the host's browser | Best quality. A free tier exists, with limits set per project that the host can check in AI Studio ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)). The key stays in the host's browser. |
 | Chrome built-in AI (Gemini Nano, Prompt API) | Free | On the host's computer, offline | Desktop Chrome only; not on Android or iOS ([Prompt API](https://developer.chrome.com/docs/ai/prompt-api)). Smaller model: good for tagging, weaker for song suggestions. |
 | None | Free | — | Manual curation with link paste and bulk edit. |
+
+The AI is shown video titles, channels and lengths, never video IDs, and answers with a position in the list it was given. If it gives no usable answer, `core/matching.ts` picks by score, and leaves a song as not found when nothing clearly matches. The inbox is kept in the host's browser (plain IndexedDB), so a run that stops can resume without searching twice. The Gemini model defaults to `gemini-3.8-flash` and can be changed in Settings. Chrome's built-in AI accepts only English, Japanese, Spanish, German and French.
 
 The AI returns structured JSON validated against a schema. Song suggestions are treated as hints, never as facts: only YouTube's own response decides whether a video exists, is embeddable and how long it is.
 
@@ -279,7 +282,7 @@ The client is a TypeScript single-page PWA built with React and Vite, exported a
 | PWA | `vite-plugin-pwa` (Workbox), web manifest | Installable; app shell loads offline; Android share-target: guests share YouTube links into Remote, the host into Studio |
 | Realtime and data | Firebase JS SDK (modular): Auth, Firestore | Free tier, Google sign-in, offline cache built in |
 | Library search | MiniSearch over the cached library | Fuzzy, prefix, accent-insensitive, field-weighted, all on the phone |
-| Local storage | IndexedDB through Dexie | Cached library by version, write outbox, Studio's AI inbox |
+| Local storage | IndexedDB | Cached library by version, Studio's keys and AI inbox |
 | AI curator | `@google/genai` (Gemini API) and Chrome's `LanguageModel` (Prompt API) | Two adapters behind one interface; both optional |
 | Backup | Google Identity Services + Drive REST v3, `drive.appdata` scope | Host-only, hidden per-app folder |
 | QR | `qrcode` generator | Join QR on Stage |
