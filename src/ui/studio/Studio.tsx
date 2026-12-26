@@ -3,24 +3,39 @@ import { Wordmark } from '../Brand';
 import { connectAuth, useAuthStore } from '../hooks/stores';
 import { UpdatePrompt } from '../hooks/UpdatePrompt';
 import { AddPanel } from './AddPanel';
+import { AiSettings } from './AiSettings';
+import { CuratorPanel } from './CuratorPanel';
 import { GuestPicksPanel } from './GuestPicksPanel';
+import {
+  AddIcon, GuestsIcon, ListsIcon, ReportsIcon, SearchIcon, SettingsIcon, SongsIcon, SparkleIcon, TransferIcon,
+} from './icons';
 import { ListsPanel } from './ListsPanel';
 import { PreviewProvider } from './Preview';
+import { ReportsPanel } from './ReportsPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { SongsPanel } from './SongsPanel';
 import { TransferPanel } from './TransferPanel';
 import { useStudioPorts } from './studioPorts';
 import { useWorkshop } from './useWorkshop';
 
-type Section = 'songs' | 'add' | 'picks' | 'lists' | 'transfer' | 'settings';
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: 'songs', label: 'Songs' },
-  { id: 'add', label: 'Add songs' },
-  { id: 'picks', label: 'Guest picks' },
-  { id: 'lists', label: 'Lists' },
-  { id: 'transfer', label: 'Import / Export' },
-  { id: 'settings', label: 'Settings' },
+type AddWay = 'add' | 'curator' | 'picks';
+type Section = 'songs' | AddWay | 'lists' | 'reports' | 'transfer' | 'settings';
+
+// The ways of getting a song in, under the Add songs tab.
+const ADD_WAYS: { id: AddWay; label: string; Icon: () => React.JSX.Element }[] = [
+  { id: 'add', label: 'Search or link', Icon: SearchIcon },
+  { id: 'curator', label: 'AI curator', Icon: SparkleIcon },
+  { id: 'picks', label: 'Guest picks', Icon: GuestsIcon },
 ];
+const SECTIONS: { id: Section; label: string; Icon: () => React.JSX.Element }[] = [
+  { id: 'songs', label: 'Songs', Icon: SongsIcon },
+  { id: 'add', label: 'Add songs', Icon: AddIcon },
+  { id: 'lists', label: 'Lists', Icon: ListsIcon },
+  { id: 'reports', label: 'Reports', Icon: ReportsIcon },
+  { id: 'transfer', label: 'Import / Export', Icon: TransferIcon },
+  { id: 'settings', label: 'Settings', Icon: SettingsIcon },
+];
+const isAddWay = (section: Section): section is AddWay => ADD_WAYS.some((w) => w.id === section);
 
 export default function Studio() {
   const { auth } = useStudioPorts();
@@ -59,6 +74,12 @@ export default function Studio() {
 function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
   const workshop = useWorkshop(uid);
   const [section, setSection] = useState<Section>('songs');
+  const [ask, setAsk] = useState(''); // a request the Reports tab hands to the curator
+  const [addWay, setAddWay] = useState<AddWay>('add'); // the way of adding used last
+  const go = (next: Section) => {
+    if (isAddWay(next)) setAddWay(next);
+    setSection(next);
+  };
   const { status, base, draft, changed, publishing, notice } = workshop;
 
   // Closing the tab with unpublished changes loses them, so the browser asks first.
@@ -113,20 +134,52 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         )}
       </div>
 
-      <div role="tablist" className="studio-tabs">
+      <div role="tablist" aria-label="Studio" className="studio-tabs">
         {SECTIONS.map((s) => (
-          <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => setSection(s.id)}>{s.label}</button>
+          <button
+            key={s.id}
+            role="tab"
+            aria-selected={s.id === 'add' ? isAddWay(section) : section === s.id}
+            onClick={() => {
+              setAsk('');
+              go(s.id === 'add' ? addWay : s.id);
+            }}
+          >
+            <s.Icon />
+            {s.label}
+          </button>
         ))}
       </div>
+      {isAddWay(section) && (
+        <div role="tablist" aria-label="Add songs" className="studio-tabs studio-subtabs">
+          {ADD_WAYS.map((w) => (
+            <button key={w.id} role="tab" aria-selected={section === w.id} onClick={() => { setAsk(''); go(w.id); }}>
+              <w.Icon />
+              {w.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <PreviewProvider>
       <div role="tabpanel">
         {section === 'songs' && <SongsPanel library={draft} apply={workshop.apply} />}
         {section === 'add' && <AddPanel library={draft} apply={workshop.apply} />}
+        {section === 'curator' && <CuratorPanel uid={uid} library={draft} apply={workshop.apply} initialPrompt={ask} />}
+        {section === 'reports' && (
+          <ReportsPanel uid={uid} library={draft} apply={workshop.apply} onAsk={(text) => { setAsk(text); go('curator'); }} />
+        )}
         {section === 'picks' && <GuestPicksPanel uid={uid} library={draft} apply={workshop.apply} />}
         {section === 'lists' && <ListsPanel library={draft} apply={workshop.apply} />}
         {section === 'transfer' && <TransferPanel library={draft} setLibrary={workshop.setDraft} />}
-        {section === 'settings' && <SettingsPanel />}
+        {section === 'settings' && (
+          <>
+            <SettingsPanel />
+            <section className="settings">
+              <AiSettings />
+            </section>
+          </>
+        )}
       </div>
       </PreviewProvider>
       <UpdatePrompt />

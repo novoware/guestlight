@@ -19,7 +19,8 @@ export type EditError =
   | 'nothing-selected'
   | 'empty-name'
   | 'duplicate-name'
-  | 'list-not-found';
+  | 'list-not-found'
+  | 'bad-address';
 
 export type EditResult = { ok: true; library: LibraryData } | { ok: false; error: EditError };
 export type AddResult = EditResult | { ok: false; error: 'duplicate'; existingId: string };
@@ -79,8 +80,22 @@ function tidy(song: Song, library: LibraryData): Song {
 
 const check = (song: Song): EditError | null => (!song.title.trim() ? 'empty-title' : !song.artist.trim() ? 'empty-artist' : null);
 
+// The photo the library has for a singer, if any.
+const photoOf = (songs: readonly Song[], artistKey: string) => songs.find((s) => s.artistKey === artistKey && s.artistImage)?.artistImage;
+
+const withPhoto = (song: Song, image: string | undefined): Song =>
+  song.artistImage || !image ? song : { ...song, artistImage: image };
+
+export function setSingerPhoto(library: LibraryData, artistKey: string, address: string): EditResult {
+  const image = address.trim();
+  if (!/^https:\/\/\S+$/.test(image)) return fail('bad-address');
+  const mine = library.songs.filter((s) => s.artistKey === artistKey);
+  if (mine.length === 0) return fail('not-found');
+  return done(replaceSongs(library, new Map(mine.map((s) => [s.id, { ...s, artistImage: image }]))));
+}
+
 export function addSong(library: LibraryData, song: Song): AddResult {
-  const tidied = tidy(song, library);
+  const tidied = withPhoto(tidy(song, library), photoOf(library.songs, normalizeArtist(song.artist)));
   const problem = check(tidied);
   if (problem) return fail(problem);
   const existing = findExisting(library.songs, tidied);
@@ -130,7 +145,12 @@ function replaceSongs(library: LibraryData, changed: Map<string, Song>): Library
 export function updateSong(library: LibraryData, id: string, edit: SongEdit): EditResult {
   const song = library.songs.find((s) => s.id === id);
   if (!song) return fail('not-found');
-  const next = tidy(applyEdit(song, edit), library);
+  let next = tidy(applyEdit(song, edit), library);
+  // A photo belongs to the singer, not the song.
+  if (next.artistKey !== song.artistKey) {
+    const { artistImage: _old, ...rest } = next;
+    next = withPhoto(rest, photoOf(library.songs, next.artistKey));
+  }
   const problem = check(next);
   if (problem) return fail(problem);
   return done(replaceSongs(library, new Map([[id, next]])));
@@ -169,7 +189,15 @@ export function mergeSingers(library: LibraryData, artistKeys: readonly string[]
   const hit = library.songs.filter((s) => keys.has(s.artistKey));
   if (hit.length === 0) return fail('not-found');
   const artistKey = normalizeArtist(artist);
-  return done(replaceSongs(library, new Map(hit.map((s) => [s.id, { ...s, artist, artistKey }]))));
+  // The old names are kept as aliases, so guests still find the songs by them.
+  const rename = (s: Song): Song => {
+    const names = [...(s.aliases ?? []), s.artist].filter((n) => n.toLowerCase() !== artist.toLowerCase());
+    const aliases = [...new Set(names)];
+    const { aliases: _old, ...rest } = s;
+    return { ...rest, artist, artistKey, ...(aliases.length ? { aliases } : {}) };
+  };
+  const image = hit.find((s) => s.artistImage)?.artistImage ?? photoOf(library.songs, artistKey);
+  return done(replaceSongs(library, new Map(hit.map((s) => [s.id, withPhoto(rename(s), image)]))));
 }
 
 // ---- lists -----------------------------------------------------------------------------

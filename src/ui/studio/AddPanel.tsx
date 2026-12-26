@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { librarySinger, songAliases } from '../../core/curator';
 import { addSong, type LibraryData } from '../../core/libraryEdit';
 import { singerProfile } from '../../core/library';
-import { canonicalTag, suggestTags } from '../../core/taxonomy';
+import { canonicalTag, canonicalTags, suggestTags } from '../../core/taxonomy';
 import { draftFromVideo, songFromVideo, type YouTubeVideo } from '../../core/youtubeVideo';
 import type { Apply } from './messages';
 import { knownSinger, SongFields, type SongValues } from './SongFields';
 import { useStudioPorts } from './studioPorts';
+import { SparkleIcon } from './icons';
+import { useAi } from './useAi';
 import { VideoFinder } from './VideoFinder';
 
 export function AddPanel({ library, apply }: { library: LibraryData; apply: Apply }) {
@@ -67,22 +70,92 @@ export function AddForm({
     };
   });
   const [error, setError] = useState<string | null>(null);
+  const ai = useAi();
+  const [aliases, setAliases] = useState<string[]>([]); // other names, so guests find it by either
+  const [filling, setFilling] = useState(false);
+  const [filled, setFilled] = useState<string | null>(null);
+
+  // Asks the AI which song this video is. It only fills the form: the host still checks and adds.
+  const fillIn = async () => {
+    if (!ai.ai) return;
+    setFilling(true);
+    setError(null);
+    setFilled(null);
+    try {
+      const s = await ai.ai.describe({ title: video.title, channel: video.channel, durationSec: video.durationSec });
+      if (!s) {
+        setError(`${ai.name} could not tell which song this is. Fill in the details yourself.`);
+        return;
+      }
+      const singer = librarySinger(library.songs, { name: s.artist, aliases: s.artistAliases ?? [] });
+      const known = singerProfile(library.songs, singer.name);
+      const tags = suggestTags(library.songs);
+      setValues((v) => ({
+        title: s.title,
+        artist: singer.name,
+        language: canonicalTag(s.language, tags.languages) || v.language,
+        // The library's country for a singer wins over the AI's.
+        country: known.country ?? s.country ?? v.country,
+        genres: s.genres.length ? canonicalTags(s.genres, tags.genres) : v.genres,
+        decade: s.decade ?? v.decade,
+        vocal: s.vocal ?? known.vocal ?? v.vocal,
+      }));
+      setAliases(songAliases({ ...s, artist: singer.name, artistAliases: singer.aliases }));
+      setFilled(ai.ai.takeNotice?.() ?? '');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : `Something went wrong talking to ${ai.name}.`);
+    } finally {
+      setFilling(false);
+    }
+  };
+  // The form opens above the results, which may be far from where Add was pressed.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    // Braces matter: what scrollIntoView returns must not be taken for a cleanup function.
+    form.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const draft = { ...values, vocal: values.vocal || undefined };
+    const draft = { ...values, vocal: values.vocal || undefined, aliases };
     const problem = apply((l) => addSong(l, songFromVideo(video, draft, now(), suggestTags(l.songs))));
     if (problem) setError(problem);
     else onDone(values.title.trim());
   };
 
   return (
-    <form className="edit-form" onSubmit={submit} aria-label={`Add ${video.title}`}>
+    <form ref={form} className="edit-form add-form" onSubmit={submit} aria-label={`Add ${video.title}`}>
       <p className="muted">Adding “{video.title}” from {video.channel}. Check the details, then add it.</p>
-      <SongFields library={library} values={values} onChange={setValues} />
+      {ai.loaded &&
+        (ai.ai ? (
+          <div className="row">
+            <button type="button" className="with-icon" disabled={filling} onClick={() => void fillIn()}>
+              <SparkleIcon />
+              {filling ? `Asking ${ai.name}…` : 'Fill in with AI'}
+            </button>
+          </div>
+        ) : (
+          <p className="muted">To fill these in automatically, add an AI key on the Settings tab.</p>
+        ))}
+      {filled !== null && (
+        <>
+          <p role="status" data-testid="ai-filled">
+            Filled in by {ai.name}. Check it before adding. {filled}
+            {aliases.length > 0 && ` Guests can also find it as: ${aliases.join(', ')}.`}
+          </p>
+          {aliases.length > 0 && (
+            <div className="row">
+              <button type="button" onClick={() => setAliases([])}>Remove the other names</button>
+            </div>
+          )}
+        </>
+      )}
+      <fieldset className="plain" disabled={filling}>
+        <SongFields library={library} values={values} onChange={setValues} />
+      </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="row">
-        <button className="primary" type="submit">Add to library</button>
+        <button className="primary" type="submit" disabled={filling}>Add to library</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>
     </form>

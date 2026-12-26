@@ -78,6 +78,37 @@ for (const name of ['Stage', 'Remote']) {
   }
 }
 
+// Nor may the AI: its code and its addresses belong to Studio alone.
+for (const name of ['Stage', 'Remote']) {
+  for (const address of ['generativelanguage.googleapis.com', 'api.anthropic.com', 'api.openai.com']) {
+    const hit = [...files[name]].find((f) => f.endsWith('.js') && readFileSync(`dist/${f}`, 'utf8').includes(address));
+    if (hit) {
+      console.log(`FAIL ${name} loads code that calls ${address} (${hit})`);
+      failed = true;
+    }
+  }
+}
+
+// Nor may the AI libraries be precached: every guest's phone would download them.
+const sw = readFileSync('dist/sw.js', 'utf8');
+for (const file of readdirSync('dist/assets').filter((f) => f.endsWith('.js') && !f.includes('-legacy'))) {
+  const text = readFileSync(`dist/assets/${file}`, 'utf8');
+  const ai = ['generativelanguage.googleapis.com', 'api.anthropic.com', 'api.openai.com'].some((a) => text.includes(a));
+  if (ai && sw.includes(file)) {
+    console.log(`FAIL the offline cache includes an AI library (${file})`);
+    failed = true;
+  }
+}
+
+// Singer photos are looked up only from Studio.
+for (const name of ['Stage', 'Remote']) {
+  const hit = [...files[name]].find((f) => f.endsWith('.js') && readFileSync(`dist/${f}`, 'utf8').includes('.wikipedia.org/w/api.php'));
+  if (hit) {
+    console.log(`FAIL ${name} loads code that looks up singers on Wikipedia (${hit})`);
+    failed = true;
+  }
+}
+
 // The end-to-end test hooks must never ship: no scripted player global, no fixture library.
 import { readdirSync } from 'node:fs';
 const jsFiles = readdirSync('dist/assets').filter((f) => f.endsWith('.js'));

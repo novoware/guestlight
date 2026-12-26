@@ -93,7 +93,7 @@ export function createYouTubeData(apiKey: string, fetchFn: typeof fetch = (...ar
       part: 'snippet',
       type: 'video',
       videoEmbeddable: 'true',
-      maxResults: String(Math.min(Math.max(maxResults, 1), 25)),
+      maxResults: String(Math.min(Math.max(maxResults, 1), 50)),
       q: query,
     })) as { items?: { id?: { videoId?: string } }[] };
     const ids = (body.items ?? []).flatMap((item) => (item.id?.videoId ? [item.id.videoId] : []));

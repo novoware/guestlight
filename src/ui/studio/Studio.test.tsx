@@ -1,14 +1,17 @@
+import { createFakePhotos } from '../../test/fakePhotos';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { normalizeArtist } from '../../core/library';
 import type { LibraryData } from '../../core/libraryEdit';
 import { libraryToJson, songsToCsv } from '../../core/libraryTransfer';
 import type { Song } from '../../core/model';
+import { CuratorError } from '../../ports/Curator';
 import { createFakeAuth } from '../../test/fakeAuth';
 import type { YouTubeVideo } from '../../core/youtubeVideo';
 import { createFakePlayer } from '../../adapters/fake-player';
 import { YouTubeError } from '../../ports/YouTubeData';
 import { createFakeYouTube, createMemorySettings } from '../../test/fakeYouTube';
 import { createMemoryLibraryWriter } from '../../test/memoryLibrary';
+import { createFakeCurator } from '../../test/fakeCurator';
 import { createMemoryGuestPicks } from '../../test/memoryPicks';
 import type { GuestPick } from '../../core/linkSongs';
 import { resetStores } from '../hooks/stores';
@@ -39,7 +42,7 @@ const library = (): LibraryData => ({
 });
 
 function setup(
-  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; picks?: GuestPick[]; key?: string; settings?: Record<string, string> } = {},
+  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; picks?: GuestPick[]; key?: string; settings?: Record<string, string>; ai?: ReturnType<typeof createFakeCurator> } = {},
 ) {
   resetStores();
   const auth = createFakeAuth(options.user === undefined ? { uid: 'host', isHost: true } : options.user);
@@ -64,6 +67,8 @@ function setup(
       return youtube;
     },
     createPlayer: () => player,
+    photos: createFakePhotos().photos, curator: () => (options.ai ?? createFakeCurator()).curator,
+    aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' },
     loadStarter: async () => options.starter ?? libraryToJson({ songs: [song(D, 'Starter Song', 'Starter Singer')], lists: [] }),
   };
   render(
@@ -84,7 +89,10 @@ const rowOf = (title: string) => screen.getByRole('checkbox', { name: `Select ${
 const chips = () => within(screen.getByRole('group', { name: 'Genres' })).queryAllByRole('listitem').map((li) => li.textContent!.replace('×', ''));
 const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const status = () => screen.getByTestId('publish-status').textContent;
-const goTo = (tab: string) => fireEvent.click(screen.getByRole('tab', { name: tab }));
+const goTo = (tab: string) => {
+  if (tab === 'Guest picks') goTo('Add songs'); // one of the ways of adding
+  fireEvent.click(screen.getByRole('tab', { name: tab }));
+};
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const chooseFile = async (label: string, name: string, text: string) => {
@@ -123,7 +131,7 @@ describe('getting in', () => {
     const writer = createMemoryLibraryWriter(library());
     const read = vi.spyOn(writer, 'read').mockRejectedValueOnce(new Error('offline'));
     render(
-      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}>
+      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), photos: createFakePhotos().photos, curator: () => createFakeCurator().curator, aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' }, loadStarter: async () => '{}' }}>
         <Studio />
       </StudioPortsProvider>,
     );
@@ -911,6 +919,80 @@ describe('broken songs', () => {
   });
 });
 
+describe('adding from the preview', () => {
+  const panel = () => within(screen.getByRole('region', { name: 'Preview' }));
+
+  it('offers Add beside the video, opens the form and brings it into view', async () => {
+    // Some browsers return a promise from this, which must not reach React as an effect's cleanup.
+    const scrolled = vi.fn(() => Promise.resolve());
+    Element.prototype.scrollIntoView = scrolled;
+    setup({ key: 'k', videos: [video('aaaaaaaaaaz', { title: 'Abba - Waterloo (Karaoke)' })] });
+    await screen.findByRole('tab', { name: 'Songs' });
+    goTo('Add songs');
+    await screen.findByLabelText('Search YouTube');
+    type('Search YouTube', 'waterloo');
+    click('Search');
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview Abba - Waterloo (Karaoke)' }));
+    fireEvent.click(panel().getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('form', { name: 'Add Abba - Waterloo (Karaoke)' })).toBeInTheDocument();
+    expect(scrolled).toHaveBeenCalled();
+    click('Cancel'); // closing the form runs the effect's cleanup
+    expect(screen.getByRole('tab', { name: 'Songs' })).toBeInTheDocument();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+});
+
+describe('filling in the Add form with AI', () => {
+  const waterloo = video('aaaaaaaaaaz', { title: 'abba waterloo ktv' });
+  const described = {
+    title: 'Waterloo', artist: 'abba', language: 'english', genres: ['pop'], decade: '1970s', vocal: 'group' as const,
+    country: 'Sweden', artistAliases: ['アバ'],
+  };
+  const openForm = async (settings: Record<string, string>, ai = createFakeCurator({ described })) => {
+    const made = setup({ settings, ai, videos: [waterloo] });
+    await screen.findByRole('tab', { name: 'Songs' });
+    goTo('Add songs');
+    await screen.findByLabelText('Search YouTube');
+    type('Search YouTube', 'waterloo');
+    click('Search');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add abba waterloo ktv' }));
+    return made;
+  };
+  const keys = { youtubeKey: 'k', geminiKey: 'g' };
+
+  it('fills the details for the host to check, and adds them only on Add to library', async () => {
+    const { writer } = await openForm(keys);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill in with AI' }));
+    expect(await screen.findByTestId('ai-filled')).toHaveTextContent('アバ');
+    expect(screen.getByLabelText('Title')).toHaveValue('Waterloo');
+    click('Add to library');
+    click('Publish');
+    await screen.findByText(/Published as version/);
+    const added = (await writer.read('host')).songs.find((s) => s.id === waterloo.id);
+    expect(added).toMatchObject({
+      title: 'Waterloo', artist: 'abba', language: 'English', genres: ['Pop'], decade: '1970s', vocal: 'group',
+      country: 'Sweden', aliases: ['アバ'], addedBy: 'host',
+    });
+  });
+
+  it('says when it cannot tell, or when the AI fails, and leaves the form alone', async () => {
+    const ai = createFakeCurator();
+    await openForm(keys, ai);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill in with AI' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not tell');
+    ai.failWith(new CuratorError('quota', 'Gemini’s limit is used up.'));
+    click('Fill in with AI');
+    expect(await screen.findByText('Gemini’s limit is used up.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to library' })).toBeEnabled();
+  });
+
+  it('says where to add a key when there is none', async () => {
+    await openForm({ youtubeKey: 'k' });
+    expect(await screen.findByText(/add an AI key on the Settings tab/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fill in with AI' })).not.toBeInTheDocument();
+  });
+});
+
 describe('guest picks', () => {
   const P1 = 'Q1w2E3r4T5y';
   const P2 = 'Z9x8C7v6B5n';
@@ -1016,5 +1098,24 @@ describe('guest picks', () => {
     click('Preview Abba - Waterloo');
     await flush();
     expect(player.loads.map((l) => l.videoId)).toEqual([P2]);
+  });
+});
+
+describe('the Add songs menu', () => {
+  const tabs = (name: string) => within(screen.getByRole('tablist', { name })).getAllByRole('tab').map((t) => t.textContent);
+
+  it('holds the three ways of adding, and reopens the one used last', async () => {
+    setup();
+    await screen.findByRole('tab', { name: 'Songs' });
+    expect(tabs('Studio')).toEqual(['Songs', 'Add songs', 'Lists', 'Reports', 'Import / Export', 'Settings']);
+    expect(screen.queryByRole('tablist', { name: 'Add songs' })).not.toBeInTheDocument();
+    goTo('Add songs');
+    expect(tabs('Add songs')).toEqual(['Search or link', 'AI curator', 'Guest picks']);
+    expect(screen.getByRole('tab', { name: 'Search or link' })).toHaveAttribute('aria-selected', 'true');
+    goTo('Guest picks');
+    goTo('Songs');
+    goTo('Add songs');
+    expect(screen.getByRole('tab', { name: 'Add songs' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Guest picks' })).toHaveAttribute('aria-selected', 'true');
   });
 });

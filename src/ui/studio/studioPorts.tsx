@@ -3,10 +3,12 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Auth } from '../../ports/Auth';
+import type { AiProvider, Curator } from '../../ports/Curator';
 import type { GuestPicks } from '../../ports/GuestPicks';
 import type { LibraryWriter } from '../../ports/LibraryWriter';
 import type { LocalSettings } from '../../ports/LocalSettings';
 import type { Player } from '../../ports/Player';
+import type { SingerPhotos } from '../../ports/SingerPhotos';
 import type { YouTubeData } from '../../ports/YouTubeData';
 
 export interface StudioPorts {
@@ -20,6 +22,9 @@ export interface StudioPorts {
   settings: LocalSettings; // this browser's private values: API key, search count
   youtube(apiKey: string): YouTubeData; // the Data API, called with the host's own key
   createPlayer(container: HTMLElement): Player; // the preview player
+  curator(provider: AiProvider, apiKey: string, model: string): Curator; // called with the host's own key
+  aiDefaults: Record<AiProvider, string>; // each provider's model until the host names another
+  photos: SingerPhotos; // singers' headshots on Wikipedia
 }
 
 const StudioPortsContext = createContext<StudioPorts | null>(null);

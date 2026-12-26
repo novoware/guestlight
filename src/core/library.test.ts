@@ -450,3 +450,20 @@ describe('singerProfile', () => {
     expect(singerProfile([mk('a', 'Queen', { vocal: 'group' })], '  ')).toEqual({});
   });
 });
+
+describe('findDuplicates with other names', () => {
+  const make = (id: string, title: string, artist: string, aliases?: string[]) => ({
+    id, title, artist, artistKey: normalizeArtist(artist), language: 'Cantonese', genres: [], durationSec: 1, channel: 'c',
+    addedAt: 0, addedBy: 'host' as const, status: 'live' as const, refreshedAt: 0, ...(aliases ? { aliases } : {}),
+  });
+
+  it('matches a song filed under the singer’s and title’s other names', () => {
+    const songs = [make('a', '十年', '陳奕迅', ['Eason Chan', 'Ten Years']), make('b', 'Ten Years', 'Eason Chan')];
+    expect(findDuplicates(songs)).toHaveLength(1);
+  });
+
+  it('does not match two songs just because they share the singer’s alias', () => {
+    const songs = [make('a', '十年', '陳奕迅', ['Eason Chan']), make('b', '浮誇', '陳奕迅', ['Eason Chan'])];
+    expect(findDuplicates(songs)).toEqual([]);
+  });
+});

@@ -1,6 +1,6 @@
 # GuestLight: product and architecture
 
-Last updated Dec 14, 2026. Source of truth for the design; keep it in sync when the design changes.
+Last updated Dec 25, 2026. Source of truth for the design; keep it in sync when the design changes.
 
 ## Summary
 
@@ -160,7 +160,7 @@ Studio has its own small set of ports (`src/ui/studio/studioPorts.tsx`: auth, th
 Studio can now look videos up on YouTube. It is the only place that does, and it needs the host's own YouTube Data API key.
 
 - **The key** is typed on the Settings tab. Studio checks it with one `videos.list` call before keeping it, and stores it only in this browser's IndexedDB (`guestlight-studio`), never in Firestore. It is never shown again after saving. A key typed in one browser is not known to another.
-- **Add songs tab:** paste a YouTube link (`videos.list`, 1 unit), or search YouTube (`search.list`, one of the 100 a day). A search result is always looked up again with `videos.list`, so every title, channel, length and embedding fact comes from YouTube's own record of the video, never from the search list.
+- **Add songs** tab, **Search or link:** paste a YouTube link (`videos.list`, 1 unit), or search YouTube (`search.list`, one of the 100 a day). A search result is always looked up again with `videos.list`, so every title, channel, length and embedding fact comes from YouTube's own record of the video, never from the search list.
 - **What is refused:** a video that cannot be embedded, is age-restricted, is not public, is a live stream, has no length, or runs past 10 minutes. A pasted link shows the reason; a search leaves these out and says how many.
 - **Before adding:** a first guess at title, singer and language from the video's title (`Artist - Title (Karaoke Version)` becomes Queen / Somebody To Love), a hint when the title does not say karaoke, a notice when the song is already in the library (same video, or same singer and title), and a preview. The host corrects the details and adds it to the draft, then publishes as usual. The Add form and the Edit form share one set of fields (title, singer, language, country, genres, decade, voice). Singer, language and country are drop-downs of what the library already uses (every singer in the library can be picked, and picking one brings their country and voice along, because the same singer has the same voice), genres are chips with an "Add a genre" drop-down, and "New…" in any of them opens a box for something not in the list yet.
 - **Search count:** Studio counts the searches it makes today and stops offering Search at 100. The count resets at midnight Pacific time and is an estimate; YouTube's own "quota exceeded" answer is what really stops a search. Pasting a link still works when searches run out.
@@ -180,19 +180,52 @@ The AI curator is an assistant inside Studio that turns a plain request into app
 3. **Pick the best match.** The AI ranks candidates by title match, "karaoke" or "instrumental" wording, channel, duration close to the original, and embeddability.
 4. **Auto-tag.** It fills language, genre, decade and vocal type, and normalizes the singer's name.
 5. **Review inbox.** Results land in an inbox with a preview button per song. The host approves, edits or rejects, singly or in bulk.
-6. **Gap and tidy reports.** "You have 120 English pop songs but only 3 Tagalog duets", duplicate videos, inconsistent singer names, broken videos with suggested replacements.
+6. **Songs by a singer.** The host names a singer. Studio runs one YouTube search for that singer's karaoke videos (up to 50 results, 1 of the 100 daily searches), and the AI says which song each video is, leaving out other singers and non-karaoke uploads. The new songs land in the inbox with their videos already found. The host can then search one by one for hits that are missing.
+7. **Gap and tidy reports.** "You have 120 English pop songs but only 3 Tagalog duets", duplicate videos, inconsistent singer names, broken videos with suggested replacements.
 
 ### Which AI it uses
 
-The curator sits behind one `Curator` interface with interchangeable adapters, so no AI service is required to run a party.
+The curator sits behind one `Curator` interface, so the AI service can be swapped, and none is required to run a party. The host picks Gemini, Claude or ChatGPT on the Settings tab, each with its own key and model. Gemini is the default because it has a free tier; the other two are paid by use. An adapter for Chrome's built-in AI was planned and dropped: it accepts only English, Japanese, Spanish, German and French, and needs a capable desktop computer.
 
 | Adapter | Cost | Where it runs | Notes |
 | --- | --- | --- | --- |
 | Gemini API with the host's own key from Google AI Studio | Free tier | Google's servers, called from the host's browser | Best quality. A free tier exists, with limits set per project that the host can check in AI Studio ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)). The key stays in the host's browser. |
-| Chrome built-in AI (Gemini Nano, Prompt API) | Free | On the host's computer, offline | Desktop Chrome only; not on Android or iOS ([Prompt API](https://developer.chrome.com/docs/ai/prompt-api)). Smaller model: good for tagging, weaker for song suggestions. |
+| Claude API with the host's own key | Paid by use | Anthropic's servers, called from the host's browser | Default model `claude-opus-5-6`. The SDK must be told to allow browser use. |
+| OpenAI API (ChatGPT) with the host's own key | Paid by use; a ChatGPT subscription does not cover it | OpenAI's servers, called from the host's browser | Default model `gpt-6.2-sol`. The SDK must be told to allow browser use. |
 | None | Free | — | Manual curation with link paste and bulk edit. |
 
+The AI is shown video titles, channels and lengths, never video IDs, and answers with a position in the list it was given. If it gives no usable answer, `core/matching.ts` picks by score, and leaves a song as not found when nothing clearly matches. Both prefer karaoke made with the original music video (原版MV, MTV, 本人映像) or released officially (official, 官方) over stock footage, after the right song and singer. The inbox is kept in the host's browser (plain IndexedDB), so a run that stops can resume without searching twice. The Gemini model defaults to `gemini-3.8-flash`; when it is too busy to answer, the curator carries on with `gemini-3.5-flash-lite` and says so. A busy model or a used-up limit does not stop a key being saved. The adapters share their instructions and answer checks (`adapters/curator-llm.ts`).
+
 The AI returns structured JSON validated against a schema. Song suggestions are treated as hints, never as facts: only YouTube's own response decides whether a video exists, is embeddable and how long it is.
+
+### What Studio does today (Phase 6b)
+
+Studio's tabs are Songs, Add songs, Lists, Reports, Import / Export and Settings. **Add songs** holds the three ways of getting a song in: Search or link, AI curator and Guest picks. It reopens the one used last.
+
+**AI curator** (under the Add songs tab) needs the host's YouTube key and one AI key, both typed on the Settings tab and kept in that browser only.
+
+- **Describe what you want:** the AI suggests songs, and the ones already in the library (under any of their names) are left out. The host then presses **Find videos**, one search per song, with the karaoke word of the song's language (`KTV`, `カラオケ`, `노래방`, otherwise `karaoke`).
+- **Songs by a singer:** the AI first says who was meant (陳奕迅 and Eason Chan are one singer), the host confirms, and one search of up to 50 videos fills the inbox.
+- **Names:** songs are filed under the spelling the library already uses, or else the original script. Romanized and English names go in `aliases`, so guests find a song by either.
+- **Inbox:** preview, choose another of the videos found, edit, approve or reject, singly or in bulk. Approved songs join the draft as `addedBy: 'ai'`, with `refreshedAt` set to when YouTube described the video, and with the country the library already has for that singer (over the AI's); guests see them after **Publish**. Video facts older than 30 days are dropped and searched for again.
+- Leaving the tab stops a run. What was found is kept.
+- **Fill in with AI:** the Add form (from a search, a link or a guest pick) can ask the chosen AI which song the video is, and fills in title, singer, language, country, genres, decade, voice and other names. Only the video's title, channel and length are sent. A singer already in the library keeps their spelling and country. Nothing is added until the host presses Add to library.
+- **Preview:** the one preview player is docked so it stays in view while lists scroll: in a column on the right of wide (or short) screens, along the bottom otherwise. It names the song, the row playing is outlined, and for a search result it has Add, for a guest pick Keep, and for an inbox song it has Approve, Reject and Next, so a batch can be reviewed without going back to the list. Its buttons sit below the video; nothing covers it.
+
+### What Studio does today (Phase 6c)
+
+- **Reports tab** (counted in `core/reports.ts`, no AI or key needed): songs per language and voice; thin spots (a language with fewer than 10 songs, or fewer than 5 duets), each with a button that fills in the request on the AI curator; singers who look like one under two names (differing only in spacing, or one saved as the other's alias), with one tap to merge; possible duplicates, with preview and remove. Duplicates are found under aliases too. Merging keeps the old names as aliases.
+- **Broken songs:** besides looking by hand, the host can ask for a suggested replacement (1 search). The AI chooses among the videos found, or the titles decide without an AI key. Nothing changes until the host takes it.
+
+### Singer photos
+
+Browse on Remote shows a headshot for each singer (`Song.artistImage`). The **Singer photos** section of Studio's Reports tab lists the singers without one. Nothing is looked up while songs are added; the host presses **Find photos** there.
+
+- **Lookup:** Wikipedia's public API, no key, sending only the singer's name. English always; Chinese, Japanese or Korean as well when the singer's names or language call for it. The `SingerPhotos` port has one adapter, `wikipedia-photos.ts`, in the Studio chunk only.
+- **Matching** (`core/singerPhoto.ts`, from the rules of `scripts/build-artist-images.mjs`): disambiguation pages, pages without a photo, and albums, songs, tours and films are left out; a page must carry one of the singer's names or describe a musician.
+- **Confirming:** each singer shows a photo, the page title, a description and a link, with Use this photo, Not this one and Skip, or a box for an `https` image address when nothing fits. All shown photos can be confirmed with one tap. Nothing is saved unconfirmed.
+- **Saving:** the address goes on all of the singer's songs in the draft, so it reaches guests on Publish. Songs added later inherit it, a merge of singers shares it, and moving a song to another singer drops it. Skipped singers are remembered in that browser only; any singer's photo can be added or changed from the same section.
+- **Known limit:** many Wikimedia photos require attribution, and guests are shown none.
 
 ## YouTube constraints
 
@@ -240,7 +273,7 @@ flowchart LR
   Pages["GitHub Pages<br/>static PWA"]
   Firebase["Firebase Spark<br/>Auth + Firestore:<br/>host library, live room"]
   YouTube["YouTube<br/>IFrame Player (playback)<br/>Data API (curation, link checks, refresh)"]
-  AI["AI curator engine<br/>Gemini API (host key)<br/>or Chrome built-in AI"]
+  AI["AI curator engine<br/>Gemini, Claude or OpenAI API (host key)"]
   Drive["Host's Google Drive<br/>library backup"]
   Clients -->|app files| Pages
   Clients <-->|library, room, auth| Firebase
@@ -279,8 +312,8 @@ The client is a TypeScript single-page PWA built with React and Vite, exported a
 | PWA | `vite-plugin-pwa` (Workbox), web manifest | Installable; app shell loads offline; Android share-target: guests share YouTube links into Remote, the host into Studio |
 | Realtime and data | Firebase JS SDK (modular): Auth, Firestore | Free tier, Google sign-in, offline cache built in |
 | Library search | MiniSearch over the cached library | Fuzzy, prefix, accent-insensitive, field-weighted, all on the phone |
-| Local storage | IndexedDB through Dexie | Cached library by version, write outbox, Studio's AI inbox |
-| AI curator | `@google/genai` (Gemini API) and Chrome's `LanguageModel` (Prompt API) | Two adapters behind one interface; both optional |
+| Local storage | IndexedDB | Cached library by version, Studio's keys and AI inbox |
+| AI curator | `@google/genai`, `@anthropic-ai/sdk`, `openai` | Three adapters behind the `Curator` interface; all optional, each SDK loaded only when used |
 | Backup | Google Identity Services + Drive REST v3, `drive.appdata` scope | Host-only, hidden per-app folder |
 | QR | `qrcode` generator | Join QR on Stage |
 | Testing | Vitest, Playwright (TV and mobile viewports), Firebase Emulator Suite | Rotation, sync and rules tested offline |
@@ -305,7 +338,8 @@ src/
     yt-player.ts         # Player over the IFrame API
     yt-data.ts           # videos.list, search.list (Studio, guest links, refresh)
     curator-gemini.ts    # Curator over the Gemini API, host's key
-    curator-nano.ts      # Curator over Chrome built-in AI
+    curator-claude.ts    # Curator over the Claude API, host's key
+    curator-openai.ts    # Curator over the OpenAI API, host's key
     drive-backup.ts      # Backup over Drive appDataFolder
   ui/                    # React
     stage/  remote/  studio/   # screen components, one lazy chunk each
@@ -424,7 +458,7 @@ The cache is plain IndexedDB (one record per host), not Dexie. Search runs in me
 - **Guest:** `signInAnonymously()` on first visit, cached so a reload keeps the same singer.
 - **A dead stored login is dropped.** Firebase remembers the signed-in user between visits. If it can no longer renew that login (the Auth emulator was restarted, or an account was deleted or disabled), the SDK can leave the user "signed in" while every request fails, and Firestore says "client is offline". At startup the auth adapter asks for a token and signs the user out if Firebase reports the login dead (`auth/invalid-refresh-token`, `user-token-expired`, `user-disabled`, `user-not-found`, `invalid-user-token`). A phone that is merely offline keeps its login. The app is not told someone is signed in until this check is done (at most 8 seconds).
 - **Drive backup:** asked for separately in Studio, with the narrow `drive.appdata` scope. That gives a hidden per-app folder and no access to the host's other files.
-- **API keys** (YouTube and Gemini) are typed in Studio and stored only in that browser's IndexedDB. They are never written to Firestore or sent anywhere but the API they belong to.
+- **API keys** (YouTube and the AI's) are typed in Studio and stored only in that browser's IndexedDB. They are never written to Firestore or sent anywhere but the API they belong to.
 
 ### Backup and restore
 
@@ -432,7 +466,7 @@ Studio writes a dated snapshot to Drive after each editing session (keeping the 
 
 ## Hosting, CI/CD and free-tier budget
 
-The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, the YouTube Data API default quota, the Gemini API free tier or Chrome's built-in model, and the host's own Drive. There are no servers to patch; the only backend logic is Firestore security rules.
+The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, the YouTube Data API default quota, the Gemini API free tier (Claude and OpenAI are paid options), and the host's own Drive. There are no servers to patch; the only backend logic is Firestore security rules.
 
 ### Free-tier budget
 
@@ -442,7 +476,7 @@ The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, th
 | Firestore, Spark plan ([pricing](https://firebase.google.com/pricing.md.txt)) | 1 GiB stored; 50K reads, 20K writes, 20K deletes a day | About 4,000 reads per 15-phone party | Reads, at about 12 parties a day per deployment |
 | Firebase Auth | 50K monthly active users | One host account, anonymous guests | Not a concern |
 | YouTube Data API ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)) | 100 searches a day; 10,000 units a day for other calls | Studio only; guest links use no Data API quota | Searches: about 100 new AI-curated songs a day |
-| Gemini API ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)) | Free tier, limits per project | A few hundred requests per build session | Daily requests on a very large build; Chrome's built-in model is the fallback |
+| Gemini API ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)) | Free tier, limits per project | A few hundred requests per build session | Daily requests on a very large build |
 | Google Drive | The host's own storage | Library snapshots of a few hundred KB | Not a concern |
 
 Each host can also deploy their own copy (fork the repo, create a Firebase project, add keys), which gives every host their own free quotas.
@@ -476,7 +510,7 @@ With no server code, Firestore security rules are the security boundary. The cur
 | Guest floods Now Playing | A guest write may add at most 1 item, must bump `rev` by 1, and must keep `counts[uid]` at or under `maxPerGuest`. |
 | Guest skips other people's songs | Only the host's UID may write `control`, with one exception: the singer of the song playing now may write a skip that names that song. Rules check the singer, the song and that nothing else changes. Reordering and removing waiting songs is open to every guest (guests are trusted). |
 | Guest edits the library | Library documents are writable only by `hostUid`. |
-| Leaked API keys | YouTube and Gemini keys live only in the host's browser. The Firebase web config is public by design and protected by referrer limits and App Check. |
+| Leaked API keys | YouTube and AI keys live only in the host's browser. The Firebase web config is public by design and protected by referrer limits and App Check. |
 | Unwanted guest | The host removes them and adds the UID to `banned`; rules reject further writes. |
 
 ### Privacy
@@ -499,7 +533,7 @@ The main risks now sit in curation, not in the party: AI suggestions that are wr
 | Karaoke videos get removed or stop embedding | Songs fail mid-party | Stage auto-skips and marks them broken; Studio lists them and the AI curator offers replacements. |
 | Stored YouTube data goes past the 30-day refresh rule | Breach of YouTube's developer policies | Automatic refresh after 25 days from Studio, Stage and a nightly job; stale guest caches deleted at 30 days. |
 | Search allowance (100 a day) slows large AI builds | A 500-song build takes several days | Most hosts need well under 100 new songs a day; a host who needs more adds their own API key. |
-| Gemini free-tier limits change | AI curator slows or stops | Chrome built-in model as fallback; manual curation always works. |
+| Gemini free-tier limits change | AI curator slows or stops | Manual curation always works, and the reports need no AI. |
 | Ads interrupt songs | Worse than paid apps | "Next up" card absorbs the break; a YouTube Premium account signed in on Stage removes them. |
 | Smart-TV browsers lack features | Stage sleeps or won't load | Legacy build; recommend a laptop, mini-PC or Android TV box with Chrome. |
 
@@ -548,7 +582,7 @@ Build in seven phases, each ending in something you can run. Claude Code writes 
    - Guest Paste a YouTube link flow, with the checks and host settings from the doc, and Guest picks in the Studio inbox.
    - Done when: you build a 100-song library by hand and a guest adds a song by link.
 6. **AI curator (Claude).**
-   - `Curator` port with a Gemini adapter and a Chrome built-in AI adapter; JSON schema for suggestions.
+   - `Curator` port with Gemini, Claude and OpenAI adapters; JSON schema for suggestions.
    - Search per suggestion, verify with `videos.list`, review inbox with preview and bulk approve, gap and tidy reports.
    - Done when: "20 OPM love-song duets" lands 20 reviewable songs in the inbox, with no invented video IDs.
 7. **Compliance, backup and hardening (Claude, you review).**

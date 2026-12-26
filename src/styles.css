@@ -920,17 +920,67 @@ a {
   min-height: 1.6rem;
   line-height: 1;
 }
+/* The preview is docked so it stays in view while the lists scroll: along the bottom on narrow
+   screens, in a column of its own on wide or short ones. Its buttons sit below the video. */
 .preview {
-  max-width: 30rem;
-  margin: 0.5rem 0;
+  position: fixed;
+  z-index: 3;
+  inset: auto 0 0 0;
+  width: min(100%, 26rem);
+  max-height: 100vh;
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 0.5rem;
+  box-sizing: border-box;
   display: grid;
   gap: 0.5rem;
+  background: #2b2350;
+  border-radius: 0.5rem 0.5rem 0 0;
 }
 .preview[hidden] {
   display: none;
 }
+.preview-now {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.preview-actions {
+  display: contents;
+}
+.studio:has(.preview:not([hidden])) {
+  padding-bottom: 27rem;
+}
+/* The "new version" banner must never cover the video. */
+.studio:has(.preview:not([hidden])) .update-prompt {
+  inset: 1rem 1rem auto 1rem;
+}
+.studio-songs > li.previewing,
+.finder-results > li.previewing,
+.reports li.previewing {
+  outline: 2px solid #ffd166;
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+@media (min-width: 83rem), (max-height: 32rem) and (min-width: 44rem) {
+  .preview {
+    inset: 1rem max(1rem, calc(50% - 41rem)) auto auto;
+    width: 24rem;
+    max-height: calc(100vh - 2rem);
+    margin: 0;
+    border-radius: 0.5rem;
+  }
+  .studio:has(.preview:not([hidden])) {
+    max-width: 83rem;
+    padding-right: 26rem;
+    padding-bottom: 4rem;
+  }
+  .studio:has(.preview:not([hidden])) .update-prompt {
+    inset: auto 27rem 1rem 1rem;
+  }
+}
 .preview-frame {
   aspect-ratio: 16 / 9;
+  min-height: 200px; /* YouTube's smallest allowed player */
   background: #000;
   border-radius: 0.5rem;
   overflow: hidden;
@@ -1027,4 +1077,82 @@ a {
 .confirm {
   display: inline-flex;
   gap: 0.5rem;
+}
+
+.reports ul {
+  list-style: none;
+  padding: 0;
+}
+
+.reports table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.reports th,
+.reports td {
+  padding: 4px 2px;
+  text-align: right;
+}
+
+.reports th:first-child {
+  text-align: left;
+}
+
+.suggested {
+  width: 100%;
+}
+
+.photo-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+}
+
+.photo-card img {
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.studio-subtabs button {
+  background: none;
+  border-width: 0 0 2px;
+  border-radius: 0;
+}
+.studio-subtabs button[aria-selected='true'] {
+  background: none;
+  color: #ffd166;
+  border-color: #ffd166;
+}
+
+/* Room for the publish bar, which stays at the top, when the Add form is scrolled to. */
+.add-form {
+  scroll-margin-top: 10rem;
+}
+
+fieldset.plain {
+  display: contents;
+}
+
+.studio-tabs button,
+.studio .with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.icon {
+  flex: none;
+}
+/* On a phone the icon sits above its label, so the menus do not wrap onto extra rows. */
+@media (max-width: 32rem) {
+  .studio-tabs button {
+    flex: 1 1 30%;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding-inline: 0.25rem;
+    font-size: 0.8rem;
+  }
 }

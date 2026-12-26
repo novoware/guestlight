@@ -164,3 +164,11 @@ describe('replacementSong', () => {
     });
   });
 });
+
+describe('songFromVideo by the curator', () => {
+  it('marks the song as proposed by the AI', () => {
+    const draft = { title: 'Flash', artist: 'Queen', language: 'English', genres: [] };
+    expect(songFromVideo(video(), draft, 1, undefined, 'ai').addedBy).toBe('ai');
+    expect(songFromVideo(video(), draft, 1).addedBy).toBe('host');
+  });
+});

@@ -3,7 +3,7 @@ import { findExisting } from '../../core/library';
 import type { LibraryData } from '../../core/libraryEdit';
 import { describeLinkFailure, parseYouTubeLink } from '../../core/links';
 import { describeProblem, draftFromVideo, looksLikeKaraoke, videoProblem, type YouTubeVideo } from '../../core/youtubeVideo';
-import { usePreview } from './Preview';
+import { PreviewAction, usePreview } from './Preview';
 import { describeYouTubeError, useYouTube } from './useYouTube';
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -118,7 +118,16 @@ export function VideoFinder({
               const problem = videoProblem(video);
               const existing = duplicateOf(video);
               return (
-                <li key={video.id}>
+                <li key={video.id} className={preview.videoId === video.id ? 'previewing' : undefined}>
+                  <PreviewAction videoId={video.id}>
+                    {existing ? (
+                      <span>Already in your library</span>
+                    ) : (
+                      <button className="primary" disabled={problem !== null} onClick={() => onPick(video)}>
+                        {pickLabel === 'Add' ? 'Add' : 'Use this video'}
+                      </button>
+                    )}
+                  </PreviewAction>
                   <img src={`https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`} alt="" width={120} height={68} loading="lazy" />
                   <div className="song-main">
                     <h3>{video.title}</h3>
@@ -130,7 +139,7 @@ export function VideoFinder({
                     {existing && <p className="muted">Already in your library as {existing.title} by {existing.artist}.</p>}
                   </div>
                   <div className="row">
-                    <button aria-label={`Preview ${video.title}`} onClick={() => preview(video.id)}>Preview</button>
+                    <button aria-label={`Preview ${video.title}`} onClick={() => preview.show({ videoId: video.id, title: video.title, sub: video.channel })}>Preview</button>
                     <button aria-label={`${pickLabel} ${video.title}`} className="primary" disabled={problem !== null || existing !== undefined} onClick={() => onPick(video)}>
                       {pickLabel}
                     </button>
