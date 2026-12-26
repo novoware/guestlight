@@ -185,15 +185,14 @@ The AI curator is an assistant inside Studio that turns a plain request into app
 
 ### Which AI it uses
 
-The curator sits behind one `Curator` interface with interchangeable adapters, so no AI service is required to run a party.
+The curator sits behind one `Curator` interface, so the AI service can be swapped, and none is required to run a party. There is one adapter, for Gemini. An adapter for Chrome's built-in AI was planned and dropped: it accepts only English, Japanese, Spanish, German and French, and needs a capable desktop computer.
 
 | Adapter | Cost | Where it runs | Notes |
 | --- | --- | --- | --- |
 | Gemini API with the host's own key from Google AI Studio | Free tier | Google's servers, called from the host's browser | Best quality. A free tier exists, with limits set per project that the host can check in AI Studio ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)). The key stays in the host's browser. |
-| Chrome built-in AI (Gemini Nano, Prompt API) | Free | On the host's computer, offline | Desktop Chrome only; not on Android or iOS ([Prompt API](https://developer.chrome.com/docs/ai/prompt-api)). Smaller model: good for tagging, weaker for song suggestions. |
 | None | Free | — | Manual curation with link paste and bulk edit. |
 
-The AI is shown video titles, channels and lengths, never video IDs, and answers with a position in the list it was given. If it gives no usable answer, `core/matching.ts` picks by score, and leaves a song as not found when nothing clearly matches. The inbox is kept in the host's browser (plain IndexedDB), so a run that stops can resume without searching twice. The Gemini model defaults to `gemini-3.8-flash` and can be changed in Settings. Chrome's built-in AI accepts only English, Japanese, Spanish, German and French.
+The AI is shown video titles, channels and lengths, never video IDs, and answers with a position in the list it was given. If it gives no usable answer, `core/matching.ts` picks by score, and leaves a song as not found when nothing clearly matches. The inbox is kept in the host's browser (plain IndexedDB), so a run that stops can resume without searching twice. The Gemini model defaults to `gemini-3.8-flash` and can be changed in Settings.
 
 The AI returns structured JSON validated against a schema. Song suggestions are treated as hints, never as facts: only YouTube's own response decides whether a video exists, is embeddable and how long it is.
 
@@ -207,7 +206,10 @@ The **Curator** tab needs the host's YouTube and Gemini keys, both typed on the 
 - **Inbox:** preview, choose another of the videos found, edit, approve or reject, singly or in bulk. Approved songs join the draft as `addedBy: 'ai'`, with `refreshedAt` set to when YouTube described the video; guests see them after **Publish**. Video facts older than 30 days are dropped and searched for again.
 - Leaving the tab stops a run. What was found is kept.
 
-The Chrome built-in AI adapter, the gap and tidy reports and replacement suggestions for broken songs come in Phase 6c.
+### What Studio does today (Phase 6c)
+
+- **Reports tab** (counted in `core/reports.ts`, no AI or key needed): songs per language and voice; thin spots (a language with fewer than 10 songs, or fewer than 5 duets), each with a button that fills in the request on the Curator tab; singers who look like one under two names (differing only in spacing, or one saved as the other's alias), with one tap to merge; possible duplicates, with preview and remove. Duplicates are found under aliases too. Merging keeps the old names as aliases.
+- **Broken songs:** besides looking by hand, the host can ask for a suggested replacement (1 search). Gemini chooses among the videos found, or the titles decide without a Gemini key. Nothing changes until the host takes it.
 
 ## YouTube constraints
 
@@ -255,7 +257,7 @@ flowchart LR
   Pages["GitHub Pages<br/>static PWA"]
   Firebase["Firebase Spark<br/>Auth + Firestore:<br/>host library, live room"]
   YouTube["YouTube<br/>IFrame Player (playback)<br/>Data API (curation, link checks, refresh)"]
-  AI["AI curator engine<br/>Gemini API (host key)<br/>or Chrome built-in AI"]
+  AI["AI curator engine<br/>Gemini API (host key)"]
   Drive["Host's Google Drive<br/>library backup"]
   Clients -->|app files| Pages
   Clients <-->|library, room, auth| Firebase
@@ -295,7 +297,7 @@ The client is a TypeScript single-page PWA built with React and Vite, exported a
 | Realtime and data | Firebase JS SDK (modular): Auth, Firestore | Free tier, Google sign-in, offline cache built in |
 | Library search | MiniSearch over the cached library | Fuzzy, prefix, accent-insensitive, field-weighted, all on the phone |
 | Local storage | IndexedDB | Cached library by version, Studio's keys and AI inbox |
-| AI curator | `@google/genai` (Gemini API) and Chrome's `LanguageModel` (Prompt API) | Two adapters behind one interface; both optional |
+| AI curator | `@google/genai` (Gemini API) | One adapter behind the `Curator` interface; optional |
 | Backup | Google Identity Services + Drive REST v3, `drive.appdata` scope | Host-only, hidden per-app folder |
 | QR | `qrcode` generator | Join QR on Stage |
 | Testing | Vitest, Playwright (TV and mobile viewports), Firebase Emulator Suite | Rotation, sync and rules tested offline |
@@ -320,7 +322,6 @@ src/
     yt-player.ts         # Player over the IFrame API
     yt-data.ts           # videos.list, search.list (Studio, guest links, refresh)
     curator-gemini.ts    # Curator over the Gemini API, host's key
-    curator-nano.ts      # Curator over Chrome built-in AI
     drive-backup.ts      # Backup over Drive appDataFolder
   ui/                    # React
     stage/  remote/  studio/   # screen components, one lazy chunk each
@@ -447,7 +448,7 @@ Studio writes a dated snapshot to Drive after each editing session (keeping the 
 
 ## Hosting, CI/CD and free-tier budget
 
-The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, the YouTube Data API default quota, the Gemini API free tier or Chrome's built-in model, and the host's own Drive. There are no servers to patch; the only backend logic is Firestore security rules.
+The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, the YouTube Data API default quota, the Gemini API free tier, and the host's own Drive. There are no servers to patch; the only backend logic is Firestore security rules.
 
 ### Free-tier budget
 
@@ -457,7 +458,7 @@ The system runs on free tiers only: GitHub Pages and Actions, Firebase Spark, th
 | Firestore, Spark plan ([pricing](https://firebase.google.com/pricing.md.txt)) | 1 GiB stored; 50K reads, 20K writes, 20K deletes a day | About 4,000 reads per 15-phone party | Reads, at about 12 parties a day per deployment |
 | Firebase Auth | 50K monthly active users | One host account, anonymous guests | Not a concern |
 | YouTube Data API ([quota](https://developers.google.com/youtube/v3/determine_quota_cost)) | 100 searches a day; 10,000 units a day for other calls | Studio only; guest links use no Data API quota | Searches: about 100 new AI-curated songs a day |
-| Gemini API ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)) | Free tier, limits per project | A few hundred requests per build session | Daily requests on a very large build; Chrome's built-in model is the fallback |
+| Gemini API ([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)) | Free tier, limits per project | A few hundred requests per build session | Daily requests on a very large build |
 | Google Drive | The host's own storage | Library snapshots of a few hundred KB | Not a concern |
 
 Each host can also deploy their own copy (fork the repo, create a Firebase project, add keys), which gives every host their own free quotas.
@@ -514,7 +515,7 @@ The main risks now sit in curation, not in the party: AI suggestions that are wr
 | Karaoke videos get removed or stop embedding | Songs fail mid-party | Stage auto-skips and marks them broken; Studio lists them and the AI curator offers replacements. |
 | Stored YouTube data goes past the 30-day refresh rule | Breach of YouTube's developer policies | Automatic refresh after 25 days from Studio, Stage and a nightly job; stale guest caches deleted at 30 days. |
 | Search allowance (100 a day) slows large AI builds | A 500-song build takes several days | Most hosts need well under 100 new songs a day; a host who needs more adds their own API key. |
-| Gemini free-tier limits change | AI curator slows or stops | Chrome built-in model as fallback; manual curation always works. |
+| Gemini free-tier limits change | AI curator slows or stops | Manual curation always works, and the reports need no AI. |
 | Ads interrupt songs | Worse than paid apps | "Next up" card absorbs the break; a YouTube Premium account signed in on Stage removes them. |
 | Smart-TV browsers lack features | Stage sleeps or won't load | Legacy build; recommend a laptop, mini-PC or Android TV box with Chrome. |
 
@@ -563,7 +564,7 @@ Build in seven phases, each ending in something you can run. Claude Code writes 
    - Guest Paste a YouTube link flow, with the checks and host settings from the doc, and Guest picks in the Studio inbox.
    - Done when: you build a 100-song library by hand and a guest adds a song by link.
 6. **AI curator (Claude).**
-   - `Curator` port with a Gemini adapter and a Chrome built-in AI adapter; JSON schema for suggestions.
+   - `Curator` port with a Gemini adapter; JSON schema for suggestions.
    - Search per suggestion, verify with `videos.list`, review inbox with preview and bulk approve, gap and tidy reports.
    - Done when: "20 OPM love-song duets" lands 20 reviewable songs in the inbox, with no invented video IDs.
 7. **Compliance, backup and hardening (Claude, you review).**

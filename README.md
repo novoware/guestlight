@@ -24,7 +24,7 @@ GuestLight is a static web app (PWA) with no backend server:
 | Firebase (free Spark plan) | Host Google sign-in, anonymous guests, the song library and live party rooms in Firestore |
 | YouTube IFrame Player | Playback on the TV |
 | YouTube Data API | Checking videos when the host curates or a guest pastes a link (the app never searches YouTube for guests) |
-| Gemini API or Chrome built-in AI | The AI curator in Studio (optional) |
+| Gemini API | The AI curator in Studio (optional) |
 | Google Drive | Library backup, in the host's own Drive |
 | GitHub Pages + Actions | Hosting, CI, and nightly cleanup and refresh jobs |
 

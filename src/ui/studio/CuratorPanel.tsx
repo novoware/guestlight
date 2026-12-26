@@ -9,11 +9,18 @@ import { useCurator, type CuratorTools } from './useCurator';
 import { useGemini } from './useGemini';
 import { useYouTube } from './useYouTube';
 
-export function CuratorPanel({ uid, library, apply }: { uid: string; library: LibraryData; apply: Apply }) {
+export function CuratorPanel({
+  uid, library, apply, initialPrompt = '',
+}: {
+  uid: string;
+  library: LibraryData;
+  apply: Apply;
+  initialPrompt?: string;
+}) {
   const yt = useYouTube();
   const gemini = useGemini();
   const curator = useCurator(uid, library, apply);
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(initialPrompt);
   const [typed, setTyped] = useState('');
   const [singer, setSinger] = useState<SingerName | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());

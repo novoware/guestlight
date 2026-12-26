@@ -196,3 +196,51 @@ describe('the Gemini key', () => {
     expect(settings.values.get('geminiModel')).toBe('model-1');
   });
 });
+
+describe('reports', () => {
+  const make = (id: string, title: string, artist: string, extra: Partial<Song> = {}): Song => ({
+    ...old, id, title, artist, artistKey: normalizeArtist(artist), ...extra,
+  });
+
+  it('points at a thin spot and hands the request to the curator', async () => {
+    setup({ library: { songs: [old], lists: [] } });
+    await open('Reports');
+    expect(await screen.findByText('Only 1 Cantonese song')).toBeInTheDocument();
+    click('Ask for 10 popular Cantonese songs');
+    expect(await screen.findByLabelText('What songs do you want?')).toHaveValue('10 popular Cantonese songs');
+  });
+
+  it('merges one singer filed under two names, keeping both searchable', async () => {
+    const { writer } = setup({
+      library: { songs: [make('a', '十年', '陳奕迅', { aliases: ['Eason Chan'] }), make('b', '浮誇', 'Eason Chan')], lists: [] },
+    });
+    await open('Reports');
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep 陳奕迅' }));
+    const songs = await publish(writer);
+    expect(songs.map((s) => [s.artist, s.aliases])).toEqual([['陳奕迅', ['Eason Chan']], ['陳奕迅', ['Eason Chan']]]);
+  });
+
+  it('removes a duplicate copy after one more tap', async () => {
+    const { writer } = setup({ library: { songs: [make('a', 'Flash', 'Queen'), make('b', 'Flash', 'Queen', { channel: 'Other' })], lists: [] } });
+    await open('Reports');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Remove this copy' }))[1]!);
+    click('Yes, remove');
+    expect((await publish(writer)).map((s) => s.id)).toEqual(['a']);
+  });
+});
+
+describe('a broken song', () => {
+  const broken: Song = { ...old, id: TEN.id, title: '十年', artist: '陳奕迅', artistKey: normalizeArtist('陳奕迅'), status: 'broken' };
+  const other = video('ccccccccccc', '陳奕迅 - 十年 KTV 伴奏');
+
+  it.each([['with a Gemini key', { youtubeKey: 'yk', geminiKey: 'gk' }], ['without one', { youtubeKey: 'yk' }]])(
+    'gets a replacement suggested %s, and the host takes it',
+    async (_name, settings) => {
+      const { writer, youtube } = setup({ library: { songs: [broken], lists: [] }, videos: [TEN, other], settings });
+      fireEvent.click(await screen.findByRole('button', { name: 'Suggest a replacement for 十年' }));
+      expect(youtube.asked.searches).toEqual(['陳奕迅 十年 KTV']);
+      fireEvent.click(await screen.findByRole('button', { name: 'Use suggestion for 十年' }));
+      expect(await publish(writer)).toMatchObject([{ id: other.id, title: '十年', status: 'live' }]);
+    },
+  );
+});

@@ -1028,3 +1028,28 @@ a {
   display: inline-flex;
   gap: 0.5rem;
 }
+
+.reports ul {
+  list-style: none;
+  padding: 0;
+}
+
+.reports table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.reports th,
+.reports td {
+  padding: 4px 2px;
+  text-align: right;
+}
+
+.reports th:first-child {
+  text-align: left;
+}
+
+.suggested {
+  width: 100%;
+}

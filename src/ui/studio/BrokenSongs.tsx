@@ -1,10 +1,15 @@
 import { useState } from 'react';
+import { karaokeQuery } from '../../core/curator';
+import { chooseVideo, usableCandidates } from '../../core/matching';
 import { removeSongs, replaceSong, type LibraryData } from '../../core/libraryEdit';
 import type { Song } from '../../core/model';
-import { replacementSong } from '../../core/youtubeVideo';
+import { replacementSong, type YouTubeVideo } from '../../core/youtubeVideo';
 import { ConfirmButton } from './Confirm';
 import type { Apply } from './messages';
+import { usePreview } from './Preview';
 import { useStudioPorts } from './studioPorts';
+import { useGemini } from './useGemini';
+import { describeYouTubeError, useYouTube } from './useYouTube';
 import { VideoFinder } from './VideoFinder';
 
 // Songs Stage found unplayable during a party. The host removes them or points them at a
@@ -13,6 +18,8 @@ export function BrokenSongs({ library, apply }: { library: LibraryData; apply: A
   const broken = library.songs.filter((s) => s.status === 'broken');
   const [replacing, setReplacing] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const yt = useYouTube();
+  const gemini = useGemini();
   if (broken.length === 0) return null;
 
   return (
@@ -37,6 +44,9 @@ export function BrokenSongs({ library, apply }: { library: LibraryData; apply: A
                 onConfirm={() => setNote(apply((l) => removeSongs(l, [song.id])))}
               />
             </div>
+            {yt.data && (
+              <SuggestedReplacement song={song} library={library} apply={apply} yt={yt} ai={gemini.ai} onDone={setNote} />
+            )}
             {replacing === song.id && (
               <Replacement
                 song={song}
@@ -72,5 +82,75 @@ function Replacement({
       pickLabel="Use this video for"
       onPick={(video) => onPick(apply((l) => replaceSong(l, song.id, replacementSong(song, video, now()))))}
     />
+  );
+}
+
+// One search for another video of a broken song. Gemini chooses among what was found, or the
+// titles decide when there is no Gemini key. Nothing changes until the host takes it.
+function SuggestedReplacement({
+  song, library, apply, yt, ai, onDone,
+}: {
+  song: Song;
+  library: LibraryData;
+  apply: Apply;
+  yt: ReturnType<typeof useYouTube>;
+  ai: ReturnType<typeof useGemini>['ai'];
+  onDone: (problem: string | null) => void;
+}) {
+  const { now } = useStudioPorts();
+  const preview = usePreview();
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<{ video?: YouTubeVideo } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const suggest = async () => {
+    if (!yt.data) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const videos = await yt.data.search(karaokeQuery(song.artist, song.title, song.language));
+      yt.countSearch();
+      const taken = new Set(library.songs.map((s) => s.id));
+      // Aliases count as singer names only: a title must still match the song's own title.
+      const wanted = { title: song.title, artist: song.artist, artistAliases: song.aliases, durationSec: song.durationSec };
+      const candidates = usableCandidates(wanted, videos.filter((v) => !taken.has(v.id))).slice(0, 5);
+      let pick: number | null | undefined;
+      if (ai && candidates.length) {
+        const facts = candidates.map(({ title, channel, durationSec }) => ({ title, channel, durationSec }));
+        const asked = { title: song.title, artist: song.artist, language: song.language, genres: [], artistAliases: song.aliases, durationSec: song.durationSec };
+        pick = await ai.pick([{ song: asked, videos: facts }]).then((p) => p[0], () => undefined);
+      }
+      setFound({ video: chooseVideo(wanted, candidates, pick) });
+    } catch (e) {
+      setError(describeYouTubeError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const video = found?.video;
+  return (
+    <div className="suggested">
+      {!found && (
+        <button aria-label={`Suggest a replacement for ${song.title}`} disabled={busy || yt.searchesLeft === 0} onClick={() => void suggest()}>
+          {busy ? 'Searching…' : 'Suggest a replacement (1 search)'}
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {found && !video && <p className="muted">No clear match found. Use Replace… to look yourself.</p>}
+      {video && (
+        <div className="row">
+          <p>{video.title} — {video.channel}</p>
+          <button aria-label={`Preview replacement for ${song.title}`} onClick={() => preview(video.id)}>Preview</button>
+          <button
+            className="primary"
+            aria-label={`Use suggestion for ${song.title}`}
+            onClick={() => onDone(apply((l) => replaceSong(l, song.id, replacementSong(song, video, now()))))}
+          >
+            Use this video
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
