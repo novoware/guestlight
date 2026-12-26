@@ -1,3 +1,4 @@
+import { createFakePhotos } from '../../test/fakePhotos';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createFakePlayer } from '../../adapters/fake-player';
 import { normalizeArtist } from '../../core/library';
@@ -54,7 +55,7 @@ function setup(
     picks: createMemoryGuestPicks(),
     settings,
     youtube: () => youtube,
-    curator: (provider, key, model) => {
+    photos: createFakePhotos().photos, curator: (provider, key, model) => {
       fake.asked.keys.push(`${provider}/${key}/${model}`);
       return fake.curator;
     },

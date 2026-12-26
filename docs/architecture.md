@@ -213,6 +213,16 @@ The **Curator** tab needs the host's YouTube key and one AI key, both typed on t
 - **Reports tab** (counted in `core/reports.ts`, no AI or key needed): songs per language and voice; thin spots (a language with fewer than 10 songs, or fewer than 5 duets), each with a button that fills in the request on the Curator tab; singers who look like one under two names (differing only in spacing, or one saved as the other's alias), with one tap to merge; possible duplicates, with preview and remove. Duplicates are found under aliases too. Merging keeps the old names as aliases.
 - **Broken songs:** besides looking by hand, the host can ask for a suggested replacement (1 search). The AI chooses among the videos found, or the titles decide without an AI key. Nothing changes until the host takes it.
 
+### Singer photos
+
+Browse on Remote shows a headshot for each singer (`Song.artistImage`). The **Singer photos** section of Studio's Reports tab lists the singers without one. Nothing is looked up while songs are added; the host presses **Find photos** there.
+
+- **Lookup:** Wikipedia's public API, no key, sending only the singer's name. English always; Chinese, Japanese or Korean as well when the singer's names or language call for it. The `SingerPhotos` port has one adapter, `wikipedia-photos.ts`, in the Studio chunk only.
+- **Matching** (`core/singerPhoto.ts`, from the rules of `scripts/build-artist-images.mjs`): disambiguation pages, pages without a photo, and albums, songs, tours and films are left out; a page must carry one of the singer's names or describe a musician.
+- **Confirming:** each singer shows a photo, the page title, a description and a link, with Use this photo, Not this one and Skip, or a box for an `https` image address when nothing fits. All shown photos can be confirmed with one tap. Nothing is saved unconfirmed.
+- **Saving:** the address goes on all of the singer's songs in the draft, so it reaches guests on Publish. Songs added later inherit it, a merge of singers shares it, and moving a song to another singer drops it. Skipped singers are remembered in that browser only; any singer's photo can be added or changed from the same section.
+- **Known limit:** many Wikimedia photos require attribution, and guests are shown none.
+
 ## YouTube constraints
 
 During a party the app never calls YouTube search. Playback uses the IFrame player, which draws no quota, and a guest's pasted link uses no quota (oEmbed needs no key). Heavier API use happens only in Studio, while the host curates. That matters because a project's default allowance is just 100 `search.list` calls a day, in a separate bucket from 10,000 daily units for other methods such as `videos.list` at 1 unit ([quota costs](https://developers.google.com/youtube/v3/determine_quota_cost)).

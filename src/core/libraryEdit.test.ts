@@ -1,5 +1,5 @@
 import {
-  addSong, addToList, bulkEdit, createList, deleteList, mergeSingers, moveInList, removeFromList, removeSongs,
+  addSong, addToList, bulkEdit, createList, deleteList, mergeSingers, setSingerPhoto, moveInList, removeFromList, removeSongs,
   renameList, replaceSong, sameLibrary, updateSong, type LibraryData,
 } from './libraryEdit';
 import { normalizeArtist } from './library';
@@ -188,5 +188,36 @@ describe('sameLibrary', () => {
     expect(sameLibrary(lib(), lib())).toBe(true);
     expect(sameLibrary(lib(), ok(updateSong(lib(), 'a', { title: 'New' })))).toBe(false);
     expect(sameLibrary(lib(), ok(createList(lib(), 'More', 'l9')))).toBe(false);
+  });
+});
+
+describe('singer photos', () => {
+  const make = (id: string, artist: string, extra: Partial<Song> = {}): Song => ({
+    id, title: id, artist, artistKey: normalizeArtist(artist), language: 'English', genres: [], durationSec: 1, channel: 'c',
+    addedAt: 0, addedBy: 'host', status: 'live', refreshedAt: 0, ...extra,
+  });
+  const lib = (...songs: Song[]) => ({ songs, lists: [] });
+  const PHOTO = 'https://img/q.jpg';
+  const images = (result: { ok: boolean; library?: { songs: Song[] } }) => result.library!.songs.map((s) => s.artistImage);
+
+  it('puts a photo on all of a singer’s songs, and no one else’s', () => {
+    const result = setSingerPhoto(lib(make('a', 'Queen'), make('b', 'queen'), make('c', 'Abba')), 'queen', ` ${PHOTO} `);
+    expect(images(result as never)).toEqual([PHOTO, PHOTO, undefined]);
+  });
+  it('refuses an address that is not https, or a singer who has no songs', () => {
+    expect(setSingerPhoto(lib(make('a', 'Queen')), 'queen', 'http://img/q.jpg')).toEqual({ ok: false, error: 'bad-address' });
+    expect(setSingerPhoto(lib(make('a', 'Queen')), 'abba', PHOTO)).toEqual({ ok: false, error: 'not-found' });
+  });
+  it('gives a new song its singer’s photo', () => {
+    const result = addSong(lib(make('a', 'Queen', { artistImage: PHOTO })), make('b', 'Queen'));
+    expect(images(result as never)).toEqual([PHOTO, PHOTO]);
+  });
+  it('does not take the photo along when a song moves to another singer', () => {
+    const moved = updateSong(lib(make('a', 'Queen', { artistImage: PHOTO })), 'a', { artist: 'Abba' });
+    expect(images(moved as never)).toEqual([undefined]);
+  });
+  it('shares the photo when two singers are merged', () => {
+    const merged = mergeSingers(lib(make('a', 'Beatles'), make('b', 'The Fab Four', { artistImage: PHOTO })), ['beatles', 'fab four'], 'Beatles');
+    expect(images(merged as never)).toEqual([PHOTO, PHOTO]);
   });
 });

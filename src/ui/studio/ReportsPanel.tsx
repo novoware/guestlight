@@ -5,8 +5,16 @@ import { languageCounts, sameSingers, thinSpots } from '../../core/reports';
 import { ConfirmButton } from './Confirm';
 import type { Apply } from './messages';
 import { usePreview } from './Preview';
+import { SingerPhotos } from './SingerPhotos';
 
-export function ReportsPanel({ library, apply, onAsk }: { library: LibraryData; apply: Apply; onAsk: (request: string) => void }) {
+export function ReportsPanel({
+  uid, library, apply, onAsk,
+}: {
+  uid: string;
+  library: LibraryData;
+  apply: Apply;
+  onAsk: (request: string) => void;
+}) {
   const preview = usePreview();
   const [note, setNote] = useState<string | null>(null);
   const counts = useMemo(() => languageCounts(library.songs), [library.songs]);
@@ -19,6 +27,8 @@ export function ReportsPanel({ library, apply, onAsk }: { library: LibraryData; 
   return (
     <section className="reports">
       {note && <p role="alert">{note}</p>}
+
+      <SingerPhotos uid={uid} library={library} apply={apply} />
 
       <h2>Gaps</h2>
       <table>

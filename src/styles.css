@@ -1053,3 +1053,15 @@ a {
 .suggested {
   width: 100%;
 }
+
+.photo-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+}
+
+.photo-card img {
+  object-fit: cover;
+  border-radius: 8px;
+}

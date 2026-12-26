@@ -8,6 +8,7 @@ import { defaultFirebase } from './adapters/firebase-app';
 import { createFirestoreGuestPicks } from './adapters/firestore-guest-picks';
 import { createFirestoreLibraryWriter } from './adapters/firestore-library-writer';
 import { createIndexedDbSettings } from './adapters/local-settings';
+import { createWikipediaPhotos } from './adapters/wikipedia-photos';
 import { createYouTubePlayer } from './adapters/yt-player';
 import { createYouTubeData } from './adapters/yt-data';
 import { getPorts } from './composition';
@@ -46,6 +47,7 @@ export function getStudioPorts(): StudioPorts {
     createPlayer: (container) => createYouTubePlayer(container),
     curator: (provider, apiKey, model) => CURATORS[provider](apiKey, model),
     aiDefaults: { gemini: DEFAULT_GEMINI_MODEL, claude: DEFAULT_CLAUDE_MODEL, openai: DEFAULT_OPENAI_MODEL },
+    photos: createWikipediaPhotos(),
     loadStarter: async () => JSON.stringify((await import('./data/starter-library.json')).default),
   };
   return ports;

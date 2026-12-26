@@ -100,6 +100,15 @@ for (const file of readdirSync('dist/assets').filter((f) => f.endsWith('.js') &&
   }
 }
 
+// Singer photos are looked up only from Studio.
+for (const name of ['Stage', 'Remote']) {
+  const hit = [...files[name]].find((f) => f.endsWith('.js') && readFileSync(`dist/${f}`, 'utf8').includes('.wikipedia.org/w/api.php'));
+  if (hit) {
+    console.log(`FAIL ${name} loads code that looks up singers on Wikipedia (${hit})`);
+    failed = true;
+  }
+}
+
 // The end-to-end test hooks must never ship: no scripted player global, no fixture library.
 import { readdirSync } from 'node:fs';
 const jsFiles = readdirSync('dist/assets').filter((f) => f.endsWith('.js'));

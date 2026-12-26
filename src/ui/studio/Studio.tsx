@@ -131,7 +131,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         {section === 'add' && <AddPanel library={draft} apply={workshop.apply} />}
         {section === 'curator' && <CuratorPanel uid={uid} library={draft} apply={workshop.apply} initialPrompt={ask} />}
         {section === 'reports' && (
-          <ReportsPanel library={draft} apply={workshop.apply} onAsk={(text) => { setAsk(text); setSection('curator'); }} />
+          <ReportsPanel uid={uid} library={draft} apply={workshop.apply} onAsk={(text) => { setAsk(text); setSection('curator'); }} />
         )}
         {section === 'picks' && <GuestPicksPanel uid={uid} library={draft} apply={workshop.apply} />}
         {section === 'lists' && <ListsPanel library={draft} apply={workshop.apply} />}

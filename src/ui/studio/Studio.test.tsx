@@ -1,3 +1,4 @@
+import { createFakePhotos } from '../../test/fakePhotos';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { normalizeArtist } from '../../core/library';
 import type { LibraryData } from '../../core/libraryEdit';
@@ -65,7 +66,7 @@ function setup(
       return youtube;
     },
     createPlayer: () => player,
-    curator: () => createFakeCurator().curator,
+    photos: createFakePhotos().photos, curator: () => createFakeCurator().curator,
     aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' },
     loadStarter: async () => options.starter ?? libraryToJson({ songs: [song(D, 'Starter Song', 'Starter Singer')], lists: [] }),
   };
@@ -126,7 +127,7 @@ describe('getting in', () => {
     const writer = createMemoryLibraryWriter(library());
     const read = vi.spyOn(writer, 'read').mockRejectedValueOnce(new Error('offline'));
     render(
-      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), curator: () => createFakeCurator().curator, aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' }, loadStarter: async () => '{}' }}>
+      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), photos: createFakePhotos().photos, curator: () => createFakeCurator().curator, aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' }, loadStarter: async () => '{}' }}>
         <Studio />
       </StudioPortsProvider>,
     );
