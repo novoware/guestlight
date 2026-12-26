@@ -69,7 +69,10 @@ export function AddForm({
   const [error, setError] = useState<string | null>(null);
   // The form opens above the results, which may be far from where Add was pressed.
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => form.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), []);
+  useEffect(() => {
+    // Braces matter: what scrollIntoView returns must not be taken for a cleanup function.
+    form.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

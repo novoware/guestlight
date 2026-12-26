@@ -922,7 +922,8 @@ describe('adding from the preview', () => {
   const panel = () => within(screen.getByRole('region', { name: 'Preview' }));
 
   it('offers Add beside the video, opens the form and brings it into view', async () => {
-    const scrolled = vi.fn();
+    // Some browsers return a promise from this, which must not reach React as an effect's cleanup.
+    const scrolled = vi.fn(() => Promise.resolve());
     Element.prototype.scrollIntoView = scrolled;
     setup({ key: 'k', videos: [video('aaaaaaaaaaz', { title: 'Abba - Waterloo (Karaoke)' })] });
     await screen.findByRole('tab', { name: 'Songs' });
@@ -934,6 +935,8 @@ describe('adding from the preview', () => {
     fireEvent.click(panel().getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('form', { name: 'Add Abba - Waterloo (Karaoke)' })).toBeInTheDocument();
     expect(scrolled).toHaveBeenCalled();
+    click('Cancel'); // closing the form runs the effect's cleanup
+    expect(screen.getByRole('tab', { name: 'Songs' })).toBeInTheDocument();
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 });
