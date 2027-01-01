@@ -574,22 +574,25 @@ describe('full screen', () => {
     expect(overlay).toHaveTextContent('Halo');
     expect(overlay).toHaveTextContent('Leo');
     expect(within(overlay).getByRole('heading', { name: 'Up next' })).toBeInTheDocument();
-    expect(within(overlay).getByRole('listitem')).toHaveTextContent('Mia · Bohemian Rhapsody');
+    expect(overlay.querySelector('.fs-upnext')).toHaveTextContent('Mia · Bohemian Rhapsody');
+    expect(overlay).not.toHaveTextContent('more');
     // It sits beside the player frame, never inside it.
     expect(screen.getByTestId('player-frame').contains(overlay)).toBe(false);
     expect(screen.getByTestId('player-frame')).not.toHaveTextContent(/\S/);
   });
 
-  it('lists the first few waiting songs and counts the rest', async () => {
+  it('shows only the next song and counts the rest, so the box stays small', async () => {
     const { sync } = setup();
     await flush();
     queue(sync, 'Leo:vidHalo', 'Mia:vidQueen', 'Leo:vidQueen', 'Mia:vidHalo', 'Leo:vidHalo2', 'Mia:vidQueen2', 'Leo:vidHalo3');
     await startParty();
     await flush(5_000);
     setFullscreen(document.documentElement);
-    const items = within(screen.getByTestId('fs-overlay')).getAllByRole('listitem');
-    expect(items).toHaveLength(5); // four songs and "and 2 more"
-    expect(items[4]).toHaveTextContent('and 2 more');
+    const overlay = screen.getByTestId('fs-overlay');
+    const next = overlay.querySelector('.fs-upnext')!;
+    expect(next).toHaveTextContent('Mia · Bohemian Rhapsody');
+    expect(within(overlay).queryByRole('listitem')).not.toBeInTheDocument();
+    expect(overlay).toHaveTextContent('and 5 more');
   });
 
   it('says so when nothing is waiting', async () => {
