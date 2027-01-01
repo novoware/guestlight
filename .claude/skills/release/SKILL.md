@@ -1,12 +1,12 @@
 ---
 name: release
-description: Merge the current branch into main and deploy it, with checks. Only the user starts this, by typing /release.
+description: Merge the current branch into main, deploy it, then delete the branch, with checks. Only the user starts this, by typing /release.
 disable-model-invocation: true
 ---
 
 # Release the current branch
 
-Typing `/release` is the user's approval to merge the current branch into `main` and deploy it. Don't ask again for that. The approval does not cover the stops below, and it does not cover deploying `firestore.rules` or writing to the live Firebase project.
+Typing `/release` is the user's approval to merge the current branch into `main`, deploy it, and delete the branch once the deploy succeeds. Don't ask again for that. The approval does not cover the stops below, and it does not cover deploying `firestore.rules` or writing to the live Firebase project.
 
 Do the steps in order. When a step says stop, say why and end there. Don't work around it (no `--admin`, no `--force`, no skipping or editing checks, no committing the user's changes for them).
 
@@ -49,7 +49,7 @@ Stop, without merging, if:
 gh pr diff <number> --name-only
 ```
 
-If `firestore.rules` is listed, show its diff, stop, and ask the user to review it. Go on to step 5 only after they say it is approved. Remember that the rules changed, for step 7.
+If `firestore.rules` is listed, show its diff, stop, and ask the user to review it. Go on to step 5 only after they say it is approved. Remember that the rules changed, for step 8.
 
 ## 5. Merge
 
@@ -58,7 +58,7 @@ gh pr merge <number> --merge --match-head-commit <head-sha>
 gh pr view <number> --json state,mergeCommit
 ```
 
-Use a merge commit, never squash or rebase. If the merge is refused, stop and show the reason. Don't delete the branch.
+Use a merge commit, never squash or rebase. If the merge is refused, stop and show the reason. Don't delete the branch yet (no `--delete-branch`); that is step 7.
 
 ## 6. Watch the deploy
 
@@ -73,9 +73,30 @@ If it fails, re-run it once with `gh run rerun <run-id>`, wait a few seconds, an
 
 If no run appears within a few minutes, stop and say so.
 
-## 7. Report
+## 7. Delete the branch
 
-Say that it's done, with the pull request and the Deploy run links, and whether a re-run was needed.
+Only after the Deploy run succeeded. If the skill stopped anywhere earlier, keep the branch.
+
+```bash
+gh pr list --base <branch> --state open --json number,url
+git ls-remote --heads origin <branch>
+```
+
+Keep the branch, and say why in the report, if another open pull request targets it, or if the remote branch has moved past `<head-sha>` (someone pushed commits that were not merged). If `ls-remote` prints nothing, the remote branch is already gone, which is fine.
+
+Otherwise delete it on GitHub, then locally:
+
+```bash
+git push origin --delete <branch>      # skip if already gone
+git switch main && git pull --ff-only
+git branch -d <branch>
+```
+
+Use `-d`, never `-D`. If any of these fails (for example, `main` is checked out in another worktree), leave things as they are and say what is left to delete. The release itself still succeeded.
+
+## 8. Report
+
+Say that it's done, with the pull request and the Deploy run links, whether a re-run was needed, and whether the branch was deleted.
 
 If `firestore.rules` changed, remind the user that the deploy does not publish rules, and that they need to run this themselves from an up-to-date `main`:
 
