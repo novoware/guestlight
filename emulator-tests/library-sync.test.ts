@@ -47,10 +47,11 @@ const song = (id: string, title = id, ageDays = 1): Song => ({
 
 // What Studio will do in 5b: write the index and every chunk in one batch.
 async function publish(host: Awaited<ReturnType<typeof signInAsHost>>, songs: Song[], lists: SongList[], version: number) {
-  const { index, chunks } = packLibrary(songs, lists, version);
+  const { index, chunks, artistChunks } = packLibrary(songs, lists, version);
   const batch = writeBatch(host.fb.db);
   batch.set(doc(host.fb.db, 'libraries', host.uid), index);
   chunks.forEach((c, n) => batch.set(doc(host.fb.db, 'libraries', host.uid, 'chunks', String(n)), c));
+  artistChunks.forEach((c, n) => batch.set(doc(host.fb.db, 'libraries', host.uid, 'chunks', `artists-${n}`), c));
   await batch.commit();
 }
 
@@ -107,6 +108,17 @@ describe('loading a library', () => {
     const lib = await (await guestLibrary()).store.load(host.uid);
     expect(lib.songs).toHaveLength(1_100);
     expect(lib.songs[1_099]!.title).toBe('Song 1099');
+  });
+
+  it('reads a library published before singers had their own documents', async () => {
+    const host = await signInAsHost();
+    const batch = writeBatch(host.fb.db);
+    batch.set(doc(host.fb.db, 'libraries', host.uid), { version: 1, chunkCount: 1, songCount: 1, lists: [] });
+    batch.set(doc(host.fb.db, 'libraries', host.uid, 'chunks', '0'), { songs: [song('a', 'Alpha')] });
+    await batch.commit();
+    const lib = await (await guestLibrary()).store.load(host.uid);
+    expect(lib.songs[0]).toMatchObject({ title: 'Alpha', artist: 'Someone', artistIds: ['someone'] });
+    expect(lib.artists).toEqual([{ id: 'someone', name: 'Someone' }]);
   });
 
   it('uses the bundled starter songs while the host has no library yet', async () => {

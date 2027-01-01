@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { COUNTRIES } from '../../core/countries';
-import { findDuplicates, sortByTitle } from '../../core/library';
+import { creditsOf } from '../../core/artists';
+import { findDuplicates, normalizeArtist, sortByTitle } from '../../core/library';
 import { bulkEdit, mergeSingers, removeSongs, addToList, updateSong, type BulkEdit, type LibraryData } from '../../core/libraryEdit';
 import type { Song, Vocal } from '../../core/model';
 import { suggestTags } from '../../core/taxonomy';
@@ -234,10 +235,10 @@ function SingerMerge({ library, run }: { library: LibraryData; run: (edit: (l: L
   const [name, setName] = useState('');
   const singers = useMemo(() => {
     const byName = new Map<string, { artist: string; key: string; count: number }>();
-    for (const s of library.songs) {
-      const entry = byName.get(s.artist) ?? { artist: s.artist, key: s.artistKey, count: 0 };
+    for (const { name } of library.songs.flatMap(creditsOf)) {
+      const entry = byName.get(name) ?? { artist: name, key: normalizeArtist(name), count: 0 };
       entry.count++;
-      byName.set(s.artist, entry);
+      byName.set(name, entry);
     }
     return [...byName.values()].sort((a, b) => a.artist.localeCompare(b.artist));
   }, [library.songs]);

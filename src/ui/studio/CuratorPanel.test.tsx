@@ -244,7 +244,8 @@ describe('reports', () => {
     await open('Reports');
     fireEvent.click(await screen.findByRole('button', { name: 'Keep 陳奕迅' }));
     const songs = await publish(writer);
-    expect(songs.map((s) => [s.artist, s.aliases])).toEqual([['陳奕迅', ['Eason Chan']], ['陳奕迅', ['Eason Chan']]]);
+    expect(songs.map((s) => s.artist)).toEqual(['陳奕迅', '陳奕迅']);
+    expect((await writer.read('host')).artists).toEqual([expect.objectContaining({ name: '陳奕迅', aliases: ['Eason Chan'] })]);
   });
 
   it('removes a duplicate copy after one more tap', async () => {

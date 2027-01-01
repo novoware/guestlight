@@ -2,6 +2,7 @@
 // their tags only: nothing here ever carries a video id or a link. Videos come from YouTube, and
 // the AI can only point at one of them by its position in the list it was shown.
 
+import { creditsOf } from './artists';
 import { normalizeArtist, normalizeTitle } from './library';
 import type { Song, Vocal } from './model';
 import { canonicalTag, canonicalTags, suggestTags } from './taxonomy';
@@ -112,8 +113,9 @@ export function songAliases(s: Suggestion): string[] {
 export function librarySinger(songs: readonly Song[], singer: { name: string; aliases: readonly string[] }) {
   const names = [singer.name, ...singer.aliases];
   const keys = new Set(names.map(normalizeArtist));
-  const mine = songs.find((s) => keys.has(s.artistKey) || (s.aliases ?? []).some((a) => keys.has(normalizeArtist(a))));
-  const name = mine?.artist ?? singer.name;
+  const has = (n: string) => keys.has(normalizeArtist(n));
+  const record = songs.flatMap(creditsOf).find((a) => has(a.name) || (a.aliases ?? []).some(has));
+  const name = record?.name ?? songs.find((s) => (s.aliases ?? []).some(has))?.artist ?? singer.name;
   return { name, aliases: unique(names).filter((n) => n.toLowerCase() !== name.toLowerCase()) };
 }
 
@@ -140,7 +142,10 @@ export function newSuggestions<T extends Suggestion>(
   const tags = suggestTags(songs);
   const seen = new Set([
     ...waiting.flatMap(keysOf),
-    ...songs.flatMap((s) => allKeys([s.artist, ...(s.aliases ?? [])], [s.title, ...(s.aliases ?? [])])),
+    ...songs.flatMap((s) => {
+      const singers = creditsOf(s).flatMap((a) => [a.name, ...(a.aliases ?? [])]);
+      return allKeys([s.artist, ...singers, ...(s.aliases ?? [])], [s.title, ...(s.aliases ?? [])]);
+    }),
   ]);
   const fresh: T[] = [];
   for (const s of suggestions) {

@@ -1,6 +1,7 @@
 // What Studio reports about a library: where it is thin, and singers filed under two names.
 // Counted here, so the reports need no AI.
 
+import { creditsOf } from './artists';
 import { normalizeArtist } from './library';
 import type { Song, Vocal } from './model';
 
@@ -48,18 +49,19 @@ export function sameSingers(songs: readonly Song[]): string[][] {
     const up = parent.get(key) ?? key;
     return up === key ? key : root(up);
   };
-  const singers = new Set(songs.map((s) => squeeze(s.artist)));
-  for (const s of songs) {
-    for (const alias of s.aliases ?? []) {
+  const credited = songs.flatMap((song) => creditsOf(song).map((singer) => ({ song, singer })));
+  const singers = new Set(credited.map(({ singer }) => squeeze(singer.name)));
+  for (const { song, singer } of credited) {
+    for (const alias of [...(singer.aliases ?? []), ...(song.aliases ?? [])]) {
       const other = squeeze(alias);
-      const [a, b] = [root(squeeze(s.artist)), root(other)];
+      const [a, b] = [root(squeeze(singer.name)), root(other)];
       if (singers.has(other) && a !== b) parent.set(a, b);
     }
   }
   const groups = new Map<string, Set<string>>();
-  for (const s of songs) {
-    const key = root(squeeze(s.artist));
-    groups.set(key, (groups.get(key) ?? new Set()).add(s.artist));
+  for (const { singer } of credited) {
+    const key = root(squeeze(singer.name));
+    groups.set(key, (groups.get(key) ?? new Set()).add(singer.name));
   }
   return [...groups.values()].filter((g) => g.size > 1).map((g) => [...g].sort((a, b) => a.localeCompare(b)));
 }

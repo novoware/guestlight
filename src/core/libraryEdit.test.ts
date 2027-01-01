@@ -221,3 +221,43 @@ describe('singer photos', () => {
     expect(images(merged as never)).toEqual([PHOTO, PHOTO]);
   });
 });
+
+describe('singer records', () => {
+  const two = () => ({
+    songs: [song('a', 'Alpha', 'Queen', { country: 'United Kingdom' }), song('b', 'Bravo', 'Queen'), song('c', 'Charlie', 'ABBA', { country: 'Sweden' })],
+    lists: [],
+  });
+
+  it('changes the country of all the singer\'s songs when one song\'s country is changed', () => {
+    const after = ok(updateSong(two(), 'b', { country: 'Japan' }));
+    expect(after.songs.map((s) => s.country)).toEqual(['Japan', 'Japan', 'Sweden']);
+  });
+
+  it('takes the new singer\'s country when the song moves, even though the form still holds the old one', () => {
+    const after = ok(updateSong(two(), 'b', { artist: 'ABBA', country: 'United Kingdom' }));
+    expect(after.songs[1]).toMatchObject({ artist: 'ABBA', country: 'Sweden' });
+    expect(after.songs[0]!.country).toBe('United Kingdom');
+  });
+
+  it('respells a singer who has only that song, and leaves a shared one alone', () => {
+    expect(ok(updateSong(two(), 'c', { artist: 'Abba' })).artists!.map((a) => a.name)).toEqual(['Queen', 'Abba']);
+    expect(ok(updateSong(two(), 'b', { artist: 'QUEEN' })).songs[1]!.artist).toBe('Queen');
+  });
+
+  it('keeps a renamed singer\'s id, and files their old name as an alias', () => {
+    const after = ok(mergeSingers(two(), ['queen'], 'Queen + Adam Lambert'));
+    expect(after.artists![0]).toEqual({ id: 'queen', name: 'Queen + Adam Lambert', aliases: ['Queen'], country: 'United Kingdom' });
+    const added = ok(addSong(after, song('d', 'Delta', 'Queen')));
+    expect(added.songs[3]).toMatchObject({ artist: 'Queen + Adam Lambert', artistIds: ['queen'] });
+  });
+
+  it('keeps both singers of a duet through an edit that does not touch them', () => {
+    const start = ok(updateSong(two(), 'a', { artists: ['Queen', 'ABBA'] }));
+    const after = ok(updateSong(start, 'a', { title: 'Duet', artist: 'Queen & ABBA' }));
+    expect(after.songs[0]).toMatchObject({ artist: 'Queen & ABBA', artistIds: ['queen', 'abba'] });
+  });
+
+  it('drops a singer with their last song', () => {
+    expect(ok(removeSongs(two(), ['c'])).artists!.map((a) => a.name)).toEqual(['Queen']);
+  });
+});

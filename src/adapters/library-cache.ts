@@ -1,10 +1,11 @@
-import type { Song, SongList } from '../core/model';
+import type { Artist, Song, SongList } from '../core/model';
 
 // The library as a phone or Stage last saw it, so the next visit costs no chunk reads. Plain
 // IndexedDB, no library: one small record per host, written whole.
 export interface CachedLibrary {
   version: number;
   songs: Song[];
+  artists?: Artist[];
   lists: SongList[];
 }
 

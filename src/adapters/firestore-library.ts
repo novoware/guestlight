@@ -1,6 +1,7 @@
 import { doc, getDoc, type Firestore } from 'firebase/firestore';
-import { unpackLibrary, type LibraryChunk, type LibraryIndex } from '../core/libraryChunks';
+import type { LibraryIndex } from '../core/libraryChunks';
 import type { LibraryStore } from '../ports/LibraryStore';
+import { readLibraryDocs } from './firestore-library-docs';
 import type { LibraryCache } from './library-cache';
 import { withoutStaleSongs } from './static-library';
 
@@ -41,14 +42,7 @@ export function createFirestoreLibrary({ db, cache, fallback, now = Date.now }: 
       if (cached && cached.version === index.version) return fromCache();
 
       try {
-        const count = Number.isInteger(index.chunkCount) ? index.chunkCount : 0;
-        const chunkDocs = await Promise.all(
-          Array.from({ length: Math.min(Math.max(count, 0), 101) }, (_, n) => getDoc(doc(db, 'libraries', hostUid, 'chunks', String(n)))),
-        );
-        const result = unpackLibrary(
-          index,
-          chunkDocs.map((c) => (c.exists() ? (c.data() as LibraryChunk) : undefined)),
-        );
+        const result = await readLibraryDocs(db, hostUid, index);
         if (!result.ok) throw new Error(`The library is incomplete (${result.error})`);
         await cache.put(hostUid, result.library);
         return withoutStaleSongs(result.library, now());

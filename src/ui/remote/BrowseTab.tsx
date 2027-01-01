@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { flagOf, initialsOf } from '../../core/countries';
-import { facets, filterSongs, sortByTitle, type LibraryFilter } from '../../core/library';
+import { creditsOf } from '../../core/artists';
+import { facets, filterSongs, normalizeArtist, sortByTitle, type LibraryFilter } from '../../core/library';
 import type { Room, Song, Vocal } from '../../core/model';
 import { useLibraryStore } from '../hooks/stores';
 import { SongRow } from './SongRow';
@@ -41,7 +42,9 @@ export function BrowseTab({ room, uid, actions }: { room: Room; uid: string; act
   const options = useMemo(() => facets(pool), [pool]);
   const imageOf = useMemo(() => {
     const map = new Map<string, string>();
-    for (const s of pool) if (s.artistImage && !map.has(s.artistKey)) map.set(s.artistKey, s.artistImage);
+    for (const s of pool) {
+      for (const a of creditsOf(s)) if (a.image && !map.has(normalizeArtist(a.name))) map.set(normalizeArtist(a.name), a.image);
+    }
     return map;
   }, [pool]);
 
