@@ -4,6 +4,7 @@ import type { LibraryData } from '../core/libraryEdit';
 // be refreshed) and publish an edited copy. Only the host's own library can be written.
 export interface StoredLibrary extends LibraryData {
   version: number; // 0 when the host has not published anything yet
+  outdated?: boolean; // stored in an older format; publishing rewrites it
 }
 
 // Someone else (another tab, another device) published since this copy was read. Nothing was

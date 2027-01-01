@@ -12,6 +12,7 @@ export interface MemoryLibraryWriter extends LibraryWriter {
 
 export function createMemoryLibraryWriter(initial: LibraryData = { songs: [], lists: [] }, version = initial.songs.length ? 1 : 0): MemoryLibraryWriter {
   let current: StoredLibrary = { version, songs: initial.songs, artists: initial.artists, lists: initial.lists };
+  if ((initial as StoredLibrary).outdated) current.outdated = true;
   let failure: Error | null = null;
   const publishes: MemoryLibraryWriter['publishes'] = [];
   return {

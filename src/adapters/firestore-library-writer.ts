@@ -14,9 +14,11 @@ export function createFirestoreLibraryWriter(db: Firestore): LibraryWriter {
     async read(hostUid) {
       const snap = await getDoc(indexRef(hostUid));
       if (!snap.exists()) return { version: 0, songs: [], lists: [] };
-      const result = await readLibraryDocs(db, hostUid, snap.data() as LibraryIndex);
+      const index = snap.data() as LibraryIndex;
+      const result = await readLibraryDocs(db, hostUid, index);
       if (!result.ok) throw new Error(`The stored library is incomplete (${result.error})`);
-      return result.library;
+      // Without singer documents, it was published before singers were stored on their own.
+      return { ...result.library, ...(index.artistChunkCount === undefined ? { outdated: true } : {}) };
     },
 
     async publish(hostUid, library, baseVersion) {

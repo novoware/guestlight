@@ -2,6 +2,7 @@
 // guests load the result, and only what changed is rewritten.
 import { deleteApp } from 'firebase/app';
 import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
+import { doc, writeBatch } from 'firebase/firestore';
 import { createFirebaseAuth } from '../src/adapters/firebase-auth';
 import { EMULATOR_CONFIG, createFirebase, type FirebaseHandles } from '../src/adapters/firebase-app';
 import { createFirestoreLibrary } from '../src/adapters/firestore-library';
@@ -169,6 +170,18 @@ describe('publishing', () => {
 
     await host.writer.publish(host.uid, { songs: [], lists: [] }, 1);
     expect(await ownerGet(`libraries/${host.uid}/chunks/artists-0`)).toBeNull();
+  });
+
+  it('says when what is stored is in the old format, until it is published again', async () => {
+    const host = await signInAsHost();
+    const batch = writeBatch(host.fb.db);
+    batch.set(doc(host.fb.db, 'libraries', host.uid), { version: 1, chunkCount: 1, songCount: 1, lists: [] });
+    batch.set(doc(host.fb.db, 'libraries', host.uid, 'chunks', '0'), { songs: [song(1)] });
+    await batch.commit();
+    const old = await host.writer.read(host.uid);
+    expect(old.outdated).toBe(true);
+    await host.writer.publish(host.uid, old, 1);
+    expect((await host.writer.read(host.uid)).outdated).toBeUndefined();
   });
 
   it('publishes an empty library, clearing every chunk', async () => {

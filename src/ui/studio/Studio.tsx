@@ -126,6 +126,16 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
           </button>
           <button disabled={!changed || publishing} onClick={workshop.discard}>Discard changes</button>
         </div>
+        {base.outdated && (
+          <div>
+            <p className="muted">
+              Your library is saved in an older format. Updating it publishes it again, with each singer stored once
+              {changed ? ', along with your unpublished changes' : ''}. Do this when no party is running, then reload the TV
+              and phones.
+            </p>
+            <button disabled={publishing} onClick={() => void workshop.publish()}>Update library format</button>
+          </div>
+        )}
         {notice?.kind === 'error' && (
           <div>
             <p role="alert">{notice.text}</p>

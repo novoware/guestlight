@@ -1122,3 +1122,35 @@ describe('the Add songs menu', () => {
     expect(screen.getByRole('tab', { name: 'Guest picks' })).toHaveAttribute('aria-selected', 'true');
   });
 });
+
+describe('a library stored the old way', () => {
+  const update = () => screen.queryByRole('button', { name: 'Update library format' });
+
+  it('says so, and publishes it the new way with one button', async () => {
+    const { writer } = setup({ library: { ...library(), outdated: true } as LibraryData });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    click('Update library format');
+    await flush();
+    expect(writer.publishes).toHaveLength(1);
+    expect(writer.publishes[0]!.baseVersion).toBe(1);
+    expect(writer.publishes[0]!.library.songs).toHaveLength(3);
+    expect(writer.publishes[0]!.library.artists!.map((a) => a.name)).toEqual(['The Beatles', 'Queen']);
+    expect(update()).not.toBeInTheDocument();
+  });
+
+  it('shows nothing for a library already in the new format', async () => {
+    setup();
+    await screen.findByRole('heading', { name: 'Alpha' });
+    expect(update()).not.toBeInTheDocument();
+  });
+
+  it('keeps the button when the update fails', async () => {
+    const { writer } = setup({ library: { ...library(), outdated: true } as LibraryData });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    writer.failWith(new Error('offline'));
+    click('Update library format');
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Could not publish/);
+    expect(update()).toBeInTheDocument();
+  });
+});
