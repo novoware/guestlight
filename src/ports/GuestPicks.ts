@@ -10,4 +10,6 @@ export interface GuestPicks {
   list(hostUid: string): Promise<GuestPick[]>;
   // Studio: the host has dealt with it (kept it in the library, or does not want it).
   dismiss(hostUid: string, id: string): Promise<void>;
+  // Studio: deletes picks last sung before then. Their YouTube data may not be kept for longer.
+  removeOlderThan(hostUid: string, before: number): Promise<void>;
 }

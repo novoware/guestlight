@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { STALE_AFTER_DAYS } from '../../core/library';
+import { dueForRefresh } from '../../core/refresh';
 import { Wordmark } from '../Brand';
 import { connectAuth, useAuthStore } from '../hooks/stores';
 import { UpdatePrompt } from '../hooks/UpdatePrompt';
@@ -15,6 +17,7 @@ import { ReportsPanel } from './ReportsPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { SongsPanel } from './SongsPanel';
 import { TransferPanel } from './TransferPanel';
+import { useRefresh } from './useRefresh';
 import { useStudioPorts } from './studioPorts';
 import { useWorkshop } from './useWorkshop';
 
@@ -81,6 +84,13 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
     setSection(next);
   };
   const { status, base, draft, changed, publishing, notice } = workshop;
+  const { picks, now } = useStudioPorts();
+  const refresh = useRefresh(draft, workshop.apply, section);
+
+  // Guest picks hold YouTube data too, so old ones are deleted. A failure is tried again next time.
+  useEffect(() => {
+    void picks.removeOlderThan(uid, now() - STALE_AFTER_DAYS * 86_400_000).catch(() => undefined);
+  }, [picks, uid, now]);
 
   // Closing the tab with unpublished changes loses them, so the browser asks first.
   useEffect(() => {
@@ -100,6 +110,8 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
       </main>
     );
   }
+
+  const due = dueForRefresh(draft.songs, now()).length;
 
   const publishedText =
     notice?.kind === 'ok' && !changed
@@ -144,6 +156,25 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         )}
       </div>
 
+      {(due > 0 || refresh.result) && (
+        <div className="publish-bar" role="region" aria-label="Refresh">
+          {due > 0 && (
+            <>
+              <p>
+                {due === 1 ? '1 song needs' : `${due} songs need`} refreshing. YouTube’s details may be kept for 30 days only.
+                {refresh.hasKey === false && ' Add your YouTube API key on the Settings tab to refresh them.'}
+              </p>
+              <div className="row">
+                <button className="primary" disabled={refresh.busy} onClick={() => void refresh.run()}>
+                  {refresh.busy ? 'Checking…' : 'Refresh now'}
+                </button>
+              </div>
+            </>
+          )}
+          {refresh.result && <p role={refresh.result.kind === 'error' ? 'alert' : 'status'}>{refresh.result.text}</p>}
+        </div>
+      )}
+
       <div role="tablist" aria-label="Studio" className="studio-tabs">
         {SECTIONS.map((s) => (
           <button
@@ -177,7 +208,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         {section === 'add' && <AddPanel library={draft} apply={workshop.apply} />}
         {section === 'curator' && <CuratorPanel uid={uid} library={draft} apply={workshop.apply} initialPrompt={ask} />}
         {section === 'reports' && (
-          <ReportsPanel uid={uid} library={draft} apply={workshop.apply} onAsk={(text) => { setAsk(text); go('curator'); }} />
+          <ReportsPanel uid={uid} library={draft} apply={workshop.apply} refresh={refresh} onAsk={(text) => { setAsk(text); go('curator'); }} />
         )}
         {section === 'picks' && <GuestPicksPanel uid={uid} library={draft} apply={workshop.apply} />}
         {section === 'lists' && <ListsPanel library={draft} apply={workshop.apply} />}

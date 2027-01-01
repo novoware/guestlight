@@ -2,20 +2,25 @@ import { useMemo, useState } from 'react';
 import { findDuplicates, normalizeArtist } from '../../core/library';
 import { mergeSingers, removeSongs, type LibraryData } from '../../core/libraryEdit';
 import { languageCounts, sameSingers, thinSpots } from '../../core/reports';
+import { BrokenSongs } from './BrokenSongs';
 import { ConfirmButton } from './Confirm';
 import type { Apply } from './messages';
 import { usePreview } from './Preview';
 import { SingerPhotos } from './SingerPhotos';
+import { useStudioPorts } from './studioPorts';
+import type { Refresh } from './useRefresh';
 
 export function ReportsPanel({
-  uid, library, apply, onAsk,
+  uid, library, apply, refresh, onAsk,
 }: {
   uid: string;
   library: LibraryData;
   apply: Apply;
+  refresh: Refresh;
   onAsk: (request: string) => void;
 }) {
   const preview = usePreview();
+  const { now } = useStudioPorts();
   const [note, setNote] = useState<string | null>(null);
   const counts = useMemo(() => languageCounts(library.songs), [library.songs]);
   const singers = useMemo(() => sameSingers(library.songs), [library.songs]);
@@ -23,10 +28,19 @@ export function ReportsPanel({
 
   if (library.songs.length === 0) return <p className="muted">The library is empty, so there is nothing to report yet.</p>;
   const spots = thinSpots(counts);
+  const oldest = library.songs.reduce((at, s) => Math.min(at, s.refreshedAt), now());
+  const days = Math.floor((now() - oldest) / 86_400_000);
 
   return (
     <section className="reports">
       {note && <p role="alert">{note}</p>}
+
+      <h2>Videos</h2>
+      <div className="row">
+        <p>Oldest check: {days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`}.</p>
+        <button disabled={refresh.busy} onClick={() => void refresh.run()}>{refresh.busy ? 'Checking…' : 'Check videos now'}</button>
+      </div>
+      <BrokenSongs library={library} apply={apply} />
 
       <SingerPhotos uid={uid} library={library} apply={apply} />
 

@@ -38,5 +38,9 @@ export function createMemoryGuestPicks(initial: Record<string, GuestPick[]> = {}
       if (failure) throw failure;
       of(hostUid).delete(id);
     },
+    async removeOlderThan(hostUid, before) {
+      if (failure) throw failure;
+      for (const p of sorted(hostUid)) if (p.sungAt < before) of(hostUid).delete(p.id);
+    },
   };
 }

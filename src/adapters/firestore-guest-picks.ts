@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, runTransaction, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, runTransaction, where, type Firestore } from 'firebase/firestore';
 import { mergePick, type GuestPick } from '../core/linkSongs';
 import type { GuestPicks } from '../ports/GuestPicks';
 
@@ -23,6 +23,11 @@ export function createFirestoreGuestPicks(db: Firestore): GuestPicks {
     },
     async dismiss(hostUid, id) {
       await deleteDoc(pickDoc(hostUid, id));
+    },
+    // Reads only the picks that are due, so this costs next to nothing when there are none.
+    async removeOlderThan(hostUid, before) {
+      const old = await getDocs(query(collection(db, 'libraries', hostUid, 'picks'), where('sungAt', '<', before), limit(LIST_LIMIT)));
+      await Promise.all(old.docs.map((d) => deleteDoc(d.ref)));
     },
   };
 }

@@ -140,7 +140,7 @@ Studio is where the host builds the library. Every path ends in a review step: n
 - **Preview.** A small player confirms it is the right karaoke version with on-screen lyrics.
 - **Edit and bulk edit.** Tag many songs at once, merge duplicate singers, build lists by dragging.
 - **Import and export.** CSV or JSON in and out, for spreadsheets or moving between hosts.
-- **Health check.** When Stage hits an unplayable video during a party it marks the song `broken`. Studio shows broken songs and the AI curator offers replacements.
+- **Health check.** Studio looks the library’s videos up again and marks the ones that no longer play as `broken`. Reports lists them and the AI curator finds replacements.
 
 ### What Studio does today (Phase 5b-1)
 
@@ -165,7 +165,7 @@ Studio can now look videos up on YouTube. It is the only place that does, and it
 - **Before adding:** a first guess at title, singer and language from the video's title (`Artist - Title (Karaoke Version)` becomes Queen / Somebody To Love), a hint when the title does not say karaoke, a notice when the song is already in the library (same video, or same singer and title), and a preview. The host corrects the details and adds it to the draft, then publishes as usual. The Add form and the Edit form share one set of fields (title, singer, language, country, genres, decade, voice). Singer, language and country are drop-downs of what the library already uses (every singer in the library can be picked, and picking one brings their country and voice along, because the same singer has the same voice), genres are chips with an "Add a genre" drop-down, and "New…" in any of them opens a box for something not in the list yet.
 - **Search count:** Studio counts the searches it makes today and stops offering Search at 100. The count resets at midnight Pacific time and is an estimate; YouTube's own "quota exceeded" answer is what really stops a search. Pasting a link still works when searches run out.
 - **Preview player:** one player, created the first time a preview is asked for, and every later preview is loaded into it (`loadVideoById`). Closing pauses it. Nothing is drawn over the video.
-- **Broken songs:** songs Stage marked broken get their own section at the top of the Songs tab. The host removes one, or replaces it: Studio searches for `singer title karaoke` (or takes a pasted link), and the chosen video takes the old song's place in the library and in every list, keeping its tags.
+- **Broken songs:** songs marked broken get their own section on the Reports tab. The host removes one, or replaces it: Studio searches for `singer title karaoke` (or takes a pasted link), and the chosen video takes the old song's place in the library and in every list, keeping its tags.
 
 The YouTube adapter (`src/adapters/yt-data.ts`) and the key store are in the Studio chunk only. A test checks that the Data API address is in no Stage or Remote chunk.
 
@@ -215,7 +215,7 @@ Studio's tabs are Songs, Add songs, Lists, Reports, Import / Export and Settings
 ### What Studio does today (Phase 6c)
 
 - **Reports tab** (counted in `core/reports.ts`, no AI or key needed): songs per language and voice; thin spots (a language with fewer than 10 songs, or fewer than 5 duets), each with a button that fills in the request on the AI curator; singers who look like one under two names (differing only in spacing, or one saved as the other's alias), with one tap to merge; possible duplicates, with preview and remove. Duplicates are found under aliases too. Merging keeps the old names as aliases.
-- **Broken songs:** besides looking by hand, the host can ask for a suggested replacement (1 search). The AI chooses among the videos found, or the titles decide without an AI key. Nothing changes until the host takes it.
+- **Broken songs:** besides looking by hand, the host can press **Find a replacement with AI** on the Reports tab (1 search). The AI chooses among the videos found, or the titles decide without an AI key. Nothing changes until the host takes it.
 
 ### Singer photos
 
@@ -241,7 +241,7 @@ During a party the app never calls YouTube search. Playback uses the IFrame play
 
 Each AI-suggested song costs one search, so the AI curator can add about 100 new songs a day, which is enough for most hosts. A host who needs more can paste their own YouTube API key in Studio; it stays in their browser.
 
-The library and guests' cached copies all hold YouTube data such as titles and durations. Under the YouTube API Services Developer Policies, stored YouTube data must generally be refreshed or deleted at least every 30 calendar days. GuestLight does this automatically. Each song records when it was last refreshed. When Studio or Stage opens and any song is older than 25 days, it re-fetches those songs with videos.list (1 unit per 50 songs, so 2,000 songs cost 40 units), updates titles and durations, marks songs that can no longer be embedded as broken, and bumps the library version so guests reload. A nightly GitHub Action does the same for any library nobody has opened, using a server-side API key kept in GitHub secrets. Guest phones drop any cached library older than 30 days.
+The library and guests' cached copies all hold YouTube data such as titles and durations. Under the YouTube API Services Developer Policies, stored YouTube data must generally be refreshed or deleted at least every 30 calendar days. Each song records when it was last refreshed. When Studio opens and any song is older than 25 days, it asks the host to refresh. **Refresh now** (or **Check videos now** on the Reports tab, at any time) looks every song up with videos.list (1 unit per 50 songs, so 2,000 songs cost 40 units), updates lengths and channel names, and marks songs whose video is gone, private, age-restricted or not embeddable as broken. Titles, singers and tags are left alone, and a broken song is never made live again. The host then publishes. Guest picks older than 30 days are deleted when Studio opens. Nothing refreshes on its own: a host who does not open Studio keeps data past 30 days. Guest phones should also drop any cached library older than 30 days (not built yet).
 
 ### Playback rules
 
@@ -252,7 +252,7 @@ Playback uses only the official IFrame Player API. It costs no Data API quota.
 - **Player size** must stay at least 200 x 200 px. This only matters for the phone's mini-preview.
 - **Referer required.** Embeds must identify themselves through the HTTP Referer header, so the site must not set `Referrer-Policy: no-referrer`.
 - **Autoplay** with sound needs one user gesture. Stage opens with a full-screen "Start the party" button that unlocks audio for the session. The player's `onAutoplayBlocked` event ([revision history](https://developers.google.com/youtube/iframe_api_revision_history)) drives a "tap to resume" fallback.
-- **Unplayable videos.** Errors 101 and 150 (embedding disabled), age restriction and region blocks are auto-skipped. Stage marks the song broken so it disappears from guests' lookups and shows up in Studio for a fix.
+- **Unplayable videos.** Errors 101 and 150 (embedding disabled), age restriction and region blocks are auto-skipped. The next check in Studio marks songs whose video can no longer be embedded or played (region blocks are not detected), so they disappear from guests' lookups.
 - **Ads** play in embeds for non-Premium viewers and cannot be blocked. If the Stage browser is signed in to a YouTube Premium account, ads disappear.
 
 ### What the browser cannot do with YouTube
@@ -503,7 +503,6 @@ Each host can also deploy their own copy (fork the repo, create a Firebase proje
   ci.yml       on PR:   typecheck, Vitest, Playwright against the Firebase emulator
   deploy.yml   on main: build, publish to Pages, deploy firestore.rules
   prune.yml    nightly: delete expired rooms (Admin SDK, service account in secrets)
-  refresh.yml  nightly: re-check YouTube data in any library not refreshed for 25 days
 ```
 
 - **Public config, locked down.** The Firebase web config is visible in the bundle by design. It is restricted by HTTP referrer to the site's domain, and Firebase App Check (reCAPTCHA v3) makes scripted abuse harder.
@@ -545,8 +544,8 @@ The main risks now sit in curation, not in the party: AI suggestions that are wr
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | AI suggests songs that don't exist or picks the wrong video | Bad entries in the library | AI never supplies video IDs; YouTube responses do. Every pick is verified and previewed in the review inbox before it goes live. |
-| Karaoke videos get removed or stop embedding | Songs fail mid-party | Stage auto-skips and marks them broken; Studio lists them and the AI curator offers replacements. |
-| Stored YouTube data goes past the 30-day refresh rule | Breach of YouTube's developer policies | Automatic refresh after 25 days from Studio, Stage and a nightly job; stale guest caches deleted at 30 days. |
+| Karaoke videos get removed or stop embedding | Songs fail mid-party | Stage auto-skips them; Studio’s check marks them broken and the AI curator offers replacements. |
+| Stored YouTube data goes past the 30-day refresh rule | Breach of YouTube's developer policies | Studio asks for a refresh after 25 days. There is no nightly job, so a host who stays away can go past 30 days. |
 | Search allowance (100 a day) slows large AI builds | A 500-song build takes several days | Most hosts need well under 100 new songs a day; a host who needs more adds their own API key. |
 | Gemini free-tier limits change | AI curator slows or stops | Manual curation always works, and the reports need no AI. |
 | Ads interrupt songs | Worse than paid apps | "Next up" card absorbs the break; a YouTube Premium account signed in on Stage removes them. |
@@ -601,7 +600,8 @@ Build in seven phases, each ending in something you can run. Claude Code writes 
    - Search per suggestion, verify with `videos.list`, review inbox with preview and bulk approve, gap and tidy reports.
    - Done when: "20 OPM love-song duets" lands 20 reviewable songs in the inbox, with no invented video IDs.
 7. **Compliance, backup and hardening (Claude, you review).**
-   - 30-day refresh in Studio and Stage, plus `refresh.yml` and `prune.yml` with secrets.
+   - 30-day refresh from Studio. (Refresh from Stage and a nightly `refresh.yml` were dropped.)
+   - `prune.yml` with secrets, to delete expired rooms.
    - Drive backup and restore.
    - App Check, referrer-restricted keys, size limits in rules, ban list.
    - Legacy build and a test pass on the TV browsers you own.

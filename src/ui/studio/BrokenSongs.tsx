@@ -12,7 +12,7 @@ import { useAi } from './useAi';
 import { describeYouTubeError, useYouTube } from './useYouTube';
 import { VideoFinder } from './VideoFinder';
 
-// Songs Stage found unplayable during a party. The host removes them or points them at a
+// Songs whose videos stopped playing. The host removes them or points them at a
 // working video of the same song, keeping their tags and their place in every list.
 export function BrokenSongs({ library, apply }: { library: LibraryData; apply: Apply }) {
   const broken = library.songs.filter((s) => s.status === 'broken');
@@ -132,8 +132,8 @@ function SuggestedReplacement({
   return (
     <div className="suggested">
       {!found && (
-        <button aria-label={`Suggest a replacement for ${song.title}`} disabled={busy || yt.searchesLeft === 0} onClick={() => void suggest()}>
-          {busy ? 'Searching…' : 'Suggest a replacement (1 search)'}
+        <button aria-label={`Find a replacement for ${song.title}`} disabled={busy || yt.searchesLeft === 0} onClick={() => void suggest()}>
+          {busy ? 'Searching…' : ai ? 'Find a replacement with AI (1 search)' : 'Find a replacement (1 search)'}
         </button>
       )}
       {error && <p role="alert">{error}</p>}
