@@ -974,8 +974,9 @@ describe('filling in the Add form with AI', () => {
     const added = (await writer.read('host')).songs.find((s) => s.id === waterloo.id);
     expect(added).toMatchObject({
       title: 'Waterloo', artist: 'abba', language: 'English', genres: ['Pop'], decade: '1970s', vocal: 'group',
-      country: 'Sweden', aliases: ['アバ'], addedBy: 'host',
+      country: 'Sweden', addedBy: 'host',
     });
+    expect((await writer.read('host')).artists!.find((a) => a.name === 'abba')!.aliases).toEqual(['アバ']);
   });
 
   it('says when it cannot tell, or when the AI fails, and leaves the form alone', async () => {
@@ -1152,5 +1153,50 @@ describe('a library stored the old way', () => {
     await flush();
     expect(screen.getByRole('alert')).toHaveTextContent(/Could not publish/);
     expect(update()).toBeInTheDocument();
+  });
+});
+
+describe('singers', () => {
+  const open = async () => {
+    const made = setup();
+    await screen.findByRole('heading', { name: 'Alpha' });
+    fireEvent.click(screen.getByText('Edit singer'));
+    return made;
+  };
+  const publish = async (writer: ReturnType<typeof setup>['writer']) => {
+    click('Publish');
+    await flush();
+    return writer.publishes[0]!.library;
+  };
+
+  it('edits a singer once for all their songs', async () => {
+    const { writer } = await open();
+    type('Singer to edit', 'beatles');
+    type('Singer name', 'Fab Four');
+    type('Other names', 'Beatles\n披頭四');
+    type('Singer\'s country', 'United Kingdom');
+    click('Save singer');
+    const library = await publish(writer);
+    expect(library.artists![0]).toMatchObject({ name: 'Fab Four', aliases: ['Beatles', '披頭四', 'The Beatles'], country: 'United Kingdom' });
+    expect(library.songs.map((s) => s.artist)).toEqual(['Fab Four', 'Fab Four', 'Queen']);
+  });
+
+  it('says when another singer already has the name', async () => {
+    await open();
+    type('Singer to edit', 'beatles');
+    type('Singer name', 'queen');
+    click('Save singer');
+    expect(screen.getByRole('alert')).toHaveTextContent(/Another singer has that name/);
+  });
+
+  it('gives a song a second singer', async () => {
+    const { writer } = await open();
+    click('Edit Charlie');
+    click('Add another singer');
+    type('Singer 2', 'The Beatles');
+    click('Save');
+    const library = await publish(writer);
+    expect(library.songs[2]).toMatchObject({ artist: 'Queen & The Beatles', artistIds: ['queen', 'beatles'] });
+    expect(library.songs).toHaveLength(3);
   });
 });

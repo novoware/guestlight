@@ -447,6 +447,7 @@ interface StoredSong { id: string; title: string; artistIds: string[]; credit?: 
 - The id does not change when the singer is renamed. A duet lists both ids and is still one song.
 - `credit` keeps how a song names its singers when it says more, such as "Queen feat. David Bowie".
 - After loading, `core/artists.ts` joins the singers to the songs in memory (`artist`, `country`, `artistImage`), so search and the screens work on one object per song. Changing a singer's country or photo changes it on all their songs.
+- Studio's **Edit singer** changes a singer's name, other names, country and photo once for all their songs. The Add and Edit song forms can give a song more than one singer.
 - A singer with no songs left is dropped. The JSON export holds `artists`, `songs` and `lists`.
 - Libraries, cached copies and JSON files from before this are joined by singer name as they are read (the most common spelling, the first country and photo found). The next publish stores them the new way. Phones and TVs still running an older version of the app cannot read it until they reload.
 

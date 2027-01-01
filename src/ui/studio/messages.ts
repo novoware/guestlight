@@ -13,6 +13,7 @@ export function describeEdit(error: EditError | 'duplicate'): string {
     case 'duplicate-name': return 'A list with that name already exists.';
     case 'list-not-found': return 'That list is no longer in the library.';
     case 'bad-address': return 'A photo address must start with https://';
+    case 'singer-exists': return 'Another singer has that name. Use Merge singers to combine them.';
     case 'duplicate': return 'That song is already in the library.';
   }
 }

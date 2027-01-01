@@ -22,7 +22,8 @@ export type EditError =
   | 'empty-name'
   | 'duplicate-name'
   | 'list-not-found'
-  | 'bad-address';
+  | 'bad-address'
+  | 'singer-exists';
 
 export type EditResult = { ok: true; library: LibraryData } | { ok: false; error: EditError };
 export type AddResult = EditResult | { ok: false; error: 'duplicate'; existingId: string };
@@ -135,7 +136,31 @@ function place(library: LibraryData, song: Song, songs: (added: Song) => Song[])
   return editArtists(joined, new Set(placed.artistIds!.slice(0, 1)), { country: song.country });
 }
 
-export function addSong(library: LibraryData, song: Song): AddResult {
+// Saves other names on a singer's record, leaving out any that belong to another singer, and
+// takes the ones saved off the song that brought them.
+function nameSinger(library: LibraryData, songId: string, names: readonly string[]): LibraryData {
+  const current = linked(library);
+  const id = current.songs.find((s) => s.id === songId)!.artistIds![0]!;
+  const record = current.artists.find((a) => a.id === id)!;
+  const others = current.artists.filter((a) => a.id !== id);
+  const mine = names.map((n) => n.trim()).filter((n) => n && !findArtist(others, n));
+  const aliases = [...new Set([...(record.aliases ?? []), ...mine])].filter((n) => n.toLowerCase() !== record.name.toLowerCase());
+  if (!aliases.length) return current;
+  const saved = new Set(mine.map((n) => n.toLowerCase()));
+  return linked({
+    ...current,
+    artists: current.artists.map((a) => (a.id === id ? { ...a, aliases } : a)),
+    songs: current.songs.map((s) => {
+      if (s.id !== songId || !s.aliases) return s;
+      const { aliases: all, ...rest } = s;
+      const titles = all!.filter((n) => !saved.has(n.toLowerCase()));
+      return titles.length ? { ...rest, aliases: titles } : rest;
+    }),
+  });
+}
+
+// `singerNames` are other names the singer goes by.
+export function addSong(library: LibraryData, song: Song, singerNames: readonly string[] = []): AddResult {
   const current = linked(library);
   const tidied = tidy(song, current);
   const problem = check(tidied);
@@ -143,7 +168,8 @@ export function addSong(library: LibraryData, song: Song): AddResult {
   const record = findArtist(current.artists, tidied.artist);
   const existing = findExisting(current.songs, { ...tidied, artist: record?.name ?? tidied.artist });
   if (existing) return { ok: false, error: 'duplicate', existingId: existing.id };
-  return done(place(current, tidied, (added) => [...current.songs, added]));
+  const placed = place(current, tidied, (added) => [...current.songs, added]);
+  return done(singerNames.length ? nameSinger(placed, tidied.id, singerNames) : placed);
 }
 
 // Swaps a song for another video of the same song (the broken-song fix). The new song takes the
@@ -263,6 +289,48 @@ export function removeSongs(library: LibraryData, ids: readonly string[]): EditR
     ...library,
     songs: library.songs.filter((s) => !gone.has(s.id)),
     lists: library.lists.map((l) => ({ ...l, songIds: l.songIds.filter((id) => !gone.has(id)) })),
+  });
+}
+
+export interface ArtistEdit {
+  name: string;
+  aliases: string[];
+  country: string; // '' clears it
+  image: string; // '' clears it
+}
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Changes a singer's record, which changes it on all their songs. A new name keeps the old one
+// as an alias, unless only capitals or accents differ.
+export function updateArtist(library: LibraryData, id: string, edit: ArtistEdit): EditResult {
+  const current = linked(library);
+  const record = current.artists.find((a) => a.id === id);
+  if (!record) return fail('not-found');
+  const name = edit.name.trim();
+  if (!name) return fail('empty-artist');
+  const image = edit.image.trim();
+  if (image && !/^https:\/\/\S+$/.test(image)) return fail('bad-address');
+
+  const renamed = normalizeArtist(name) !== normalizeArtist(record.name);
+  const names = [...edit.aliases, ...(renamed ? [record.name] : [])].map((n) => n.trim()).filter(Boolean);
+  const aliases = [...new Set(names)].filter((n) => n.toLowerCase() !== name.toLowerCase());
+
+  // Only names new to this singer are checked, so an old clash does not block other changes.
+  const had = new Set([record.name, ...(record.aliases ?? [])].map((n) => n.toLowerCase()));
+  const others = current.artists.filter((a) => a.id !== id);
+  if ([name, ...aliases].some((n) => !had.has(n.toLowerCase()) && findArtist(others, n))) return fail('singer-exists');
+
+  const country = edit.country.trim();
+  const next: Artist = { id, name, ...(aliases.length ? { aliases } : {}), ...(country ? { country } : {}), ...(image ? { image } : {}) };
+  return done({
+    ...current,
+    artists: current.artists.map((a) => (a.id === id ? next : a)),
+    songs: current.songs.map((s) =>
+      s.credit && s.artistIds!.includes(id)
+        ? { ...s, credit: s.credit.replace(new RegExp(escaped(record.name), 'i'), () => name) }
+        : s,
+    ),
   });
 }
 

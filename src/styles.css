@@ -860,6 +860,19 @@ a {
 .edit-form [role='alert'] {
   grid-column: 1 / -1;
 }
+.extra-singer {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+.extra-singer .choice {
+  flex: 1;
+}
+.edit-form textarea {
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
 .bulk-bar {
   background: #1c1638;
   border: 1px solid #4a4175;

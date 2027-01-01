@@ -1,6 +1,6 @@
 import {
   addSong, addToList, bulkEdit, createList, deleteList, mergeSingers, setSingerPhoto, moveInList, removeFromList, removeSongs,
-  renameList, replaceSong, sameLibrary, updateSong, type LibraryData,
+  renameList, replaceSong, sameLibrary, updateArtist, updateSong, type LibraryData,
 } from './libraryEdit';
 import { normalizeArtist } from './library';
 import type { Song } from './model';
@@ -259,5 +259,54 @@ describe('singer records', () => {
 
   it('drops a singer with their last song', () => {
     expect(ok(removeSongs(two(), ['c'])).artists!.map((a) => a.name)).toEqual(['Queen']);
+  });
+});
+
+describe('updateArtist', () => {
+  const start = () => ({
+    songs: [song('a', 'Alpha', 'Queen'), song('b', 'Bravo', 'Queen feat. David Bowie'), song('c', 'Charlie', 'ABBA')],
+    lists: [],
+  });
+  const edit = { name: 'Queen', aliases: [] as string[], country: '', image: '' };
+
+  it('renames the singer on all their songs, keeping the id and the old name as an alias', () => {
+    const after = ok(updateArtist(start(), 'queen', { ...edit, name: 'Queen II' }));
+    expect(after.artists![0]).toEqual({ id: 'queen', name: 'Queen II', aliases: ['Queen'] });
+    expect(after.songs.map((s) => s.artist)).toEqual(['Queen II', 'Queen II feat. David Bowie', 'ABBA']);
+  });
+
+  it('does not keep the old spelling when only capitals or accents change', () => {
+    expect(ok(updateArtist(start(), 'queen', { ...edit, name: 'QUEEN' })).artists![0]).toEqual({ id: 'queen', name: 'QUEEN' });
+  });
+
+  it('sets and clears the other names, country and photo', () => {
+    const full = ok(updateArtist(start(), 'queen', { name: 'Queen', aliases: [' 皇后 ', '皇后', ''], country: 'United Kingdom', image: 'https://img/q.jpg' }));
+    expect(full.artists![0]).toEqual({ id: 'queen', name: 'Queen', aliases: ['皇后'], country: 'United Kingdom', image: 'https://img/q.jpg' });
+    expect(full.songs[0]).toMatchObject({ country: 'United Kingdom', artistImage: 'https://img/q.jpg' });
+    const cleared = ok(updateArtist(full, 'queen', edit));
+    expect(cleared.artists![0]).toEqual({ id: 'queen', name: 'Queen' });
+    expect(cleared.songs[0]).not.toHaveProperty('country');
+  });
+
+  it('refuses a name another singer has, an empty name, a bad photo address and an unknown singer', () => {
+    expect(updateArtist(start(), 'queen', { ...edit, name: 'abba' })).toEqual({ ok: false, error: 'singer-exists' });
+    expect(updateArtist(start(), 'queen', { ...edit, aliases: ['Abba'] })).toEqual({ ok: false, error: 'singer-exists' });
+    expect(updateArtist(start(), 'queen', { ...edit, name: ' ' })).toEqual({ ok: false, error: 'empty-artist' });
+    expect(updateArtist(start(), 'queen', { ...edit, image: 'http://x' })).toEqual({ ok: false, error: 'bad-address' });
+    expect(updateArtist(start(), 'nobody', edit)).toEqual({ ok: false, error: 'not-found' });
+  });
+});
+
+describe('addSong with other names for the singer', () => {
+  it('saves them on the singer, not on the song', () => {
+    const after = ok(addSong({ songs: [], lists: [] }, song('a', '十年', '陳奕迅', { aliases: ['Eason Chan', 'Ten Years'] }), ['Eason Chan']));
+    expect(after.artists![0]!.aliases).toEqual(['Eason Chan']);
+    expect(after.songs[0]!.aliases).toEqual(['Ten Years']);
+  });
+
+  it('leaves out a name that belongs to another singer', () => {
+    const before = ok(addSong({ songs: [], lists: [] }, song('a', 'Alpha', 'ABBA')));
+    const after = ok(addSong(before, song('b', 'Bravo', 'Queen'), ['Abba', 'queen']));
+    expect(after.artists![1]).toEqual({ id: 'queen', name: 'Queen' });
   });
 });

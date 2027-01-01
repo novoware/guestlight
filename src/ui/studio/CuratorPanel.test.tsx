@@ -183,7 +183,7 @@ describe('the curator tab', () => {
     click('Approve selected (2)');
     const songs = await publish(writer);
     expect(songs.map((s) => s.artist)).toEqual(['Eason Chan', 'Eason Chan', 'Eason Chan']);
-    expect(songs[1]!.aliases).toEqual(['陳奕迅']);
+    expect((await writer.read('host')).artists!.map((a) => [a.name, a.aliases])).toEqual([['Eason Chan', ['陳奕迅']]]);
   });
 
   it('says what Gemini said when it refuses', async () => {

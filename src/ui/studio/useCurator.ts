@@ -202,7 +202,7 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
         // Read from `l`, so songs approved together agree with each other too.
         const country = singerProfile(l.songs, s.artist).country ?? s.country;
         const song = songFromVideo(video, { ...draft, country }, now(), suggestTags(l.songs), 'ai');
-        return addSong(l, { ...song, refreshedAt: item.foundAt ?? song.refreshedAt });
+        return addSong(l, { ...song, refreshedAt: item.foundAt ?? song.refreshedAt }, s.artistAliases);
       });
       if (problem) refused = `${s.title}: ${problem}`;
       else {

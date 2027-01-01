@@ -12,6 +12,7 @@ export const VOCALS: Vocal[] = ['male', 'female', 'duet', 'group'];
 export interface SongValues {
   title: string;
   artist: string;
+  more?: string[]; // the other singers of a duet; left out where only one can be chosen
   language: string;
   country: string;
   genres: string[];
@@ -154,6 +155,19 @@ export function SongFields({ library, values, onChange }: { library: LibraryData
     <>
       <label>Title<input value={values.title} onChange={(e) => set({ title: e.target.value })} /></label>
       <ChoiceField label="Singer" newLabel="New singer name" value={values.artist} options={singers} emptyLabel="Choose a singer…" onChange={chooseSinger} />
+      {values.more?.map((singer, i) => (
+        // Keyed by the count too, so a box for typing a name does not stay with the wrong singer.
+        <div key={`${values.more!.length}-${i}`} className="extra-singer">
+          <ChoiceField
+            label={`Singer ${i + 2}`} newLabel={`New singer ${i + 2} name`} value={singer} options={singers} emptyLabel="Choose a singer…"
+            onChange={(name) => set({ more: values.more!.map((m, n) => (n === i ? name : m)) })}
+          />
+          <button type="button" aria-label={`Remove singer ${i + 2}`} onClick={() => set({ more: values.more!.filter((_, n) => n !== i) })}>×</button>
+        </div>
+      ))}
+      {values.more && (
+        <button type="button" onClick={() => set({ more: [...values.more!, ''] })}>Add another singer</button>
+      )}
       <ChoiceField label="Language" newLabel="New language" value={values.language} options={tags.languages} emptyLabel="Choose a language…" onChange={(language) => set({ language })} />
       <ChoiceField label="Country" newLabel="New country" value={values.country} options={countries} emptyLabel="Not set" onChange={(country) => set({ country })} />
       <GenrePicker genres={values.genres} options={tags.genres} onChange={(genres) => set({ genres })} />
