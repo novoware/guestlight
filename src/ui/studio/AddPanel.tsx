@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { librarySinger, songAliases } from '../../core/curator';
-import { addSong, type LibraryData } from '../../core/libraryEdit';
+import { addSong, updateSong, type LibraryData } from '../../core/libraryEdit';
 import { singerProfile } from '../../core/library';
 import { canonicalTag, canonicalTags, suggestTags } from '../../core/taxonomy';
 import { draftFromVideo, songFromVideo, type YouTubeVideo } from '../../core/youtubeVideo';
@@ -61,6 +61,7 @@ export function AddForm({
     return {
       title: guess.title,
       artist,
+      more: [],
       language: canonicalTag(guess.language, tags.languages),
       // A singer already in the library brings their country and voice along.
       country: known.country ?? '',
@@ -72,6 +73,7 @@ export function AddForm({
   const [error, setError] = useState<string | null>(null);
   const ai = useAi();
   const [aliases, setAliases] = useState<string[]>([]); // other names, so guests find it by either
+  const [singerNames, setSingerNames] = useState<string[]>([]); // saved on the singer
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<string | null>(null);
 
@@ -91,6 +93,7 @@ export function AddForm({
       const known = singerProfile(library.songs, singer.name);
       const tags = suggestTags(library.songs);
       setValues((v) => ({
+        ...v,
         title: s.title,
         artist: singer.name,
         language: canonicalTag(s.language, tags.languages) || v.language,
@@ -101,6 +104,7 @@ export function AddForm({
         vocal: s.vocal ?? known.vocal ?? v.vocal,
       }));
       setAliases(songAliases({ ...s, artist: singer.name, artistAliases: singer.aliases }));
+      setSingerNames(singer.aliases);
       setFilled(ai.ai.takeNotice?.() ?? '');
     } catch (e) {
       setError(e instanceof Error ? e.message : `Something went wrong talking to ${ai.name}.`);
@@ -117,8 +121,14 @@ export function AddForm({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const draft = { ...values, vocal: values.vocal || undefined, aliases };
-    const problem = apply((l) => addSong(l, songFromVideo(video, draft, now(), suggestTags(l.songs))));
+    const { more = [], ...details } = values;
+    const draft = { ...details, vocal: values.vocal || undefined, aliases };
+    const others = more.filter((n) => n.trim());
+    const problem = apply((l) => {
+      const added = addSong(l, songFromVideo(video, draft, now(), suggestTags(l.songs)), singerNames);
+      if (!added.ok || others.length === 0) return added;
+      return updateSong(added.library, video.id, { artists: [values.artist, ...others] });
+    });
     if (problem) setError(problem);
     else onDone(values.title.trim());
   };
@@ -145,7 +155,7 @@ export function AddForm({
           </p>
           {aliases.length > 0 && (
             <div className="row">
-              <button type="button" onClick={() => setAliases([])}>Remove the other names</button>
+              <button type="button" onClick={() => { setAliases([]); setSingerNames([]); }}>Remove the other names</button>
             </div>
           )}
         </>

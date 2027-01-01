@@ -7,6 +7,7 @@ import type { Song, Vocal } from '../../core/model';
 import { suggestTags } from '../../core/taxonomy';
 import { BrokenSongs } from './BrokenSongs';
 import { ConfirmButton } from './Confirm';
+import { EditSinger } from './EditSinger';
 import type { Apply } from './messages';
 import { searchAllSongs } from './search';
 import { SongFields, VOCALS, type SongValues } from './SongFields';
@@ -70,6 +71,7 @@ export function SongsPanel({ library, apply }: { library: LibraryData; apply: Ap
         </details>
       )}
 
+      <EditSinger library={library} apply={apply} />
       <SingerMerge library={library} run={run} />
 
       <BrokenSongs library={library} apply={apply} />
@@ -115,9 +117,12 @@ export function SongsPanel({ library, apply }: { library: LibraryData; apply: Ap
 }
 
 function EditForm({ song, library, onDone, apply }: { song: Song; library: LibraryData; onDone: () => void; apply: Apply }) {
+  // A "feat." credit is edited as the one line it is; otherwise each singer has their own box.
+  const [first, ...more] = song.credit ? [song.artist] : creditsOf(song).map((a) => a.name);
   const [values, setValues] = useState<SongValues>({
     title: song.title,
-    artist: song.artist,
+    artist: first!,
+    more,
     language: song.language,
     country: song.country ?? '',
     genres: song.genres,
@@ -129,10 +134,12 @@ function EditForm({ song, library, onDone, apply }: { song: Song; library: Libra
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
+    const others = (values.more ?? []).filter((n) => n.trim());
+    const several = others.length > 0 || more.length > 0;
     const problem = apply((l) =>
       updateSong(l, song.id, {
         title: values.title,
-        artist: values.artist,
+        ...(several ? { artists: [values.artist, ...others] } : { artist: values.artist }),
         language: values.language,
         country: values.country.trim() || null,
         genres: values.genres,
