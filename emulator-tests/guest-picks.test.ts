@@ -85,6 +85,14 @@ describe('guest picks', () => {
     expect((await host.picks.list(host.uid)).map((p) => p.id)).toEqual([B]);
   });
 
+  it('removes the picks last sung before a given time', async () => {
+    const host = await signInAsHost();
+    await host.picks.record(host.uid, pick(A, 1_000));
+    await host.picks.record(host.uid, pick(B, 5_000));
+    await host.picks.removeOlderThan(host.uid, 5_000);
+    expect((await host.picks.list(host.uid)).map((p) => p.id)).toEqual([B]);
+  });
+
   it('keeps each host\'s picks to themselves', async () => {
     const ann = await signInAsHost('ann');
     const sam = await signInAsHost('sam');

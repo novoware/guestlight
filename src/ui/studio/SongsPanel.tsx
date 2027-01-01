@@ -5,7 +5,6 @@ import { findDuplicates, normalizeArtist, sortByTitle } from '../../core/library
 import { bulkEdit, mergeSingers, removeSongs, addToList, updateSong, type BulkEdit, type LibraryData } from '../../core/libraryEdit';
 import type { Song, Vocal } from '../../core/model';
 import { suggestTags } from '../../core/taxonomy';
-import { BrokenSongs } from './BrokenSongs';
 import { ConfirmButton } from './Confirm';
 import { EditSinger } from './EditSinger';
 import type { Apply } from './messages';
@@ -73,8 +72,6 @@ export function SongsPanel({ library, apply }: { library: LibraryData; apply: Ap
 
       <EditSinger library={library} apply={apply} />
       <SingerMerge library={library} run={run} />
-
-      <BrokenSongs library={library} apply={apply} />
 
       {chosen.length > 0 && (
         <BulkBar

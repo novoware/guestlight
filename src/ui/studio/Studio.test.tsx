@@ -863,22 +863,25 @@ describe('broken songs', () => {
   it('lists them in their own section, and leaves the section out when nothing is broken', async () => {
     setup({ library: withBroken() });
     await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Reports');
     expect(screen.getByRole('heading', { name: 'Broken songs (1)' })).toBeInTheDocument();
     cleanup();
     setup();
     await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Reports');
     expect(screen.queryByRole('heading', { name: /Broken songs/ })).not.toBeInTheDocument();
   });
 
   it('removes a broken song after one more tap', async () => {
     setup({ library: withBroken() });
     await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Reports');
     const section = screen.getByRole('region', { name: 'Broken songs' });
     fireEvent.click(within(section).getByRole('button', { name: 'Remove' }));
-    expect(titles()).toContain('Bravo');
     fireEvent.click(within(section).getByRole('button', { name: 'Yes, remove' }));
-    expect(titles()).toEqual(['Alpha', 'Charlie']);
     expect(screen.queryByRole('heading', { name: /Broken songs/ })).not.toBeInTheDocument();
+    goTo('Songs');
+    expect(titles()).toEqual(['Alpha', 'Charlie']);
   });
 
   it('replaces a broken song with a working video, keeping its tags and its place in the lists', async () => {
@@ -888,6 +891,7 @@ describe('broken songs', () => {
       videos: [video(V1, { title: 'Beatles - Bravo (Karaoke Version)', channel: 'New Channel', durationSec: 180 })],
     });
     await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Reports');
     fireEvent.click(screen.getByRole('button', { name: 'Replace Bravo' }));
     expect((await screen.findByLabelText('Search YouTube') as HTMLInputElement).value).toBe('The Beatles Bravo karaoke');
     click('Search');
@@ -907,6 +911,7 @@ describe('broken songs', () => {
   it('will not use a video that is already another song', async () => {
     setup({ library: withBroken(), key: KEY, videos: [video(A, { title: 'The Beatles - Alpha (Karaoke)' })] });
     await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Reports');
     fireEvent.click(screen.getByRole('button', { name: 'Replace Bravo' }));
     await screen.findByLabelText('YouTube link');
     await lookUp(A);
@@ -917,8 +922,71 @@ describe('broken songs', () => {
   it('asks for a key before it can look for a replacement', async () => {
     setup({ library: withBroken() });
     await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Reports');
     fireEvent.click(screen.getByRole('button', { name: 'Replace Bravo' }));
     expect(await screen.findByText(/add your YouTube API key on the Settings tab/i)).toBeInTheDocument();
+  });
+});
+
+describe('refreshing YouTube data', () => {
+  const DAY = 86_400_000;
+  const old = () => {
+    const lib = library();
+    lib.songs = lib.songs.map((s) => ({ ...s, refreshedAt: NOW - 26 * DAY }));
+    return lib;
+  };
+  // Bravo's video is gone.
+  const videos = [video(A, { channel: 'New Channel' }), video(C)];
+  const open = async (options: Parameters<typeof setup>[0]) => {
+    const made = setup(options);
+    await screen.findByRole('heading', { name: 'Alpha' });
+    return made;
+  };
+
+  it('asks for a refresh when songs are more than 25 days old, and not before', async () => {
+    await open({ library: old(), key: KEY });
+    expect(screen.getByRole('region', { name: 'Refresh' })).toHaveTextContent('3 songs need refreshing');
+    cleanup();
+    await open({ key: KEY });
+    expect(screen.queryByRole('region', { name: 'Refresh' })).not.toBeInTheDocument();
+  });
+
+  it('checks every song, marks the gone ones broken, and saves on Publish', async () => {
+    const { writer } = await open({ library: old(), key: KEY, videos });
+    click('Refresh now');
+    expect(await screen.findByText(/Checked 3 songs\. 1 song no longer plays/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh now' })).not.toBeInTheDocument();
+    click('Publish');
+    await waitFor(() => expect(writer.publishes).toHaveLength(1));
+    expect(writer.stored().songs.map((s) => [s.status, s.refreshedAt])).toEqual([['live', NOW], ['broken', NOW], ['live', NOW]]);
+    goTo('Reports');
+    expect(screen.getByRole('heading', { name: 'Broken songs (1)' })).toBeInTheDocument();
+  });
+
+  it('can be run from Reports at any time', async () => {
+    const { youtube } = await open({ key: KEY, videos });
+    goTo('Reports');
+    expect(screen.getByText('Oldest check: today.')).toBeInTheDocument();
+    click('Check videos now');
+    expect(await screen.findByText(/Checked 3 songs/)).toBeInTheDocument();
+    expect(youtube.asked.videos).toEqual([[A, B, C]]);
+  });
+
+  it('says to add a key, and changes nothing when YouTube fails', async () => {
+    await open({ library: old() });
+    expect(await screen.findByText(/Add your YouTube API key on the Settings tab to refresh them/)).toBeInTheDocument();
+    cleanup();
+    const { youtube } = await open({ library: old(), key: KEY });
+    youtube.failWith(new YouTubeError('network', 'Could not reach YouTube.'));
+    click('Refresh now');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach YouTube.');
+    expect(status()).toMatch(/Everything is published/);
+  });
+
+  it('deletes guest picks older than 30 days', async () => {
+    const pickAt = (id: string, sungAt: number): GuestPick => ({ id, title: id, channel: 'c', sungAt, times: 1 });
+    const { picks } = await open({ picks: [pickAt(A, NOW - 31 * DAY), pickAt(B, NOW - 29 * DAY)] });
+    await waitFor(() => expect(picks.stored('host').map((p) => p.id)).toEqual([B]));
   });
 });
 
@@ -1013,8 +1081,8 @@ describe('filling in the Add form with AI', () => {
 describe('guest picks', () => {
   const P1 = 'Q1w2E3r4T5y';
   const P2 = 'Z9x8C7v6B5n';
-  const pick1: GuestPick = { id: P1, title: 'Queen - Somebody To Love (Lyrics)', channel: 'Queen Fan', durationSec: 295, sungAt: 9_000, times: 2 };
-  const pick2: GuestPick = { id: P2, title: 'Abba - Waterloo', channel: 'AbbaVEVO', sungAt: 5_000, times: 1 };
+  const pick1: GuestPick = { id: P1, title: 'Queen - Somebody To Love (Lyrics)', channel: 'Queen Fan', durationSec: 295, sungAt: NOW - 1_000, times: 2 };
+  const pick2: GuestPick = { id: P2, title: 'Abba - Waterloo', channel: 'AbbaVEVO', sungAt: NOW - 5_000, times: 1 };
   const open = async (options: Parameters<typeof setup>[0] = {}) => {
     const made = setup({ picks: [pick1, pick2], ...options });
     await screen.findByRole('heading', { name: 'Alpha' });

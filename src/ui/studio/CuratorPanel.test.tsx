@@ -265,7 +265,8 @@ describe('a broken song', () => {
     'gets a replacement suggested %s, and the host takes it',
     async (_name, settings) => {
       const { writer, youtube } = setup({ library: { songs: [broken], lists: [] }, videos: [TEN, other], settings });
-      fireEvent.click(await screen.findByRole('button', { name: 'Suggest a replacement for 十年' }));
+      fireEvent.click(await screen.findByRole('tab', { name: 'Reports' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Find a replacement for 十年' }));
       expect(youtube.asked.searches).toEqual(['陳奕迅 十年 KTV']);
       fireEvent.click(await screen.findByRole('button', { name: 'Use suggestion for 十年' }));
       expect(await publish(writer)).toMatchObject([{ id: other.id, title: '十年', status: 'live' }]);
