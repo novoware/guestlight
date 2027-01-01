@@ -159,8 +159,13 @@ function nameSinger(library: LibraryData, songId: string, names: readonly string
   });
 }
 
-// `singerNames` are other names the singer goes by.
-export function addSong(library: LibraryData, song: Song, singerNames: readonly string[] = []): AddResult {
+// `singerNames` are other names the singer goes by. `otherSingers` are the rest of a duet.
+export function addSong(
+  library: LibraryData,
+  song: Song,
+  singerNames: readonly string[] = [],
+  otherSingers: readonly string[] = [],
+): AddResult {
   const current = linked(library);
   const tidied = tidy(song, current);
   const problem = check(tidied);
@@ -169,7 +174,9 @@ export function addSong(library: LibraryData, song: Song, singerNames: readonly 
   const existing = findExisting(current.songs, { ...tidied, artist: record?.name ?? tidied.artist });
   if (existing) return { ok: false, error: 'duplicate', existingId: existing.id };
   const placed = place(current, tidied, (added) => [...current.songs, added]);
-  return done(singerNames.length ? nameSinger(placed, tidied.id, singerNames) : placed);
+  const named = singerNames.length ? nameSinger(placed, tidied.id, singerNames) : placed;
+  const others = otherSingers.filter((n) => n.trim());
+  return others.length ? updateSong(named, tidied.id, { artists: [tidied.artist, ...others] }) : done(named);
 }
 
 // Swaps a song for another video of the same song (the broken-song fix). The new song takes the

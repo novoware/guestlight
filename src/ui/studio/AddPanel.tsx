@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { librarySinger, songAliases } from '../../core/curator';
-import { addSong, updateSong, type LibraryData } from '../../core/libraryEdit';
+import { addSong, type LibraryData } from '../../core/libraryEdit';
 import { singerProfile } from '../../core/library';
 import { canonicalTag, canonicalTags, suggestTags } from '../../core/taxonomy';
 import { draftFromVideo, songFromVideo, type YouTubeVideo } from '../../core/youtubeVideo';
@@ -96,6 +96,7 @@ export function AddForm({
         ...v,
         title: s.title,
         artist: singer.name,
+        more: (s.otherArtists ?? []).map((name) => knownSinger(library, name)),
         language: canonicalTag(s.language, tags.languages) || v.language,
         // The library's country for a singer wins over the AI's.
         country: known.country ?? s.country ?? v.country,
@@ -123,12 +124,7 @@ export function AddForm({
     e.preventDefault();
     const { more = [], ...details } = values;
     const draft = { ...details, vocal: values.vocal || undefined, aliases };
-    const others = more.filter((n) => n.trim());
-    const problem = apply((l) => {
-      const added = addSong(l, songFromVideo(video, draft, now(), suggestTags(l.songs)), singerNames);
-      if (!added.ok || others.length === 0) return added;
-      return updateSong(added.library, video.id, { artists: [values.artist, ...others] });
-    });
+    const problem = apply((l) => addSong(l, songFromVideo(video, draft, now(), suggestTags(l.songs)), singerNames, more));
     if (problem) setError(problem);
     else onDone(values.title.trim());
   };

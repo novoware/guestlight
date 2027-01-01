@@ -41,7 +41,12 @@ const list = (name: string, items: Schema) => object({ [name]: { type: 'array', 
 
 const SONG: Record<string, Schema> = {
   title: string,
-  artist: string,
+  artist: { type: 'string', description: 'one singer or band; for a duet or collaboration only the first one' },
+  otherArtists: {
+    type: 'array',
+    items: string,
+    description: 'the other singers of a duet or collaboration, one name per entry; a band is one singer',
+  },
   language: string,
   genres: strings,
   decade: { type: 'string', description: 'like 1990s' },

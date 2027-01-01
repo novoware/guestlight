@@ -51,7 +51,7 @@ export function CuratorPanel({
   const videoOf = (item: InboxItem) => item.candidates.find((v) => v.id === item.videoId);
   const play = (item: InboxItem) => {
     const video = videoOf(item);
-    if (video) preview.show({ videoId: video.id, title: item.suggestion.title, sub: item.suggestion.artist });
+    if (video) preview.show({ videoId: video.id, title: item.suggestion.title, sub: [item.suggestion.artist, ...(item.suggestion.otherArtists ?? [])].join(' & ') });
   };
   // The song in the preview player, and the next one waiting to be reviewed after it.
   const at = inbox.findIndex((i) => preview.videoId !== null && i.videoId === preview.videoId);
@@ -223,6 +223,7 @@ function InboxRow({
   const video = item.candidates.find((v) => v.id === item.videoId);
   const open = status !== 'added' && status !== 'rejected';
   const also = songAliases(s);
+  const singers = [s.artist, ...(s.otherArtists ?? [])].join(' & ');
 
   return (
     <li data-testid="inbox-item" className={video && preview.videoId === video.id ? 'previewing' : undefined}>
@@ -232,7 +233,7 @@ function InboxRow({
       {video && <img src={`https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`} alt="" width={120} height={68} loading="lazy" />}
       <div className="song-main">
         <h3>{s.title}</h3>
-        <p className="muted">{[s.artist, s.language, s.decade, ...s.genres].filter(Boolean).join(' · ')}</p>
+        <p className="muted">{[singers, s.language, s.decade, ...s.genres].filter(Boolean).join(' · ')}</p>
         {also.length > 0 && <p className="muted">Also: {also.join(', ')}</p>}
         {video && <p className="muted">{video.title} — {video.channel}</p>}
         {LABELS[status] && <p>{LABELS[status]}</p>}
@@ -271,7 +272,7 @@ function InboxRow({
               aria-label={`Edit ${s.title}`}
               onClick={() =>
                 setEditing({
-                  title: s.title, artist: s.artist, language: s.language, country: s.country ?? '',
+                  title: s.title, artist: s.artist, more: s.otherArtists ?? [], language: s.language, country: s.country ?? '',
                   genres: s.genres, decade: s.decade ?? '', vocal: s.vocal ?? '',
                 })
               }
@@ -296,8 +297,9 @@ function InboxRow({
           aria-label={`Edit ${s.title}`}
           onSubmit={(e) => {
             e.preventDefault();
-            const { vocal, ...values } = editing;
-            curator.update((i) => editInInbox(i, item.key, { ...values, vocal: vocal || undefined }));
+            const { vocal, more = [], ...values } = editing;
+            const otherArtists = more.filter((n) => n.trim());
+            curator.update((i) => editInInbox(i, item.key, { ...values, otherArtists, vocal: vocal || undefined }));
             setEditing(null);
           }}
         >

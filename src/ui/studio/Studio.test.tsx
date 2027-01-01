@@ -979,6 +979,19 @@ describe('filling in the Add form with AI', () => {
     expect((await writer.read('host')).artists!.find((a) => a.name === 'abba')!.aliases).toEqual(['アバ']);
   });
 
+  it('fills a duet as two singers', async () => {
+    const ai = createFakeCurator({ described: { ...described, artist: 'abba', otherArtists: ['Cher'], vocal: 'duet' } });
+    const { writer } = await openForm(keys, ai);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill in with AI' }));
+    await screen.findByTestId('ai-filled');
+    expect(screen.getByLabelText('New singer 2 name')).toHaveValue('Cher');
+    click('Add to library');
+    click('Publish');
+    await screen.findByText(/Published as version/);
+    const added = (await writer.read('host')).songs.find((s) => s.id === waterloo.id);
+    expect(added).toMatchObject({ artist: 'abba & Cher', artistIds: ['abba', 'cher'] });
+  });
+
   it('says when it cannot tell, or when the AI fails, and leaves the form alone', async () => {
     const ai = createFakeCurator();
     await openForm(keys, ai);
