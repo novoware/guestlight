@@ -5,7 +5,7 @@ import {
 import {
   addFoundToInbox, addToInbox, dropStale, foundInInbox, parseInbox, pickInInbox, toSearch, type InboxItem,
 } from '../../core/inbox';
-import { singerProfile } from '../../core/library';
+import { normalizeArtist, singerProfile } from '../../core/library';
 import { addSong, type LibraryData } from '../../core/libraryEdit';
 import { chooseVideo, matchScore, usableCandidates } from '../../core/matching';
 import { suggestTags } from '../../core/taxonomy';
@@ -23,6 +23,16 @@ const describe = (e: unknown) => (e instanceof CuratorError ? e.message : descri
 
 const facts = (videos: readonly YouTubeVideo[]) =>
   videos.map(({ title, channel, durationSec }) => ({ title, channel, durationSec }));
+
+// Who sings with the searched singer, whichever of them the AI named first.
+function partners(singer: SingerName, s: Suggestion): string[] | undefined {
+  const searched = new Set([singer.name, ...singer.aliases].map(normalizeArtist));
+  const others = s.otherArtists ?? [];
+  const isSearched = (name: string) => searched.has(normalizeArtist(name));
+  const all = others.some(isSearched) ? [s.artist, ...others] : others;
+  const found = all.filter((name) => !isSearched(name));
+  return found.length ? found : undefined;
+}
 
 const count = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
 
@@ -159,7 +169,7 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
       const identified = usable.length ? await tools.ai.identify(singer, facts(usable)) : [];
       const songsFound = new Map<string, Suggestion & { candidates: YouTubeVideo[] }>();
       for (const { index, suggestion } of identified) {
-        const named = { ...suggestion, artist: singer.name, artistAliases: singer.aliases };
+        const named = { ...suggestion, artist: singer.name, artistAliases: singer.aliases, otherArtists: partners(singer, suggestion) };
         const key = suggestionKey(named);
         const entry = songsFound.get(key) ?? { ...named, candidates: [] };
         entry.candidates.push(usable[index]!);
@@ -202,7 +212,7 @@ export function useCurator(uid: string, library: LibraryData, apply: Apply) {
         // Read from `l`, so songs approved together agree with each other too.
         const country = singerProfile(l.songs, s.artist).country ?? s.country;
         const song = songFromVideo(video, { ...draft, country }, now(), suggestTags(l.songs), 'ai');
-        return addSong(l, { ...song, refreshedAt: item.foundAt ?? song.refreshedAt }, s.artistAliases);
+        return addSong(l, { ...song, refreshedAt: item.foundAt ?? song.refreshedAt }, s.artistAliases, s.otherArtists);
       });
       if (problem) refused = `${s.title}: ${problem}`;
       else {

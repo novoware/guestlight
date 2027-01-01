@@ -31,6 +31,11 @@ describe('addSong', () => {
     expect(addSong(lib(), song('z', 'Alpha (Karaoke Version)', 'Beatles'))).toEqual({ ok: false, error: 'duplicate', existingId: 'a' });
   });
 
+  it('gives a duet both singers, reusing the ones it knows', () => {
+    const added = ok(addSong(lib(), song('d', 'Delta', 'ABBA'), [], ['queen', ' '])).songs[3]!;
+    expect(added).toMatchObject({ artist: 'ABBA & Queen', artistIds: ['abba', 'queen'] });
+  });
+
   it('refuses a song with no title or no singer', () => {
     expect(addSong(lib(), song('d', '  ', 'ABBA'))).toEqual({ ok: false, error: 'empty-title' });
     expect(addSong(lib(), song('d', 'Delta', ''))).toEqual({ ok: false, error: 'empty-artist' });

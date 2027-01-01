@@ -118,3 +118,33 @@ describe('other names', () => {
     expect(karaokeQuery('Queen', 'Flash', 'English')).toBe('Queen Flash karaoke');
   });
 });
+
+describe('duets', () => {
+  const read = (over: Record<string, unknown>) => parseSuggestions({ songs: [{ ...suggestion(), ...over }] })[0]!;
+
+  it('keeps each singer apart', () => {
+    expect(read({ artist: 'Elton John', otherArtists: ['Kiki Dee', ' ', 'elton john'] })).toMatchObject({
+      artist: 'Elton John', otherArtists: ['Kiki Dee'],
+    });
+  });
+
+  it('separates singers the AI joined into one name', () => {
+    for (const artist of ['陳奕迅 | 王菲', '陳奕迅｜王菲', '陳奕迅、王菲']) {
+      expect(read({ artist })).toMatchObject({ artist: '陳奕迅', otherArtists: ['王菲'] });
+    }
+    for (const artist of ['Elton John, Kiki Dee', 'Elton John / Kiki Dee']) {
+      expect(read({ artist, vocal: 'duet', artistAliases: ['x'] })).toMatchObject({ artist: 'Elton John', otherArtists: ['Kiki Dee'] });
+      expect(read({ artist, vocal: 'duet', artistAliases: ['x'] }).artistAliases).toBeUndefined();
+    }
+  });
+
+  it('leaves a band name with a comma, slash or ampersand whole', () => {
+    for (const artist of ['Earth, Wind & Fire', 'AC/DC']) expect(read({ artist, vocal: 'group' }).artist).toBe(artist);
+    expect(read({ artist: 'Simon & Garfunkel', vocal: 'duet' }).artist).toBe('Simon & Garfunkel');
+  });
+
+  it('spells the other singers as the library does', () => {
+    const { fresh } = newSuggestions([song('Hello', 'Kiki Dee')], [suggestion({ artist: 'Elton John', otherArtists: ['kiki dee'] })]);
+    expect(fresh[0]!.otherArtists).toEqual(['Kiki Dee']);
+  });
+});

@@ -9,7 +9,8 @@ import { canonicalTag, canonicalTags, suggestTags } from './taxonomy';
 
 export interface Suggestion {
   title: string;
-  artist: string;
+  artist: string; // one singer or band
+  otherArtists?: string[]; // the further singers of a duet
   language: string;
   genres: string[];
   country?: string;
@@ -48,19 +49,32 @@ const entries = (raw: unknown): unknown[] => {
   return Array.isArray(songs) ? songs : [];
 };
 
+// Names the AI joined although it was asked not to. A comma or slash is part of some band names,
+// so those separate singers only on a duet. "&" never does: "Simon & Garfunkel" is one act.
+const JOINED = /[|｜、]/;
+const JOINED_IN_A_DUET = /[|｜、,，/／]/;
+
+function singersOf(artist: string, others: readonly string[], vocal: string): string[] {
+  const separator = vocal === 'duet' ? JOINED_IN_A_DUET : JOINED;
+  return unique([artist, ...others].flatMap((name) => name.split(separator).map((n) => n.trim())));
+}
+
 function readSuggestion(raw: unknown): Suggestion | null {
   const r = record(raw);
   const title = text(r.title);
-  const artist = text(r.artist);
+  const joined = text(r.artist);
+  const [artist, ...others] = singersOf(joined, texts(r.otherArtists, 6), text(r.vocal));
   if (!title || !artist) return null;
   const genres = Array.isArray(r.genres) ? r.genres.map(text).filter(Boolean) : [];
   const out: Suggestion = { title, artist, language: text(r.language), genres };
+  if (others.length) out.otherArtists = others;
   if (text(r.country)) out.country = text(r.country);
   if (/^(19|20)\d0s$/.test(text(r.decade))) out.decade = text(r.decade);
   if (VOCALS.includes(text(r.vocal))) out.vocal = text(r.vocal) as Vocal;
   if (typeof r.durationSec === 'number' && r.durationSec > 0) out.durationSec = Math.round(r.durationSec);
   if (texts(r.titleAliases, 6).length) out.titleAliases = texts(r.titleAliases, 6);
-  if (texts(r.artistAliases, 6).length) out.artistAliases = texts(r.artistAliases, 6);
+  const split = joined.split(out.vocal === 'duet' ? JOINED_IN_A_DUET : JOINED).length > 1;
+  if (!split && texts(r.artistAliases, 6).length) out.artistAliases = texts(r.artistAliases, 6);
   return out;
 }
 
@@ -157,6 +171,7 @@ export function newSuggestions<T extends Suggestion>(
       genres: canonicalTags(s.genres, tags.genres),
     };
     if (singer.aliases.length) named.artistAliases = singer.aliases;
+    if (s.otherArtists) named.otherArtists = s.otherArtists.map((name) => librarySinger(songs, { name, aliases: [] }).name);
     const keys = [...keysOf(s), ...keysOf(named)];
     if (keys.some((k) => seen.has(k))) continue;
     keys.forEach((k) => seen.add(k));
