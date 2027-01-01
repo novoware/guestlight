@@ -156,11 +156,26 @@ describe('publishing', () => {
     expect((await host.writer.read(host.uid)).songs).toHaveLength(400);
   });
 
+  it('stores each singer once, in documents guests can read', async () => {
+    const host = await signInAsHost();
+    const theirs = { country: 'Japan' };
+    await host.writer.publish(host.uid, { songs: [song(1, 'One', theirs), song(2, 'Two', theirs)], lists: [] }, 0);
+    const stored = await ownerGet(`libraries/${host.uid}/chunks/0`);
+    expect(JSON.stringify(stored!.fields)).not.toContain('Japan');
+    expect(await ownerGet(`libraries/${host.uid}/chunks/artists-0`)).not.toBeNull();
+    const loaded = await guestLoad(host.uid);
+    expect(loaded.artists).toEqual([{ id: 'someone', name: 'Someone', country: 'Japan' }]);
+    expect(loaded.songs.map((s) => [s.artist, s.country])).toEqual([['Someone', 'Japan'], ['Someone', 'Japan']]);
+
+    await host.writer.publish(host.uid, { songs: [], lists: [] }, 1);
+    expect(await ownerGet(`libraries/${host.uid}/chunks/artists-0`)).toBeNull();
+  });
+
   it('publishes an empty library, clearing every chunk', async () => {
     const host = await signInAsHost();
     await host.writer.publish(host.uid, { songs: many(3), lists: [] }, 0);
     await host.writer.publish(host.uid, { songs: [], lists: [] }, 1);
-    expect(await host.writer.read(host.uid)).toEqual({ version: 2, songs: [], lists: [] });
+    expect(await host.writer.read(host.uid)).toEqual({ version: 2, songs: [], artists: [], lists: [] });
     expect(await ownerGet(`libraries/${host.uid}/chunks/0`)).toBeNull();
   });
 

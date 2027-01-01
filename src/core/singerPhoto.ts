@@ -2,8 +2,9 @@
 // scripts/build-artist-images.mjs: no disambiguation pages, a photo is required, and some
 // singers' names need a particular page. Nothing here is saved without the host's say.
 
+import { creditsOf } from './artists';
 import { normalizeArtist } from './library';
-import type { Song } from './model';
+import type { Artist, Song } from './model';
 
 export interface Singer {
   key: string; // artistKey
@@ -26,15 +27,25 @@ export interface PhotoPage {
 const PAGE: Record<string, string> = { queen: 'Queen (band)', journey: 'Journey (band)', kamikazee: 'Kamikazee (band)', psy: 'Psy' };
 
 export function singersWithoutPhoto(songs: readonly Song[]): Singer[] {
-  const bySinger = new Map<string, Song[]>();
-  for (const s of songs) bySinger.set(s.artistKey, [...(bySinger.get(s.artistKey) ?? []), s]);
+  const bySinger = new Map<string, { artist: Artist; mine: Song[] }>();
+  for (const s of songs) {
+    for (const artist of creditsOf(s)) {
+      const key = normalizeArtist(artist.name);
+      const entry = bySinger.get(key) ?? { artist, mine: [] };
+      entry.mine.push(s);
+      bySinger.set(key, entry);
+    }
+  }
   return [...bySinger]
-    .filter(([, mine]) => !mine.some((s) => s.artistImage))
-    .map(([key, mine]) => ({
+    .filter(([key, { artist, mine }]) => !mine.some((s) => (s.artistKey === key ? s.artistImage : artist.image)))
+    .map(([key, { artist, mine }]) => ({
       key,
-      name: mine[0]!.artist,
+      name: artist.name,
       // A song's aliases hold title spellings too; the singer's names are the ones on every song.
-      aliases: (mine[0]!.aliases ?? []).filter((a) => mine.every((s) => s.aliases?.includes(a))),
+      aliases: [...new Set([
+        ...(artist.aliases ?? []),
+        ...(mine[0]!.aliases ?? []).filter((a) => mine.every((s) => s.aliases?.includes(a))),
+      ])],
       languages: [...new Set(mine.map((s) => s.language).filter(Boolean))],
     }))
     .sort((a, b) => a.name.localeCompare(b.name));

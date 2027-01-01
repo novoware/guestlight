@@ -1,3 +1,4 @@
+import { linkArtists } from '../core/artists';
 import { isStale } from '../core/library';
 import type { Song } from '../core/model';
 import type { LibrarySnapshot, LibraryStore } from '../ports/LibraryStore';
@@ -8,7 +9,7 @@ import type { LibrarySnapshot, LibraryStore } from '../ports/LibraryStore';
 export function createStaticLibrary(snapshot: LibrarySnapshot, now: () => number = Date.now): LibraryStore {
   return {
     async load() {
-      return withoutStaleSongs(snapshot, now(), 'Starter library', 'Rebuild it with npm run build:starter-library.');
+      return withoutStaleSongs({ ...snapshot, ...linkArtists(snapshot.songs, snapshot.artists) }, now(), 'Starter library', 'Rebuild it with npm run build:starter-library.');
     },
   };
 }

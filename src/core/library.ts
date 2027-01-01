@@ -1,6 +1,7 @@
 // Library logic that runs on the phone: artist and title normalization, lookups (facets and
 // filters) and duplicate detection. searchSongs is a plain word match; Phase 5 swaps in MiniSearch.
 
+import { creditsOf } from './artists';
 import type { QueueItem, Song, SongList, Vocal } from './model';
 
 // Strips accents from Latin letters only. A full NFKD strip would also drop Japanese voiced
@@ -71,7 +72,8 @@ export function searchSongs(songs: readonly Song[], query: string): Song[] {
   const words = squash(fold(query)).split(' ').filter(Boolean);
   return songs.filter((s) => {
     if (s.status !== 'live') return false;
-    const haystack = squash(fold([s.title, s.artist, ...(s.aliases ?? []), ...s.genres, s.language, s.country ?? ''].join(' ')));
+    const singers = creditsOf(s).flatMap((a) => [a.name, ...(a.aliases ?? []), a.country ?? '']);
+    const haystack = squash(fold([s.title, s.artist, ...singers, ...(s.aliases ?? []), ...s.genres, s.language].join(' ')));
     return words.every((w) => haystack.includes(w));
   });
 }
@@ -81,7 +83,7 @@ export function searchSongs(songs: readonly Song[], query: string): Song[] {
 export function singerProfile(songs: readonly Song[], artist: string): { country?: string; vocal?: Vocal } {
   const key = normalizeArtist(artist);
   if (!key) return {};
-  const mine = songs.filter((s) => s.artistKey === key);
+  const mine = songs.filter((s) => singerKeys(s).includes(key));
   const most = <T extends string>(values: (T | undefined)[]): T | undefined => {
     const counts = new Map<T, number>();
     for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
@@ -93,6 +95,9 @@ export function singerProfile(songs: readonly Song[], artist: string): { country
   const vocal = most(mine.map((s) => s.vocal));
   return { ...(country ? { country } : {}), ...(vocal ? { vocal } : {}) };
 }
+
+// Every name a song's singers go by, as keys.
+const singerKeys = (s: Song) => creditsOf(s).flatMap((a) => [a.name, ...(a.aliases ?? [])].map(normalizeArtist));
 
 export interface LibraryFilter {
   artist?: string;
@@ -121,6 +126,7 @@ export function filterSongs(songs: readonly Song[], filter: LibraryFilter, lists
       s.status === 'live' &&
       (artistKey === undefined ||
         s.artistKey === artistKey ||
+        singerKeys(s).includes(artistKey) ||
         (s.aliases?.some((alias) => normalizeArtist(alias) === artistKey) ?? false)) &&
       (filter.language === undefined || s.language === filter.language) &&
       (filter.country === undefined || s.country === filter.country) &&
@@ -160,10 +166,14 @@ export function facets(songs: readonly Song[]): Facets {
 
   for (const s of songs) {
     if (s.status !== 'live') continue;
-    const entry = artists.get(s.artistKey) ?? { names: new Map<string, number>(), count: 0 };
-    entry.count++;
-    bump(entry.names, s.artist);
-    artists.set(s.artistKey, entry);
+    // A duet counts for each of its singers.
+    for (const singer of creditsOf(s)) {
+      const key = normalizeArtist(singer.name);
+      const entry = artists.get(key) ?? { names: new Map<string, number>(), count: 0 };
+      entry.count++;
+      bump(entry.names, singer.name);
+      artists.set(key, entry);
+    }
     bump(languages, s.language);
     if (s.country) bump(countries, s.country);
     s.genres.forEach((g) => bump(genres, g));
@@ -231,7 +241,10 @@ const songKey = (artist: string, title: string) => `${normalizeArtist(artist)}|$
 // Are two songs the same one? The singer may go by a saved alias, and one title may be saved
 // as the other's alias.
 function sameSong(a: Song, b: Song): boolean {
-  const singer = (x: Song, y: Song) => x.artistKey === y.artistKey || (y.aliases ?? []).some((n) => normalizeArtist(n) === x.artistKey);
+  const singer = (x: Song, y: Song) => {
+    const known = [...singerKeys(y), ...(y.aliases ?? []).map(normalizeArtist)];
+    return x.artistKey === y.artistKey || known.includes(x.artistKey);
+  };
   const title = (x: Song, y: Song) => [y.title, ...(y.aliases ?? [])].some((n) => normalizeTitle(n) === normalizeTitle(x.title));
   return (singer(a, b) || singer(b, a)) && (title(a, b) || title(b, a));
 }
@@ -253,7 +266,9 @@ export function findExisting(
   candidate: { id: string; title: string; artist: string },
 ): Song | undefined {
   const key = songKey(candidate.artist, candidate.title);
-  return songs.find((s) => s.id === candidate.id || `${s.artistKey}|${normalizeTitle(s.title)}` === key);
+  return songs.find(
+    (s) => s.id === candidate.id || [s.artist, ...creditsOf(s).map((a) => a.name)].some((n) => songKey(n, s.title) === key),
+  );
 }
 
 // Stored YouTube data must be refreshed or deleted within 30 days of fetching it.

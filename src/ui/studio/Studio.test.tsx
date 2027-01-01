@@ -1,3 +1,4 @@
+import { linked } from '../../core/libraryEdit';
 import { createFakePhotos } from '../../test/fakePhotos';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { normalizeArtist } from '../../core/library';
@@ -291,12 +292,14 @@ describe('editing many songs', () => {
     expect(within(screen.getByRole('region', { name: 'Favorites' })).getByText('Bravo')).toBeInTheDocument();
   });
 
-  it('files two spellings of a singer under one name', async () => {
-    setup();
+  it('files two names of a singer under one name', async () => {
+    const start = library();
+    start.songs[1] = song(B, 'Bravo', 'Fab Four', { genres: ['Rock'] });
+    setup({ library: start });
     await screen.findByRole('heading', { name: 'Alpha' });
     fireEvent.click(screen.getByText('Merge singers'));
     fireEvent.click(screen.getByLabelText('Singer The Beatles'));
-    fireEvent.click(screen.getByLabelText('Singer Beatles'));
+    fireEvent.click(screen.getByLabelText('Singer Fab Four'));
     type('Merged name', 'The Beatles');
     click('Merge');
     click('Edit Bravo');
@@ -435,7 +438,7 @@ describe('import and export', () => {
     click('Download JSON');
     click('Download CSV');
     expect(download).toHaveBeenNthCalledWith(1, 'guestlight-library.json', libraryToJson(library()), 'application/json');
-    expect(download).toHaveBeenNthCalledWith(2, 'guestlight-songs.csv', songsToCsv(library().songs), 'text/csv');
+    expect(download).toHaveBeenNthCalledWith(2, 'guestlight-songs.csv', songsToCsv(linked(library()).songs), 'text/csv');
   });
 
   it('shows what a JSON file holds before anything is added, and adds only the new songs', async () => {
@@ -886,10 +889,10 @@ describe('broken songs', () => {
     });
     await screen.findByRole('heading', { name: 'Alpha' });
     fireEvent.click(screen.getByRole('button', { name: 'Replace Bravo' }));
-    expect((await screen.findByLabelText('Search YouTube') as HTMLInputElement).value).toBe('Beatles Bravo karaoke');
+    expect((await screen.findByLabelText('Search YouTube') as HTMLInputElement).value).toBe('The Beatles Bravo karaoke');
     click('Search');
     await flush();
-    expect(youtube.asked.searches).toEqual(['Beatles Bravo karaoke']);
+    expect(youtube.asked.searches).toEqual(['The Beatles Bravo karaoke']);
     click(/^Use this video for Beatles - Bravo/);
     expect(screen.queryByRole('heading', { name: /Broken songs/ })).not.toBeInTheDocument();
 
@@ -897,7 +900,7 @@ describe('broken songs', () => {
     await waitFor(() => expect(writer.publishes).toHaveLength(1));
     const stored = writer.stored();
     expect(stored.songs.map((s) => s.id)).toEqual([A, V1, C]);
-    expect(stored.songs[1]).toMatchObject({ title: 'Bravo', artist: 'Beatles', genres: ['Rock'], status: 'live', channel: 'New Channel', durationSec: 180, refreshedAt: NOW });
+    expect(stored.songs[1]).toMatchObject({ title: 'Bravo', artist: 'The Beatles', genres: ['Rock'], status: 'live', channel: 'New Channel', durationSec: 180, refreshedAt: NOW });
     expect(stored.lists[0]!.songIds).toEqual([A, V1, C]);
   });
 

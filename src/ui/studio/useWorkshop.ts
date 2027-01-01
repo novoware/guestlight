@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { sameLibrary, type EditResult, type LibraryData } from '../../core/libraryEdit';
+import { linked, sameLibrary, type EditResult, type LibraryData } from '../../core/libraryEdit';
 import { LibraryChangedError, type StoredLibrary } from '../../ports/LibraryWriter';
 import { describeEdit } from './messages';
 import { useStudioPorts } from './studioPorts';
@@ -9,6 +9,8 @@ export interface Notice {
   text: string;
   reload?: boolean; // offer to read the library again
 }
+
+const contents = ({ songs, artists, lists }: LibraryData): LibraryData => ({ songs, artists, lists });
 
 // The host's working copy of their library: what is published (base) and what they are editing
 // (draft). Edits change only the draft; Publish writes it as the next version.
@@ -33,8 +35,9 @@ export function useWorkshop(uid: string) {
     writer.read(uid).then(
       (stored) => {
         if (cancelled) return;
-        setBase(stored);
-        setDraft({ songs: stored.songs, lists: stored.lists });
+        const library = linked(stored);
+        setBase(library);
+        setDraft(contents(library));
         setNotice(null);
         setStatus('ready');
       },
@@ -45,7 +48,7 @@ export function useWorkshop(uid: string) {
     };
   }, [writer, uid, attempt, setDraft]);
 
-  const changed = base !== null && draft !== null && !sameLibrary({ songs: base.songs, lists: base.lists }, draft);
+  const changed = base !== null && draft !== null && !sameLibrary(contents(base), draft);
 
   // Runs an edit on the draft. Gives back why it was refused, or null when it went through.
   const apply = useCallback(
@@ -65,7 +68,7 @@ export function useWorkshop(uid: string) {
     setPublishing(true);
     try {
       const { version } = await writer.publish(uid, sending, base.version);
-      setBase({ version, songs: sending.songs, lists: sending.lists });
+      setBase({ version, ...contents(sending) });
       setNotice({ kind: 'ok', text: `Published as version ${version}. Guests already in a party can tap Refresh songs in Me to get it.` });
     } catch (e) {
       if (e instanceof LibraryChangedError) {
@@ -85,7 +88,7 @@ export function useWorkshop(uid: string) {
   };
 
   const discard = () => {
-    if (base) setDraft({ songs: base.songs, lists: base.lists });
+    if (base) setDraft(contents(base));
     setNotice(null);
   };
 

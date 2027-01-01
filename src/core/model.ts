@@ -4,15 +4,29 @@
 
 export type Vocal = 'male' | 'female' | 'duet' | 'group';
 
+// A singer in the host's library. (`Singer`, below, is a guest in the room.)
+export interface Artist {
+  id: string; // stays the same when the singer is renamed
+  name: string;
+  aliases?: string[];
+  country?: string; // where the singer is from: "Taiwan", "Hong Kong" and "China" are separate
+  image?: string; // a headshot (Wikimedia), for the Browse screens
+}
+
+// A song as the app uses it. It is stored as a StoredSong; linkArtists (core/artists.ts) adds
+// the singers' details, taken from their records.
 export interface Song {
   id: string; // = YouTube videoId
   title: string;
-  artist: string;
-  artistKey: string; // normalizeArtist(artist)
+  artist: string; // the singers' names
+  artistKey: string; // normalizeArtist of the first singer's name
+  artistIds?: string[];
+  credits?: Artist[]; // the records artistIds points to
+  credit?: string; // how this song names its singers, when it says more: "Queen feat. David Bowie"
   aliases?: string[];
   language: string;
-  country?: string; // where the singer is from: "Taiwan", "Hong Kong" and "China" are separate
-  artistImage?: string; // a headshot of the singer (Wikimedia), for the Browse screens
+  country?: string; // the first singer's
+  artistImage?: string; // the first singer's
   genres: string[];
   decade?: string;
   vocal?: Vocal;
@@ -23,6 +37,10 @@ export interface Song {
   status: 'live' | 'broken'; // broken = stopped embedding; hidden from guests
   refreshedAt: number; // YouTube data re-checked at least every 30 days
 }
+
+export type StoredSong = Omit<Song, 'artist' | 'artistKey' | 'country' | 'artistImage' | 'credits' | 'artistIds'> & {
+  artistIds: string[];
+};
 
 export interface SongList {
   id: string;

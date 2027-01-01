@@ -433,8 +433,22 @@ The host signs in with Google; guests are anonymous Firebase users and never see
 
 One document per song would cost one read per song for every guest, so 2,000 songs times 15 guests would be 30,000 reads a party. The library is instead packed into a few large documents:
 
-- `libraries/{hostUid}`: the index. Holds `version`, `chunkCount`, the taxonomy, the host's lists and a few counts.
-- `libraries/{hostUid}/chunks/{n}`: up to 500 songs each. A song with a singer photo is about 700 bytes, so a chunk is about 350 KB, well under Firestore's 1 MiB document limit. The index also records `songCount`, and a library may have at most 100 chunks.
+- `libraries/{hostUid}`: the index. Holds `version`, `chunkCount`, `artistChunkCount`, the taxonomy, the host's lists and a few counts.
+- `libraries/{hostUid}/chunks/{n}`: up to 500 songs each. A song is under 700 bytes, so a chunk is under 350 KB, well under Firestore's 1 MiB document limit. The index also records `songCount`, and a library may have at most 100 chunks.
+- `libraries/{hostUid}/chunks/artists-{n}`: up to 1,000 singers each. They sit under `chunks`, so the same security rule covers them. The index records `artistCount`.
+
+**Singers.** A singer is stored once, and songs point to singers by id:
+
+```ts
+interface Artist { id: string; name: string; aliases?: string[]; country?: string; image?: string }
+interface StoredSong { id: string; title: string; artistIds: string[]; credit?: string; /* tags and YouTube data */ }
+```
+
+- The id does not change when the singer is renamed. A duet lists both ids and is still one song.
+- `credit` keeps how a song names its singers when it says more, such as "Queen feat. David Bowie".
+- After loading, `core/artists.ts` joins the singers to the songs in memory (`artist`, `country`, `artistImage`), so search and the screens work on one object per song. Changing a singer's country or photo changes it on all their songs.
+- A singer with no songs left is dropped. The JSON export holds `artists`, `songs` and `lists`.
+- Libraries, cached copies and JSON files from before this are joined by singer name as they are read (the most common spelling, the first country and photo found). The next publish stores them the new way. Phones and TVs still running an older version of the app cannot read it until they reload.
 
 A guest reads the index plus the chunks, once per library version. Studio edits rewrite only the chunks that changed, then bump `version` in the same batch.
 

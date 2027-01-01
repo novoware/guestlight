@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { COUNTRIES } from '../../core/countries';
+import { creditsOf, findArtist } from '../../core/artists';
 import { normalizeArtist, singerProfile } from '../../core/library';
 import type { LibraryData } from '../../core/libraryEdit';
 import type { Vocal } from '../../core/model';
@@ -27,7 +28,7 @@ const sorted = (values: Iterable<string>) => [...new Set(values)].sort((a, b) =>
 // The spelling the library already uses for a typed value, so "queen" selects "Queen".
 export function knownSinger(library: LibraryData, name: string): string {
   const key = normalizeArtist(name);
-  return key ? (library.songs.find((s) => s.artistKey === key)?.artist ?? name) : name;
+  return key ? (findArtist(library.songs.flatMap(creditsOf), name)?.name ?? name) : name;
 }
 
 // One value chosen from a drop-down of what the library already has. "New…" opens a text box
@@ -133,7 +134,9 @@ export function SongFields({ library, values, onChange }: { library: LibraryData
   const tags = useMemo(() => suggestTags(library.songs), [library.songs]);
   const singers = useMemo(() => {
     const byKey = new Map<string, string>();
-    for (const s of library.songs) if (!byKey.has(s.artistKey)) byKey.set(s.artistKey, s.artist);
+    for (const a of library.songs.flatMap(creditsOf)) {
+      if (!byKey.has(normalizeArtist(a.name))) byKey.set(normalizeArtist(a.name), a.name);
+    }
     return sorted(byKey.values());
   }, [library.songs]);
   const countries = useMemo(() => sorted([...COUNTRIES, ...library.songs.flatMap((s) => (s.country ? [s.country] : []))]), [library.songs]);
