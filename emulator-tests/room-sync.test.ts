@@ -288,6 +288,30 @@ describe('ending the party', () => {
     expect(await guest.sync.join(code, joinKey, { name: 'Leo', avatar: '🎤' })).toEqual({ ok: false, error: 'rejected' });
   });
 
+  it('removes the host’s expired parties, and nothing else', async () => {
+    const { host, code: current } = await newParty();
+    // A party last used 13 hours ago, made with a clock set back that far.
+    const past = createFirestoreRoomSync({ db: host.fb.db, auth: host.auth, now: () => Date.now() - 13 * 3_600_000 });
+    const expired = await past.createRoom();
+    const { guest } = await guestJoins(expired.code, expired.joinKey, 'Leo');
+    // Joining counted as use, so the host's next change, by the old clock, ages it again.
+    await past.run(expired.code, (room, ctx, actor) => updateSettings(room, actor, { maxPerGuest: 4 }, ctx));
+    const forgotten = await past.createRoom();
+
+    const other = client();
+    await signInAsHost(other, 'host-2');
+    const theirs = await createFirestoreRoomSync({ db: other.fb.db, auth: other.auth, now: () => 0 }).createRoom();
+
+    await host.sync.removeExpiredRooms(forgotten.code);
+
+    const roomOf = (sync: RoomSync, code: string) => waitForRoom(sync, code, () => true);
+    expect(await roomOf(host.sync, expired.code)).toBeNull();
+    expect(await roomOf(guest.sync, expired.code)).toBeNull();
+    expect(await roomOf(host.sync, forgotten.code)).not.toBeNull(); // the one to keep
+    expect(await roomOf(host.sync, current)).not.toBeNull(); // not expired
+    expect(await roomOf(other.sync, theirs.code)).not.toBeNull(); // someone else's
+  });
+
   it('frees the code for a new party', async () => {
     const first = client(() => 0);
     await signInAsHost(first);

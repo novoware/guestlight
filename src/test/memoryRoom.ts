@@ -65,6 +65,13 @@ export function createMemoryRoomSync(
       notify(code);
     },
 
+    async removeExpiredRooms(keep) {
+      const user = auth.current();
+      for (const [code, room] of rooms) {
+        if (code !== keep && room.hostUid === user?.uid && room.expiresAt < time()) rooms.delete(code);
+      }
+    },
+
     async run(code, command: RoomCommand) {
       const user = auth.current();
       if (!user) return { ok: false, error: 'not-signed-in' };

@@ -183,6 +183,21 @@ describe('the party screen', () => {
     expect(loadSession()).toMatchObject({ code: 'BCDF' });
   });
 
+  it('deletes the host’s expired parties, keeping the one on screen', async () => {
+    const { sync } = setup();
+    const removed = vi.spyOn(sync, 'removeExpiredRooms');
+    await flush();
+    expect(removed).toHaveBeenCalledWith('BCDF');
+    expect(sync.get('BCDF')).toBeDefined();
+  });
+
+  it('still shows the party when old ones cannot be deleted', async () => {
+    const { sync } = setup();
+    vi.spyOn(sync, 'removeExpiredRooms').mockRejectedValue(new Error('offline'));
+    await flush();
+    expect(screen.getByLabelText('Room code')).toHaveTextContent('BCDF');
+  });
+
   it('lists who is up next, by singer and song', async () => {
     const { sync } = setup();
     await flush();
