@@ -287,6 +287,31 @@ describe('commands from the host phone', () => {
     return res.room;
   });
 
+  it('stops the video at once when the last song is skipped', async () => {
+    queueSongs('A:v1');
+    await startController();
+    await advance(5_000);
+    expect(player.state).toBe('playing');
+    ask({ cmd: 'skip' });
+    await advance(0);
+    expect(player.state).toBe('idle');
+  });
+
+  it('stops the skipped video while the next singer’s card shows, then plays theirs', async () => {
+    queueSongs('A:v1', 'B:v2');
+    await startController();
+    await advance(5_000);
+    ask({ cmd: 'pause' });
+    await advance(0);
+    ask({ cmd: 'skip' });
+    await advance(0);
+    expect(room().now).toMatchObject({ state: 'next-up' });
+    expect(player.state).toBe('idle');
+    await advance(5_000);
+    expect(player.state).toBe('playing');
+    expect(player.loads.map((l) => l.videoId)).toEqual(['v1', 'v2']);
+  });
+
   it('skips the song that is playing', async () => {
     queueSongs('A:v1', 'B:v2');
     await startController();

@@ -15,6 +15,9 @@ function fakeYT() {
       loadVideoById(o: unknown) {
         calls.push(['load', o]);
       }
+      stopVideo() {
+        calls.push(['stop']);
+      }
       pauseVideo() {
         calls.push(['pause']);
       }

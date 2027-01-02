@@ -179,8 +179,15 @@ export class StageController {
 
   private syncPlayer(room: Room): void {
     const want = desiredPlayback(room, this.deps.now());
-    if (!want || !room.now) return;
     const { player } = this.deps;
+    if (!want || !room.now) {
+      // The song was skipped or could not play. Without this it carries on until the next one loads.
+      if (this.loadedItemId !== null) {
+        this.loadedItemId = null;
+        player.stop();
+      }
+      return;
+    }
 
     if (this.loadedItemId !== want.item.id) {
       this.loadedItemId = want.item.id;

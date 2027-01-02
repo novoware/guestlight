@@ -36,6 +36,7 @@ export function createFakePlayer(): FakePlayer {
       player.position = startSec;
       player.state = 'playing';
     },
+    stop: () => void (player.state = 'idle'),
     pause: () => void (player.state = 'paused'),
     resume: () => void (player.state = 'playing'),
     seekTo: (sec) => void (player.position = sec),
