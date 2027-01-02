@@ -17,6 +17,7 @@ import { ReportsPanel } from './ReportsPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { SongsPanel } from './SongsPanel';
 import { TransferPanel } from './TransferPanel';
+import { useBackup } from './useBackup';
 import { useRefresh } from './useRefresh';
 import { useStudioPorts } from './studioPorts';
 import { useWorkshop } from './useWorkshop';
@@ -86,6 +87,12 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
   const { status, base, draft, changed, publishing, notice } = workshop;
   const { picks, now } = useStudioPorts();
   const refresh = useRefresh(draft, workshop.apply, section);
+  const backup = useBackup(uid);
+  // Google's window has to be asked for in the click itself, before publishing starts.
+  const publish = () => {
+    const save = backup.afterPublish();
+    void workshop.publish().then((published) => published && save?.(published));
+  };
 
   // Guest picks hold YouTube data too, so old ones are deleted. A failure is tried again next time.
   useEffect(() => {
@@ -133,7 +140,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
       <div className="publish-bar" role="region" aria-label="Publish">
         <p data-testid="publish-status">{publishedText}</p>
         <div className="row">
-          <button className="primary" disabled={!changed || publishing} onClick={() => void workshop.publish()}>
+          <button className="primary" disabled={!changed || publishing} onClick={publish}>
             {publishing ? 'Publishing…' : 'Publish'}
           </button>
           <button disabled={!changed || publishing} onClick={workshop.discard}>Discard changes</button>
@@ -145,9 +152,10 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
               {changed ? ', along with your unpublished changes' : ''}. Do this when no party is running, then reload the TV
               and phones.
             </p>
-            <button disabled={publishing} onClick={() => void workshop.publish()}>Update library format</button>
+            <button disabled={publishing} onClick={publish}>Update library format</button>
           </div>
         )}
+        {backup.message && <p role={backup.message.kind === 'error' ? 'alert' : 'status'}>{backup.message.text}</p>}
         {notice?.kind === 'error' && (
           <div>
             <p role="alert">{notice.text}</p>
@@ -212,7 +220,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         )}
         {section === 'picks' && <GuestPicksPanel uid={uid} library={draft} apply={workshop.apply} />}
         {section === 'lists' && <ListsPanel library={draft} apply={workshop.apply} />}
-        {section === 'transfer' && <TransferPanel library={draft} setLibrary={workshop.setDraft} />}
+        {section === 'transfer' && <TransferPanel library={draft} setLibrary={workshop.setDraft} backup={backup} />}
         {section === 'settings' && (
           <>
             <SettingsPanel />

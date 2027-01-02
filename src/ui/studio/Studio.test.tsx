@@ -13,6 +13,7 @@ import { YouTubeError } from '../../ports/YouTubeData';
 import { createFakeYouTube, createMemorySettings } from '../../test/fakeYouTube';
 import { createMemoryLibraryWriter } from '../../test/memoryLibrary';
 import { createFakeCurator } from '../../test/fakeCurator';
+import { createFakeBackup } from '../../test/fakeBackup';
 import { createMemoryGuestPicks } from '../../test/memoryPicks';
 import type { GuestPick } from '../../core/linkSongs';
 import { resetStores } from '../hooks/stores';
@@ -43,7 +44,7 @@ const library = (): LibraryData => ({
 });
 
 function setup(
-  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; picks?: GuestPick[]; key?: string; settings?: Record<string, string>; ai?: ReturnType<typeof createFakeCurator> } = {},
+  options: { user?: { uid: string; isHost: boolean } | null; library?: LibraryData; starter?: string; videos?: YouTubeVideo[]; picks?: GuestPick[]; key?: string; settings?: Record<string, string>; ai?: ReturnType<typeof createFakeCurator>; backup?: ReturnType<typeof createFakeBackup> } = {},
 ) {
   resetStores();
   const auth = createFakeAuth(options.user === undefined ? { uid: 'host', isHost: true } : options.user);
@@ -58,6 +59,7 @@ function setup(
   const ports: StudioPorts = {
     auth,
     writer,
+    backup: options.backup?.backup ?? null,
     newId: () => `new${++n}`,
     now: () => NOW,
     download,
@@ -132,7 +134,7 @@ describe('getting in', () => {
     const writer = createMemoryLibraryWriter(library());
     const read = vi.spyOn(writer, 'read').mockRejectedValueOnce(new Error('offline'));
     render(
-      <StudioPortsProvider ports={{ auth, writer, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), photos: createFakePhotos().photos, curator: () => createFakeCurator().curator, aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' }, loadStarter: async () => '{}' }}>
+      <StudioPortsProvider ports={{ auth, writer, backup: null, newId: () => 'x', now: () => NOW, download: vi.fn(), picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), createPlayer: () => createFakePlayer(), photos: createFakePhotos().photos, curator: () => createFakeCurator().curator, aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' }, loadStarter: async () => '{}' }}>
         <Studio />
       </StudioPortsProvider>,
     );
@@ -987,6 +989,70 @@ describe('refreshing YouTube data', () => {
     const pickAt = (id: string, sungAt: number): GuestPick => ({ id, title: id, channel: 'c', sungAt, times: 1 });
     const { picks } = await open({ picks: [pickAt(A, NOW - 31 * DAY), pickAt(B, NOW - 29 * DAY)] });
     await waitFor(() => expect(picks.stored('host').map((p) => p.id)).toEqual([B]));
+  });
+});
+
+describe('Google Drive backup', () => {
+  const open = async (options: Parameters<typeof setup>[0] = {}) => {
+    const drive = options.backup ?? createFakeBackup();
+    const made = setup({ ...options, backup: drive });
+    await screen.findByRole('heading', { name: 'Alpha' });
+    return { ...made, drive };
+  };
+  const connect = async () => {
+    goTo('Import / Export');
+    click('Connect Drive');
+    await screen.findByRole('button', { name: 'Back up now' });
+  };
+  const addList = () => {
+    goTo('Lists');
+    type('New list name', 'Duets');
+    click('Create list');
+  };
+
+  it('is not offered when the app has no Google client id', async () => {
+    setup();
+    await screen.findByRole('heading', { name: 'Alpha' });
+    goTo('Import / Export');
+    expect(screen.queryByRole('button', { name: 'Connect Drive' })).not.toBeInTheDocument();
+  });
+
+  it('backs up each publish once connected, keeping ten copies', async () => {
+    const drive = createFakeBackup(Array.from({ length: 10 }, (_, i) => ({ name: `old ${i}`, text: '{}' })));
+    await open({ backup: drive });
+    await connect();
+    addList();
+    click('Publish');
+    await waitFor(() => expect(drive.files.at(-1)!.name).toBe('guestlight-2026-12-22-000000.json'));
+    await waitFor(() => expect(drive.files).toHaveLength(10));
+    expect(drive.files[0]!.name).toBe('old 1');
+    expect(drive.files.at(-1)!.text).toContain('Duets');
+  });
+
+  it('still publishes when the backup fails, and says so', async () => {
+    const { drive, writer } = await open();
+    await connect();
+    drive.refuse('Your Google Drive is full.');
+    addList();
+    click('Publish');
+    expect(await screen.findByText(/Drive backup: Your Google Drive is full/)).toBeInTheDocument();
+    expect(writer.publishes).toHaveLength(1);
+    expect(drive.files).toHaveLength(0);
+  });
+
+  it('restores a copy as changes to check, and asks for a refresh', async () => {
+    const copy = libraryToJson({ songs: [song(D, 'Restored', 'ABBA', { durationSec: 0, channel: '', refreshedAt: 0 })], lists: [] });
+    const { writer } = await open({ backup: createFakeBackup([{ name: 'copy', text: copy }]) });
+    await connect();
+    click('Restore…');
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    click('Yes, replace everything');
+    expect(await screen.findByText(/Restored\. Press Refresh now/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Refresh' })).toHaveTextContent('1 song needs refreshing');
+    expect(status()).toMatch(/unpublished changes/);
+    expect(writer.publishes).toHaveLength(0);
+    goTo('Songs');
+    expect(titles()).toEqual(['Restored']);
   });
 });
 

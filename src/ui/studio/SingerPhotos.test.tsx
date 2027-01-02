@@ -46,6 +46,7 @@ function setup(settings = createMemorySettings(), pages: Record<string, PhotoPag
     youtube: () => createFakeYouTube([]),
     curator: () => createFakeCurator().curator,
     aiDefaults: { gemini: 'm1', claude: 'm2', openai: 'm3' },
+    backup: null,
     photos: fake.photos,
     createPlayer: () => createFakePlayer(),
     loadStarter: async () => '{}',

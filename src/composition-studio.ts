@@ -4,6 +4,7 @@
 import { createClaudeCurator, DEFAULT_CLAUDE_MODEL } from './adapters/curator-claude';
 import { createGeminiCurator, DEFAULT_GEMINI_MODEL } from './adapters/curator-gemini';
 import { createOpenAiCurator, DEFAULT_OPENAI_MODEL } from './adapters/curator-openai';
+import { createDriveBackup } from './adapters/drive-backup';
 import { defaultFirebase } from './adapters/firebase-app';
 import { createFirestoreGuestPicks } from './adapters/firestore-guest-picks';
 import { createFirestoreLibraryWriter } from './adapters/firestore-library-writer';
@@ -48,6 +49,7 @@ export function getStudioPorts(): StudioPorts {
     curator: (provider, apiKey, model) => CURATORS[provider](apiKey, model),
     aiDefaults: { gemini: DEFAULT_GEMINI_MODEL, claude: DEFAULT_CLAUDE_MODEL, openai: DEFAULT_OPENAI_MODEL },
     photos: createWikipediaPhotos(),
+    backup: import.meta.env.VITE_GOOGLE_CLIENT_ID ? createDriveBackup(import.meta.env.VITE_GOOGLE_CLIENT_ID as string) : null,
     loadStarter: async () => JSON.stringify((await import('./data/starter-library.json')).default),
   };
   return ports;

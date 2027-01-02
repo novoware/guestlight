@@ -3,6 +3,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Auth } from '../../ports/Auth';
+import type { Backup } from '../../ports/Backup';
 import type { AiProvider, Curator } from '../../ports/Curator';
 import type { GuestPicks } from '../../ports/GuestPicks';
 import type { LibraryWriter } from '../../ports/LibraryWriter';
@@ -25,6 +26,7 @@ export interface StudioPorts {
   curator(provider: AiProvider, apiKey: string, model: string): Curator; // called with the host's own key
   aiDefaults: Record<AiProvider, string>; // each provider's model until the host names another
   photos: SingerPhotos; // singers' headshots on Wikipedia
+  backup: Backup | null; // null when this copy of the app has no Google client id
 }
 
 const StudioPortsContext = createContext<StudioPorts | null>(null);
