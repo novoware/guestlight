@@ -81,7 +81,7 @@ function GenrePicker({ genres, options, onChange }: { genres: string[]; options:
     if (tag && !genres.some((g) => g.toLowerCase() === tag.toLowerCase())) onChange([...genres, tag]);
   };
   return (
-    <div className="choice genre-picker" role="group" aria-label="Genres">
+    <div className="choice genre-picker wide" role="group" aria-label="Genres">
       <span className="label-text">Genres</span>
       {genres.length > 0 && (
         <ul className="chips">
@@ -93,20 +93,18 @@ function GenrePicker({ genres, options, onChange }: { genres: string[]; options:
           ))}
         </ul>
       )}
-      <label>
-        Add a genre
         <select
+          aria-label="Add a genre"
           value=""
           onChange={(e) => {
             if (e.target.value === NEW) setTyping(true);
             else if (e.target.value) add(e.target.value);
           }}
         >
-          <option value="">Choose…</option>
+          <option value="">Add a genre…</option>
           {options.filter((o) => !genres.includes(o)).map((o) => <option key={o} value={o}>{o}</option>)}
           <option value={NEW}>New…</option>
         </select>
-      </label>
       {typing && (
         <div className="row">
           <input
@@ -153,7 +151,9 @@ export function SongFields({ library, values, onChange }: { library: LibraryData
 
   return (
     <>
-      <label>Title<input value={values.title} onChange={(e) => set({ title: e.target.value })} /></label>
+      <label className="wide">Title<input value={values.title} onChange={(e) => set({ title: e.target.value })} /></label>
+      {/* The singers are one group, stacked, so a duet reads as a list of who sings. */}
+      <div className="singers wide" role="group" aria-label="Singers">
       <ChoiceField label="Singer" newLabel="New singer name" value={values.artist} options={singers} emptyLabel="Choose a singer…" onChange={chooseSinger} />
       {values.more?.map((singer, i) => (
         // Keyed by the count too, so a box for typing a name does not stay with the wrong singer.
@@ -166,11 +166,13 @@ export function SongFields({ library, values, onChange }: { library: LibraryData
         </div>
       ))}
       {values.more && (
-        <button type="button" onClick={() => set({ more: [...values.more!, ''] })}>Add another singer</button>
+        <button type="button" className="add-singer" onClick={() => set({ more: [...values.more!, ''] })}>
+          <span aria-hidden="true">+ </span>Add another singer
+        </button>
       )}
+      </div>
       <ChoiceField label="Language" newLabel="New language" value={values.language} options={tags.languages} emptyLabel="Choose a language…" onChange={(language) => set({ language })} />
       <ChoiceField label="Country" newLabel="New country" value={values.country} options={countries} emptyLabel="Not set" onChange={(country) => set({ country })} />
-      <GenrePicker genres={values.genres} options={tags.genres} onChange={(genres) => set({ genres })} />
       <label>
         Decade
         <select value={values.decade} onChange={(e) => set({ decade: e.target.value })}>
@@ -185,6 +187,7 @@ export function SongFields({ library, values, onChange }: { library: LibraryData
           {VOCALS.map((v) => <option key={v} value={v}>{v}</option>)}
         </select>
       </label>
+      <GenrePicker genres={values.genres} options={tags.genres} onChange={(genres) => set({ genres })} />
     </>
   );
 }
