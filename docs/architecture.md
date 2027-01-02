@@ -505,10 +505,11 @@ Each host can also deploy their own copy (fork the repo, create a Firebase proje
 ```text
 .github/workflows/
   ci.yml       on PR:   typecheck, Vitest, Playwright against the Firebase emulator
-  deploy.yml   on main: build, publish to Pages, deploy firestore.rules
+  deploy.yml   on main: build, publish to Pages
 ```
 
-- **Public config, locked down.** The Firebase web config is visible in the bundle by design. It is restricted by HTTP referrer to the site's domain, and Firebase App Check (reCAPTCHA v3) makes scripted abuse harder.
+- **Rules are deployed by hand**, by the owner, after reviewing them (`firebase deploy --only firestore:rules`). GitHub holds no database login.
+- **Public config, locked down.** The Firebase web config is visible in the bundle by design. It is restricted by HTTP referrer to the site's domain, and Firebase App Check (reCAPTCHA Enterprise, off until a site key is set) makes scripted abuse harder.
 - **Releases.** The service worker shows "New version, tap to refresh". Stage never reloads mid-song; it updates during a "Next up" card.
 
 ### Hosting caveat
@@ -609,7 +610,7 @@ Build in seven phases, each ending in something you can run. Claude Code writes 
    - Drive backup and restore.
    - App Check, referrer-restricted keys, size limits in rules, ban list.
    - Legacy build and a test pass on the TV browsers you own.
-   - Done when: a launch checklist passes, covering the YouTube minimum-functionality rules, quota alerts and a short privacy page.
+   - Done when: the launch checklist (`docs/launch-checklist.md`) passes, covering the YouTube minimum-functionality rules, quota alerts and a short privacy page.
 
 ### Starter prompt for each session
 

@@ -10,7 +10,7 @@ function Contact({ contact = '' }: { contact?: string }) {
   return <p>Ask whoever invited you to the party, or whoever runs this site.</p>;
 }
 
-export default function Privacy({ contact }: { contact?: string }) {
+export default function Privacy({ contact, appCheck }: { contact?: string; appCheck?: boolean }) {
   return (
     <main className="screen privacy">
       <Wordmark height={48} />
@@ -49,6 +49,14 @@ export default function Privacy({ contact }: { contact?: string }) {
         <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. YouTube’s player may store cookies or similar
         data on your device. The site is served by a web host, such as GitHub Pages, which may log visitors’ IP addresses.
       </p>
+
+      {appCheck && (
+        <p>
+          This site is protected by reCAPTCHA Enterprise, which checks that requests come from it. The Google{' '}
+          <a href="https://policies.google.com/privacy">Privacy Policy</a> and{' '}
+          <a href="https://policies.google.com/terms">Terms of Service</a> apply.
+        </p>
+      )}
 
       <h2>Questions or deletion</h2>
       <Contact contact={contact} />

@@ -106,7 +106,7 @@ export function App({ ports, studioPorts }: { ports?: Ports; studioPorts?: Studi
         <Route path="/stage" element={<WithPorts ports={ports}><Stage /></WithPorts>} />
         <Route path="/r/:code" element={<WithPorts ports={ports}><Remote /></WithPorts>} />
         <Route path="/studio" element={<WithStudioPorts ports={studioPorts}><Studio /></WithStudioPorts>} />
-        <Route path="/privacy" element={<Privacy contact={import.meta.env.VITE_PRIVACY_CONTACT as string | undefined} />} />
+        <Route path="/privacy" element={<Privacy contact={import.meta.env.VITE_PRIVACY_CONTACT as string | undefined} appCheck={!!import.meta.env.VITE_RECAPTCHA_SITE_KEY} />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
