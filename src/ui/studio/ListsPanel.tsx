@@ -4,7 +4,7 @@ import {
   type EditResult, type LibraryData,
 } from '../../core/libraryEdit';
 import type { SongList } from '../../core/model';
-import { ConfirmButton } from './Confirm';
+import { ConfirmButton } from '../Confirm';
 import { searchAllSongs } from './search';
 import { useStudioPorts } from './studioPorts';
 

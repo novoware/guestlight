@@ -2,7 +2,7 @@ import { doc, getDoc, type Firestore } from 'firebase/firestore';
 import type { LibraryIndex } from '../core/libraryChunks';
 import type { LibraryStore } from '../ports/LibraryStore';
 import { readLibraryDocs } from './firestore-library-docs';
-import type { LibraryCache } from './library-cache';
+import type { CachedLibrary, LibraryCache } from './library-cache';
 import { withoutStaleSongs } from './static-library';
 
 export interface FirestoreLibraryDeps {
@@ -21,12 +21,18 @@ const isDenied = (error: unknown) => (error as { code?: string } | null)?.code =
 //   no library document, or rules that do not allow reading it yet  -> the fallback library
 //   cannot reach Firestore, or the library is incomplete            -> the cached copy, if any
 //
-// Songs whose YouTube data is more than 30 days old are always left out.
+// Songs whose YouTube data is more than 30 days old are always left out, and deleted from the
+// copy kept on this device.
 export function createFirestoreLibrary({ db, cache, fallback, now = Date.now }: FirestoreLibraryDeps): LibraryStore {
   return {
     async load(hostUid) {
       const cached = await cache.get(hostUid);
-      const fromCache = () => withoutStaleSongs(cached!, now());
+      const keepFresh = async (library: CachedLibrary) => {
+        const fresh = withoutStaleSongs(library, now());
+        if (fresh.songs.length < library.songs.length) await cache.put(hostUid, fresh);
+        return fresh;
+      };
+      const fromCache = () => keepFresh(cached!);
 
       let index: LibraryIndex;
       try {
@@ -45,7 +51,7 @@ export function createFirestoreLibrary({ db, cache, fallback, now = Date.now }: 
         const result = await readLibraryDocs(db, hostUid, index);
         if (!result.ok) throw new Error(`The library is incomplete (${result.error})`);
         await cache.put(hostUid, result.library);
-        return withoutStaleSongs(result.library, now());
+        return await keepFresh(result.library);
       } catch (error) {
         if (cached) return fromCache();
         throw error;

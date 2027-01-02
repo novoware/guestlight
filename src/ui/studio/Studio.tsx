@@ -68,6 +68,7 @@ export default function Studio() {
           Sign in with Google
         </button>
         {signInError && <p role="alert">{signInError}</p>}
+        <p className="muted"><a href={`${import.meta.env.BASE_URL}privacy`} target="_blank" rel="noreferrer">Privacy</a></p>
         <UpdatePrompt />
       </main>
     );
@@ -231,6 +232,7 @@ function Workshop({ uid, signOut }: { uid: string; signOut: () => void }) {
         )}
       </div>
       </PreviewProvider>
+      <p className="muted"><a href={`${import.meta.env.BASE_URL}privacy`} target="_blank" rel="noreferrer">Privacy</a></p>
       <UpdatePrompt />
     </main>
   );

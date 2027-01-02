@@ -185,6 +185,18 @@ describe('the cache between visits', () => {
     await expect(fresh.store.load(host.uid)).rejects.toThrow();
   });
 
+  it('deletes songs past 30 days from the copy kept on the device', async () => {
+    const host = await signInAsHost();
+    await publish(host, [song('a', 'Alpha'), song('b', 'Bravo', 31)], [], 1);
+    const cache = createMemoryLibraryCache();
+    await (await guestLibrary({ cache })).store.load(host.uid);
+    expect(titles((await cache.get(host.uid))!)).toEqual(['Alpha']);
+
+    // Later the same copy has aged, and is read again without a new version.
+    await (await guestLibrary({ cache, now: NOW + 40 * DAY })).store.load(host.uid);
+    expect((await cache.get(host.uid))!.songs).toEqual([]);
+  });
+
   it('falls back to the cached copy if a chunk is missing, rather than showing half a library', async () => {
     const host = await signInAsHost();
     await publish(host, [song('a', 'Alpha')], [], 1);

@@ -9,6 +9,7 @@ import { StudioPortsProvider, type StudioPorts } from './ui/studio/studioPorts';
 const Stage = lazy(() => import('./ui/stage/Stage'));
 const Remote = lazy(() => import('./ui/remote/Remote'));
 const Studio = lazy(() => import('./ui/studio/Studio'));
+const Privacy = lazy(() => import('./ui/Privacy'));
 
 function Home() {
   const navigate = useNavigate();
@@ -34,7 +35,7 @@ function Home() {
       </form>
       {bad && <p role="alert">That code does not look right. It has 4 letters.</p>}
       <nav>
-        <Link to="/stage">Stage</Link> · <Link to="/studio">Studio</Link>
+        <Link to="/stage">Stage</Link> · <Link to="/studio">Studio</Link> · <Link to="/privacy">Privacy</Link>
       </nav>
     </main>
   );
@@ -105,6 +106,7 @@ export function App({ ports, studioPorts }: { ports?: Ports; studioPorts?: Studi
         <Route path="/stage" element={<WithPorts ports={ports}><Stage /></WithPorts>} />
         <Route path="/r/:code" element={<WithPorts ports={ports}><Remote /></WithPorts>} />
         <Route path="/studio" element={<WithStudioPorts ports={studioPorts}><Studio /></WithStudioPorts>} />
+        <Route path="/privacy" element={<Privacy contact={import.meta.env.VITE_PRIVACY_CONTACT as string | undefined} />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

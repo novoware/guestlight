@@ -5,7 +5,7 @@ import {
   type CsvResult, type ImportProblem, type MergeResult,
 } from '../../core/libraryTransfer';
 import { BackupSection } from './BackupSection';
-import { ConfirmButton } from './Confirm';
+import { ConfirmButton } from '../Confirm';
 import { useStudioPorts } from './studioPorts';
 import type { BackupTools } from './useBackup';
 

@@ -180,6 +180,42 @@ describe('the host on their phone', () => {
   });
 });
 
+describe('removing a guest', () => {
+  const openMe = async (user: { uid: string; isHost: boolean }) => {
+    const made = setup({ user, room: withGuests('mia:vidQueen', 'sam:vidHalo') });
+    await flush();
+    if (screen.queryByLabelText('Your name') && !screen.queryByRole('tab', { name: 'Me' })) await join('Host');
+    fireEvent.click(screen.getByRole('tab', { name: 'Me' }));
+    return made;
+  };
+
+  it('lets the host remove a guest after one more tap, with their waiting songs, and let them back', async () => {
+    const { sync } = await openMe({ uid: 'host', isHost: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove sam' }));
+    expect(sync.get('BCDF')!.banned).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove sam' }));
+    await flush();
+    expect(sync.get('BCDF')!.banned).toEqual(['sam']);
+    expect(sync.get('BCDF')!.queue.map((i) => i.singerUid)).toEqual(['mia']);
+    expect(screen.queryByRole('button', { name: 'Remove sam' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Let sam back in' }));
+    await flush();
+    expect(sync.get('BCDF')!.banned).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Remove sam' })).toBeInTheDocument();
+  });
+
+  it('never offers to remove the host', async () => {
+    await openMe({ uid: 'host', isHost: true });
+    expect(screen.queryByRole('button', { name: 'Remove Host' })).not.toBeInTheDocument();
+  });
+
+  it('is not offered to guests', async () => {
+    await openMe({ uid: 'mia', isHost: false });
+    expect(screen.queryByRole('button', { name: /^Remove sam/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('when the party ends', () => {
   it('tells a guest who was in it, instead of showing the join screen again', async () => {
     const { sync } = setup({ user: { uid: 'guest', isHost: false }, room: withGuests('guest:vidHalo') });

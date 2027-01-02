@@ -3,7 +3,7 @@ import { findDuplicates, normalizeArtist } from '../../core/library';
 import { mergeSingers, removeSongs, type LibraryData } from '../../core/libraryEdit';
 import { languageCounts, sameSingers, thinSpots } from '../../core/reports';
 import { BrokenSongs } from './BrokenSongs';
-import { ConfirmButton } from './Confirm';
+import { ConfirmButton } from '../Confirm';
 import type { Apply } from './messages';
 import { usePreview } from './Preview';
 import { SingerPhotos } from './SingerPhotos';

@@ -1,5 +1,5 @@
 import type { LibraryData } from '../../core/libraryEdit';
-import { ConfirmButton } from './Confirm';
+import { ConfirmButton } from '../Confirm';
 import type { BackupTools } from './useBackup';
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
