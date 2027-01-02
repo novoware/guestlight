@@ -67,7 +67,12 @@ function readSong(raw: unknown, records: ReadonlyMap<string, Artist>): { song: S
   if (!artist) return { why: 'no singer' };
   const language = text(raw.language);
   if (!language) return { why: 'no language' };
-  if (typeof raw.durationSec !== 'number' || !Number.isFinite(raw.durationSec) || raw.durationSec <= 0) return { why: 'no usable duration' };
+  // No length is all right where it is still to be fetched (a backup leaves it out), or never
+  // will be (the video is gone).
+  const unknownLength = raw.durationSec === 0 && (raw.refreshedAt === 0 || raw.status === 'broken');
+  if (typeof raw.durationSec !== 'number' || !Number.isFinite(raw.durationSec) || (raw.durationSec <= 0 && !unknownLength)) {
+    return { why: 'no usable duration' };
+  }
   if (typeof raw.refreshedAt !== 'number' || !Number.isFinite(raw.refreshedAt)) return { why: 'no refreshedAt (when the YouTube data was last checked)' };
 
   const song: Song = {

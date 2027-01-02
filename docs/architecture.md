@@ -427,7 +427,7 @@ The host signs in with Google; guests are anonymous Firebase users and never see
 | Library | Firestore `libraries/{hostUid}` and its `chunks` | Songs, lists, taxonomy | Until the host deletes it | Guests in the host's room; written by the host only |
 | Room | Firestore `rooms/{code}` | Now Playing, singers, history, settings | 12 h after last activity | Room members |
 | Device cache | IndexedDB on each device | Cached library by version; in Studio, the AI inbox and API keys | Until browser data is cleared | That browser |
-| Backup | Host's Google Drive `appDataFolder` | Dated JSON snapshots of the library | Until the host deletes them | The host only |
+| Backup | Host's Google Drive `appDataFolder` | Dated JSON copies of the library, without channel names and lengths | The newest 10 | The host only |
 
 ### Library layout in Firestore
 
@@ -472,12 +472,16 @@ The cache is plain IndexedDB (one record per host), not Dexie. Search runs in me
 - **Who may host:** signing in with Google is not enough to create a party. The owner lists each host by hand: a Firestore document `hosts/{uid}` with `enabled: true`, made in the Firebase console. Rules check it on every party creation. Clients cannot write or list `hosts`; a user may read only their own entry, so Stage can show "not allowed to host" and not retry codes. See `docs/firebase-setup.md`.
 - **Guest:** `signInAnonymously()` on first visit, cached so a reload keeps the same singer.
 - **A dead stored login is dropped.** Firebase remembers the signed-in user between visits. If it can no longer renew that login (the Auth emulator was restarted, or an account was deleted or disabled), the SDK can leave the user "signed in" while every request fails, and Firestore says "client is offline". At startup the auth adapter asks for a token and signs the user out if Firebase reports the login dead (`auth/invalid-refresh-token`, `user-token-expired`, `user-disabled`, `user-not-found`, `invalid-user-token`). A phone that is merely offline keeps its login. The app is not told someone is signed in until this check is done (at most 8 seconds).
-- **Drive backup:** asked for separately in Studio, with the narrow `drive.appdata` scope. That gives a hidden per-app folder and no access to the host's other files.
+- **Drive backup:** asked for separately in Studio, with the narrow `drive.appdata` scope. That gives a hidden per-app folder and no access to the host’s other files.
 - **API keys** (YouTube and the AI's) are typed in Studio and stored only in that browser's IndexedDB. They are never written to Firestore or sent anywhere but the API they belong to.
 
 ### Backup and restore
 
-Studio writes a dated snapshot to Drive after each editing session (keeping the last 10) and on demand. Restore picks a snapshot and rewrites the Firestore library. The same JSON can be downloaded as a file or imported from one, so a host without Drive still has a way out.
+The host connects Google Drive on Studio's Import / Export tab. After that, each **Publish** saves a dated copy of the library to the app’s hidden folder in the host’s Drive (`appDataFolder`), and **Back up now** saves one on demand. The newest 10 are kept. A failed backup never stops publishing.
+
+**Restore** picks a copy and loads it as unpublished changes, which the host checks and publishes. A copy leaves out YouTube's channel names and video lengths, so it can be kept past 30 days; after a restore Studio asks for a refresh, which fills them in. The same copy loads through **Import / Export**, and a host without Drive can still download and import JSON.
+
+Access uses Google Identity Services with the `drive.appdata` scope: the app reaches its hidden folder and nothing else. The host cannot browse the copies in Drive, and removing the app or its hidden data there deletes them. It lasts about an hour and is not saved, so a Google window may flash up on Publish. It needs `VITE_GOOGLE_CLIENT_ID`; without it the backup section is left out.
 
 ## Hosting, CI/CD and free-tier budget
 

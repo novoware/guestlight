@@ -4,8 +4,10 @@ import {
   applyCsv, libraryToJson, mergeImport, parseLibraryJson, songsToCsv,
   type CsvResult, type ImportProblem, type MergeResult,
 } from '../../core/libraryTransfer';
+import { BackupSection } from './BackupSection';
 import { ConfirmButton } from './Confirm';
 import { useStudioPorts } from './studioPorts';
+import type { BackupTools } from './useBackup';
 
 type Pending =
   | { kind: 'json'; imported: LibraryData; merge: MergeResult; problems: ImportProblem[] }
@@ -21,7 +23,13 @@ const readFile = (file: File): Promise<string> =>
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function TransferPanel({ library, setLibrary }: { library: LibraryData; setLibrary: (library: LibraryData) => void }) {
+export function TransferPanel({
+  library, setLibrary, backup,
+}: {
+  library: LibraryData;
+  setLibrary: (library: LibraryData) => void;
+  backup: BackupTools;
+}) {
   const { download, loadStarter, now } = useStudioPorts();
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +73,8 @@ export function TransferPanel({ library, setLibrary }: { library: LibraryData; s
 
   return (
     <section>
+      <BackupSection backup={backup} library={library} setLibrary={setLibrary} />
+
       <h2>Export</h2>
       <p className="muted">A JSON file holds the whole library and can be imported again. The spreadsheet is for retagging in bulk.</p>
       <div className="row">

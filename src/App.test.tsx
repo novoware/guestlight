@@ -34,7 +34,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <App
         ports={ports}
-        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, download: () => {}, picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), photos: createFakePhotos().photos, curator: () => createFakeCurator().curator,
+        studioPorts={{ auth, writer: createMemoryLibraryWriter(), newId: () => 'x', now: Date.now, backup: null, download: () => {}, picks: createMemoryGuestPicks(), settings: createMemorySettings(), youtube: () => createFakeYouTube([]), photos: createFakePhotos().photos, curator: () => createFakeCurator().curator,
         aiDefaults: { gemini: 'model-1', claude: 'model-2', openai: 'model-3' },
         createPlayer: () => createFakePlayer(), loadStarter: async () => '{}' }}
       />

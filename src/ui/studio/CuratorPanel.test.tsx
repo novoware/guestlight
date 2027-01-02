@@ -55,6 +55,7 @@ function setup(
     picks: createMemoryGuestPicks(),
     settings,
     youtube: () => youtube,
+    backup: null,
     photos: createFakePhotos().photos, curator: (provider, key, model) => {
       fake.asked.keys.push(`${provider}/${key}/${model}`);
       return fake.curator;

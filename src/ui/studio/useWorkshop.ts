@@ -62,14 +62,16 @@ export function useWorkshop(uid: string) {
     [setDraft],
   );
 
-  const publish = async () => {
-    if (!base || !draftRef.current || publishing) return;
+  // Gives back what was published, or null when nothing was.
+  const publish = async (): Promise<LibraryData | null> => {
+    if (!base || !draftRef.current || publishing) return null;
     const sending = draftRef.current;
     setPublishing(true);
     try {
       const { version } = await writer.publish(uid, sending, base.version);
       setBase({ version, ...contents(sending) });
       setNotice({ kind: 'ok', text: `Published as version ${version}. Guests already in a party can tap Refresh songs in Me to get it.` });
+      return sending;
     } catch (e) {
       if (e instanceof LibraryChangedError) {
         setNotice({
@@ -82,6 +84,7 @@ export function useWorkshop(uid: string) {
       } else {
         setNotice({ kind: 'error', text: 'Could not publish. Check your connection and try again. Your changes are still here.' });
       }
+      return null;
     } finally {
       setPublishing(false);
     }
