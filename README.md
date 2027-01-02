@@ -26,9 +26,9 @@ GuestLight is a static web app (PWA) with no backend server:
 | YouTube Data API | Checking videos when the host curates or a guest pastes a link (the app never searches YouTube for guests) |
 | Gemini, Claude or OpenAI API | The AI curator in Studio (optional) |
 | Google Drive | Library backup, in the host's own Drive |
-| GitHub Pages + Actions | Hosting, CI, and nightly cleanup and refresh jobs |
+| GitHub Pages + Actions | Hosting and CI |
 
-The full design is in [`docs/architecture.md`](docs/architecture.md).
+The full design is in [`docs/architecture.md`](docs/architecture.md). Before sharing your copy, go through the [launch checklist](docs/launch-checklist.md).
 
 ## Getting started
 

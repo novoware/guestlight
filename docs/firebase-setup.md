@@ -57,13 +57,42 @@ Open `hosts/<their uid>` in the console and set `enabled` to **false** (or delet
 They can no longer create parties. A party that is already running keeps working until it ends or
 expires, because it belongs to them as the room's host.
 
-## 4. Things worth checking now and then
+## 4. App Check (optional)
+
+App Check lets Firebase refuse requests that do not come from your site. The app leaves it off
+until the build has a site key.
+
+1. **Create the key.** Google Cloud console → Security → reCAPTCHA → Create key. Type **Website**,
+   domain `<you>.github.io` (no `https://` or path), checkbox challenge **off**.
+2. **Register it.** Firebase console → App Check → Apps → your web app → **reCAPTCHA Enterprise**,
+   paste the key ID and keep the 1 hour token lifetime. Do **not** enforce yet.
+3. **Give it to the build.** It is public, so it is a repository variable, not a secret:
+   `gh variable set VITE_RECAPTCHA_SITE_KEY --body "<key ID>"`, then run the Deploy workflow.
+4. **Watch.** Use the TV and a phone, then look at App Check → APIs. Their requests should count as
+   verified. Give it a few days of real use.
+5. **Enforce**, on Cloud Firestore and then Authentication. Test the TV again straight away. If
+   anything is refused, press **Unenforce**; it takes a few minutes to apply.
+
+To turn App Check off altogether, unenforce first, then delete the variable and run Deploy.
+
+The key does not work on `localhost`. Local development uses the emulators, which need no App Check.
+
+## 5. Quota alerts
+
+The free plan cannot bill you: at a daily limit Firestore stops answering until the next day. An
+alert tells you before a party does.
+
+- Google Cloud console → Monitoring → Alerting → **Create policy**. Pick the metric **Firestore
+  document reads**, sum it over 1 hour, alert above **10,000**, and add your email as the
+  notification channel. Make a second one for **document writes** above **5,000**.
+- A ten-person evening party stays far below both.
+- If the console asks for a billing account and you do not want one, skip the alerts and look at
+  the usage page (below) after parties.
+
+## 6. Things worth checking now and then
 
 - **Usage.** Build → Firestore Database → Usage. The free plan allows 50K reads and 20K writes a
   day. A party of ten people for an evening is a tiny fraction of that.
-- **Budget alert.** Google Cloud console → Billing → Budgets & alerts. Even on the free plan, set
-  one so a spike emails you.
-- **Stale rooms.** Rooms nobody ended stay in Firestore until the Phase 7 clean-up job exists. You
-  can delete them by hand from the `rooms` and `codes` collections.
+- **Old rooms.** A party that is never ended is deleted the next time its host opens Stage.
 - **Rules in production.** Firestore → Rules shows what is deployed and when. It should match
   `firestore.rules` on `main`.
