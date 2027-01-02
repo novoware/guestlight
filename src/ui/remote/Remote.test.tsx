@@ -928,3 +928,34 @@ describe('the host\'s link settings', () => {
     expect(screen.queryByRole('checkbox', { name: /Let guests add songs/ })).not.toBeInTheDocument();
   });
 });
+
+describe('the host’s QR on the video', () => {
+  const openMe = async (user: { uid: string; isHost: boolean }) => {
+    const { sync } = setup({ user, room: (room) => {
+      const j = joinRoom(room, 'host', { name: 'Hugo', avatar: '🎤' }, ctx());
+      return j.ok ? j.room : room;
+    } });
+    // The host is already in the party; a guest has to join first.
+    if (user.isHost) await flush();
+    else await join('Sam');
+    fireEvent.click(screen.getByRole('tab', { name: 'Me' }));
+    return sync;
+  };
+  const box = () => screen.queryByRole('checkbox', { name: 'Show the join QR code on the video in full screen' });
+
+  it('is off until the host ticks it, and can be switched off again', async () => {
+    const sync = await openMe({ uid: 'host', isHost: true });
+    expect(box()).not.toBeChecked();
+    fireEvent.click(box()!);
+    await flush();
+    expect(sync.get('BCDF')!.settings.videoQr).toBe(true);
+    fireEvent.click(box()!);
+    await flush();
+    expect(sync.get('BCDF')!.settings.videoQr).toBe(false);
+  });
+
+  it('is not offered to guests', async () => {
+    await openMe({ uid: 'g1', isHost: false });
+    expect(box()).not.toBeInTheDocument();
+  });
+});

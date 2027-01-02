@@ -105,6 +105,21 @@ export function MeTab({
         </fieldset>
       )}
 
+      {isHost && (
+        <fieldset className="screen-settings">
+          <legend>TV screen (host)</legend>
+          <label>
+            <input
+              type="checkbox"
+              checked={room.settings.videoQr === true}
+              onChange={(e) => void actions.changeSettings({ videoQr: e.target.checked })}
+            />
+            Show the join QR code on the video in full screen
+          </label>
+          <p className="muted">It joins the small box in the corner, so latecomers can scan without stopping the song.</p>
+        </fieldset>
+      )}
+
       {isHost && <Guests room={room} actions={actions} />}
 
       <h2>Songs</h2>

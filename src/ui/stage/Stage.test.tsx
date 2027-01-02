@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { addSong, joinRoom, type Context } from '../../core/commands';
+import { addSong, joinRoom, type Context, updateSettings } from '../../core/commands';
 import type { Song } from '../../core/model';
 import { createFakePlayer, type FakePlayer } from '../../adapters/fake-player';
 import { createStaticLibrary } from '../../adapters/static-library';
@@ -594,6 +594,31 @@ describe('full screen', () => {
     // It sits beside the player frame, never inside it.
     expect(screen.getByTestId('player-frame').contains(overlay)).toBe(false);
     expect(screen.getByTestId('player-frame')).not.toHaveTextContent(/\S/);
+  });
+
+  it('adds the QR and room code to the box while the host has that switched on', async () => {
+    const { sync } = setup();
+    await flush();
+    queue(sync, 'Leo:vidHalo');
+    await startParty();
+    await flush(5_000);
+    setFullscreen(document.documentElement);
+    const show = (videoQr: boolean) => act(async () => {
+      await sync.run('BCDF', (r, ctx, actor) => updateSettings(r, actor, { videoQr }, ctx));
+    });
+    const overlay = screen.getByTestId('fs-overlay');
+
+    await show(true);
+    await flush();
+    expect(within(overlay).getByAltText('QR code to join the party')).toBeInTheDocument();
+    expect(overlay).toHaveTextContent('BCDF');
+    expect(overlay).toHaveTextContent('Halo'); // the rest of the box is still there
+    expect(screen.getByTestId('player-frame')).not.toHaveTextContent(/\S/);
+
+    await show(false);
+    await flush();
+    expect(within(overlay).queryByAltText('QR code to join the party')).not.toBeInTheDocument();
+    expect(overlay).not.toHaveTextContent('BCDF');
   });
 
   it('shows only the next song and counts the rest, so the box stays small', async () => {

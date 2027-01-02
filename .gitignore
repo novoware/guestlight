@@ -27,3 +27,4 @@ playwright-report/
 
 # Cached YouTube API answers for the starter library script
 scripts/.cache/
+.claude/worktrees/

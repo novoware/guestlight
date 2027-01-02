@@ -11,7 +11,8 @@ them again before a launch, since they change.
 
 - [ ] The player is at least 200 × 200 pixels on the TV, in and out of full screen.
 - [ ] Nothing covers the player, its ads or its branding. **One known exception:** the small box in
-      the top-right corner in full screen. The rules forbid overlays; the owner accepted this risk.
+      the top-right corner in full screen, which also holds the join QR if the host switches that on. The
+      rules forbid overlays; the owner accepted this risk.
 - [ ] Ads play normally. Nothing blocks, skips or hides them.
 - [ ] Videos play only through the embedded player. Nothing is downloaded or played as audio only.
 - [ ] The app's name and logo do not use "YouTube" or look like YouTube's.

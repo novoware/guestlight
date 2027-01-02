@@ -96,6 +96,8 @@ export interface RoomSettings {
   // 10 minutes (see core/linkSongs.ts).
   allowLinks?: boolean;
   maxLinkSec?: number;
+  // Full screen: also show the join QR in the corner box over the video. Off unless the host asks.
+  videoQr?: boolean;
 }
 
 export interface Room {
