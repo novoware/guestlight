@@ -4,7 +4,7 @@ import { chooseVideo, usableCandidates } from '../../core/matching';
 import { removeSongs, replaceSong, type LibraryData } from '../../core/libraryEdit';
 import type { Song } from '../../core/model';
 import { replacementSong, type YouTubeVideo } from '../../core/youtubeVideo';
-import { ConfirmButton } from './Confirm';
+import { ConfirmButton } from '../Confirm';
 import type { Apply } from './messages';
 import { usePreview } from './Preview';
 import { useStudioPorts } from './studioPorts';

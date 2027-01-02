@@ -416,7 +416,7 @@ Budget check: a 3-hour party with 15 phones and 45 songs costs about 250 writes 
 2. **Guest scans.** Remote signs in anonymously, asks for a name and avatar, and joins by presenting the key, which rules check.
 3. **Typed code** works only if the host set the room to open.
 4. **Host's phone.** When the host opens the same link signed in with Google, rules recognize `hostUid` and the phone gets host controls. No extra QR is needed.
-5. **End party.** The host taps End. A nightly GitHub Action also deletes expired rooms as a backstop.
+5. **End party.** The host taps End. As a backstop, Stage deletes the host’s own expired rooms when it starts (planned, Phase 7c).
 
 ## Identity and storage
 
@@ -506,7 +506,6 @@ Each host can also deploy their own copy (fork the repo, create a Firebase proje
 .github/workflows/
   ci.yml       on PR:   typecheck, Vitest, Playwright against the Firebase emulator
   deploy.yml   on main: build, publish to Pages, deploy firestore.rules
-  prune.yml    nightly: delete expired rooms (Admin SDK, service account in secrets)
 ```
 
 - **Public config, locked down.** The Firebase web config is visible in the bundle by design. It is restricted by HTTP referrer to the site's domain, and Firebase App Check (reCAPTCHA v3) makes scripted abuse harder.
@@ -605,7 +604,8 @@ Build in seven phases, each ending in something you can run. Claude Code writes 
    - Done when: "20 OPM love-song duets" lands 20 reviewable songs in the inbox, with no invented video IDs.
 7. **Compliance, backup and hardening (Claude, you review).**
    - 30-day refresh from Studio. (Refresh from Stage and a nightly `refresh.yml` were dropped.)
-   - `prune.yml` with secrets, to delete expired rooms.
+   - Stage deletes the host’s expired rooms. (A nightly `prune.yml` was dropped, so GitHub needs no database login.)
+   - A privacy page at `/privacy`. Its contact is the deployer’s own (`VITE_PRIVACY_CONTACT`).
    - Drive backup and restore.
    - App Check, referrer-restricted keys, size limits in rules, ban list.
    - Legacy build and a test pass on the TV browsers you own.

@@ -3,7 +3,7 @@ import type { GuestPick } from '../../core/linkSongs';
 import type { LibraryData } from '../../core/libraryEdit';
 import { describeProblem, videoProblem, type YouTubeVideo } from '../../core/youtubeVideo';
 import { AddForm } from './AddPanel';
-import { ConfirmButton } from './Confirm';
+import { ConfirmButton } from '../Confirm';
 import type { Apply } from './messages';
 import { PreviewAction, usePreview } from './Preview';
 import { useStudioPorts } from './studioPorts';

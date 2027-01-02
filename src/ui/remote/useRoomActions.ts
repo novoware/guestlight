@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
 import {
   addSong,
+  banGuest,
   joinRoom,
   removeItem,
   reorder,
   sendControl,
   singAgain,
   stopMySong,
+  unbanGuest,
   updateSettings,
   type CommandError,
 } from '../../core/commands';
@@ -78,6 +80,8 @@ export function useRoomActions(code: string, room: Room | null) {
     stopMySong: () => act((r, ctx, actor) => stopMySong(r, actor, ctx)),
     control: (cmd: 'pause' | 'resume' | 'skip') => act((r, ctx, actor) => sendControl(r, actor, { cmd }, ctx)),
     changeSettings: (patch: Partial<RoomSettings>) => act((r, ctx, actor) => updateSettings(r, actor, patch, ctx)),
+    ban: (uid: string) => act((r, ctx, actor) => banGuest(r, actor, uid, ctx)),
+    unban: (uid: string) => act((r, ctx, actor) => unbanGuest(r, actor, uid, ctx)),
     updateProfile: (uid: string, profile: Profile) => act((r, ctx) => joinRoom(r, uid, profile, ctx)),
   };
 }

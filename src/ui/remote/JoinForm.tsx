@@ -87,6 +87,7 @@ export function JoinForm({ code, joinKey, onJoined }: { code: string; joinKey: s
           </button>
         </p>
       )}
+      <p className="muted"><a href={`${import.meta.env.BASE_URL}privacy`} target="_blank" rel="noreferrer">Privacy</a></p>
     </main>
   );
 }
