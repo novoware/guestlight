@@ -283,6 +283,12 @@ function StageParty({ session, onEnded, onGone }: { session: StageSession; onEnd
                 {upNext.length > 1 && <p className="fs-next">and {upNext.length - 1} more</p>}
               </>
             )}
+            {room.settings.videoQr && (
+              <div className="fs-join">
+                <QrCode value={joinUrl} size={180} />
+                <p>Scan to join · <strong>{session.code}</strong></p>
+              </div>
+            )}
             {autoplayBlocked && (
               <button className="fs-button" onClick={() => controllerRef.current?.resumePlayback()}>
                 Tap to resume

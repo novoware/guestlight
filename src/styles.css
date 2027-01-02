@@ -389,7 +389,7 @@ a {
   height: 100vh;
   aspect-ratio: auto;
 }
-/* The only thing drawn over the video: a small QR and the current song, top right. */
+/* The only thing drawn over the video, top right: the current song, Up next and, if asked, the QR. */
 .fs-overlay {
   position: absolute;
   top: 0.75rem;
@@ -437,6 +437,12 @@ a {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 0.95rem;
+}
+.fs-join {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
 }
 .fs-next {
   color: #b9b0e8;

@@ -222,6 +222,7 @@ export function updateSettings(room: Room, actor: Actor, patch: Partial<RoomSett
     settings.maxPerGuest < 1 ||
     settings.maxPerGuest > MAX_PER_GUEST_LIMIT ||
     typeof settings.open !== 'boolean' ||
+    (settings.videoQr !== undefined && typeof settings.videoQr !== 'boolean') ||
     (settings.allowLinks !== undefined && typeof settings.allowLinks !== 'boolean') ||
     (settings.maxLinkSec !== undefined &&
       (!Number.isInteger(settings.maxLinkSec) || settings.maxLinkSec < MIN_LINK_SEC || settings.maxLinkSec > MAX_LINK_SEC_LIMIT))

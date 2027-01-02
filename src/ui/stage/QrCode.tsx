@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 
-// The join QR. Drawn in the side rail, never over the video.
+// The join QR, in the side rail. In full screen it is over the video only if the host asks.
 export function QrCode({ value, size = 280 }: { value: string; size?: number }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {

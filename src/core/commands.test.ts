@@ -377,6 +377,13 @@ describe('updateSettings', () => {
     }
   });
 
+  it('shows the QR over the video only once the host switches it on', () => {
+    expect(party().settings.videoQr).toBeUndefined();
+    expect(ok(updateSettings(party(), HOST, { videoQr: true }, ctx())).room.settings.videoQr).toBe(true);
+    expect(updateSettings(party(), A, { videoQr: true }, ctx())).toEqual({ ok: false, error: 'forbidden' });
+    expect(updateSettings(party(), HOST, { videoQr: 'yes' as unknown as boolean }, ctx())).toEqual({ ok: false, error: 'invalid-settings' });
+  });
+
   it('merges a partial change and keeps the rest', () => {
     const room = party();
     const next = ok(updateSettings(room, HOST, { maxPerGuest: 3 }, ctx())).room;
