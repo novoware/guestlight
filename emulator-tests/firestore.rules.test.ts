@@ -199,6 +199,15 @@ describe('joining with the key from the QR', () => {
     await assertFails(setDoc(member('g1'), { key: KEY.toLowerCase() }));
   });
 
+  it('refuses an oversized key, even into an open room', async () => {
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), 'rooms', CODE), plain(room(updateSettings(party(), HOST, { open: true }, ctx())))),
+    );
+    await assertFails(setDoc(member('g1'), { key: 'x'.repeat(65) }));
+    await assertFails(setDoc(member('g1'), { key: 12345678 }));
+    await assertSucceeds(setDoc(member('g1'), { key: 'x'.repeat(64) }));
+  });
+
   it('refuses joining as someone else', async () => {
     await assertFails(setDoc(doc(guestDb('g1'), 'rooms', CODE, 'members', 'g2'), { key: KEY }));
   });
@@ -369,6 +378,23 @@ describe('guest changes to the room', () => {
     const next = plain(room(joinRoom(party(), 'g1', { name: 'Leo', avatar: '🎸' }, ctx())));
     await assertFails(updateDoc(asG1(), { ...next, singers: { ...next.singers, g1: { ...next.singers.g1, name: '' } } }));
     await assertFails(updateDoc(asG1(), { ...next, singers: { ...next.singers, g1: { ...next.singers.g1, name: 'x'.repeat(49) } } }));
+  });
+
+  it('refuses a singer entry with extra, missing, oversized or wrongly typed fields', async () => {
+    const next = plain(room(joinRoom(party(), 'g1', { name: 'Leo', avatar: '🎸' }, ctx())));
+    const mine = next.singers.g1!;
+    const { avatar: _a, ...noAvatar } = mine;
+    for (const entry of [
+      { ...mine, junk: 'x'.repeat(100_000) },
+      { ...mine, avatar: 'x'.repeat(9) },
+      { ...mine, avatar: 5 },
+      { ...mine, name: ['Leo'] },
+      { ...mine, joinedAt: 'x'.repeat(100_000) },
+      noAvatar,
+    ]) {
+      await assertFails(updateDoc(asG1(), { ...next, singers: { ...next.singers, g1: entry } }));
+    }
+    await assertSucceeds(updateDoc(asG1(), next));
   });
 
   it('refuses two songs in one write', async () => {

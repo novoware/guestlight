@@ -183,8 +183,19 @@ service cloud.firestore {
           // Joining or changing your profile: only your own singer entry.
           && (!changed.hasAny(['singers'])
               || (after.singers.diff(before.singers).affectedKeys().hasOnly([uid])
-                  && after.singers[uid].name.size() >= 1
-                  && after.singers[uid].name.size() <= 48));
+                  && singerEntry(after.singers[uid])));
+      }
+
+      // Every phone downloads the room on each change, so a guest's entry holds these fields
+      // and nothing bigger. The app's icons are one emoji each.
+      function singerEntry(singer) {
+        return singer.keys().hasOnly(['name', 'avatar', 'joinedAt'])
+          && singer.keys().hasAll(['name', 'avatar', 'joinedAt'])
+          && singer.name is string
+          && singer.name.size() >= 1 && singer.name.size() <= 48
+          && singer.avatar is string
+          && singer.avatar.size() <= 8
+          && singer.joinedAt is number;
       }
 
       // ---- Joining: the guest proves they hold the key from the QR -----------------------
@@ -194,6 +205,8 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['key'])
+          && (!('key' in request.resource.data)
+              || (request.resource.data.key is string && request.resource.data.key.size() <= 64))
           && !(uid in get(roomPath(code)).data.banned)
           && (get(roomPath(code)).data.settings.open == true
               || (request.resource.data.key is string
