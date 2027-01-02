@@ -14,6 +14,8 @@ export interface PlayerEvents {
 export interface Player {
   ready(): Promise<void>;
   load(videoId: string, startSec?: number): void;
+  // Takes the video off the screen, until the next load().
+  stop(): void;
   pause(): void;
   resume(): void;
   seekTo(sec: number): void;

@@ -9,6 +9,7 @@ import type { Unsubscribe } from '../ports/Auth';
 interface YTPlayerInstance {
   loadVideoById(options: { videoId: string; startSeconds?: number }): void;
   pauseVideo(): void;
+  stopVideo(): void;
   playVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
@@ -121,6 +122,7 @@ export function createYouTubePlayer(container: HTMLElement, options: YouTubePlay
   return {
     ready: () => ready,
     load: (videoId, startSec = 0) => whenReady((p) => p.loadVideoById({ videoId, startSeconds: startSec })),
+    stop: () => whenReady((p) => p.stopVideo()),
     pause: () => whenReady((p) => p.pauseVideo()),
     resume: () => whenReady((p) => p.playVideo()),
     seekTo: (sec) => whenReady((p) => p.seekTo(sec, true)),
