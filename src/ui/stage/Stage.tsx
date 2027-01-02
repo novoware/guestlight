@@ -69,16 +69,21 @@ function StageRoom({ hostUid }: { hostUid: string }) {
     starting.current = generation;
     void (async () => {
       try {
+        // Parties left behind are cleared away once this one is up. A failure is tried again next time.
+        const show = (next: StageSession) => {
+          setSession(next);
+          void sync.removeExpiredRooms(next.code).catch(() => undefined);
+        };
         const saved = loadSession();
         if (saved && (await roomIsOurs(sync, saved.code, hostUid))) {
-          setSession(saved);
+          show(saved);
           return;
         }
         clearSession();
         const created = await sync.createRoom();
         const fresh = { code: created.code, joinKey: created.joinKey };
         saveSession(fresh);
-        setSession(fresh);
+        show(fresh);
       } catch (e) {
         if (e instanceof NotAllowedToHostError) setNotAllowed(true);
         else setError(e instanceof Error ? e.message : 'Could not start a party');

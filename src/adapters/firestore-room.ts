@@ -8,8 +8,10 @@ import {
   getDoc,
   getDocs,
   onSnapshot,
+  query,
   runTransaction,
   setDoc,
+  where,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
@@ -96,6 +98,22 @@ export function createFirestoreRoomSync(deps: RoomSyncDeps): RoomSync {
     return result;
   }
 
+  async function endRoom(code: string): Promise<void> {
+    // Members go first, in their own batches; the room and its code go last, in one batch.
+    // Rules let the host delete all of these, and check the room before it is deleted.
+    const members = await getDocs(collection(db, 'rooms', code, 'members'));
+    for (let i = 0; i < members.docs.length; i += 400) {
+      const batch = writeBatch(db);
+      members.docs.slice(i, i + 400).forEach((m) => batch.delete(m.ref));
+      await batch.commit();
+    }
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'rooms', code, 'private', 'keys'));
+    batch.delete(roomRef(db, code));
+    batch.delete(doc(db, 'codes', code));
+    await batch.commit();
+  }
+
   return {
     async createRoom(): Promise<CreatedRoom> {
       const user = auth.current();
@@ -166,20 +184,18 @@ export function createFirestoreRoomSync(deps: RoomSyncDeps): RoomSync {
       return { ok: false, error: 'rejected' };
     },
 
-    async endRoom(code) {
-      // Members go first, in their own batches; the room and its code go last, in one batch.
-      // Rules let the host delete all of these, and check the room before it is deleted.
-      const members = await getDocs(collection(db, 'rooms', code, 'members'));
-      for (let i = 0; i < members.docs.length; i += 400) {
-        const batch = writeBatch(db);
-        members.docs.slice(i, i + 400).forEach((m) => batch.delete(m.ref));
-        await batch.commit();
+    endRoom,
+
+    // Reads only this host's rooms. Expiry is checked here, so the query needs no extra index.
+    async removeExpiredRooms(keep) {
+      const user = auth.current();
+      if (!user?.isHost) return;
+      const mine = await getDocs(query(collection(db, 'rooms'), where('hostUid', '==', user.uid)));
+      for (const room of mine.docs) {
+        if (room.id === keep || (room.data() as Room).expiresAt >= now()) continue;
+        // One that will not delete must not stop the rest; it is tried again next time.
+        await endRoom(room.id).catch(() => undefined);
       }
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'rooms', code, 'private', 'keys'));
-      batch.delete(roomRef(db, code));
-      batch.delete(doc(db, 'codes', code));
-      await batch.commit();
     },
 
     run,

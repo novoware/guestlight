@@ -24,7 +24,7 @@ export default function Privacy({ contact }: { contact?: string }) {
       <ul>
         <li>You do not need an account. Firebase gives your phone a random ID so the party knows which songs are yours.</li>
         <li>The party holds the name and icon you pick, the songs in the list, and the last 50 songs sung. The host and other guests can see them.</li>
-        <li>A party is deleted when the host ends it. One that is never ended stays in the database until it is removed.</li>
+        <li>A party is deleted when the host ends it. One left running expires 12 hours after it was last used, and is deleted the next time the host opens the TV screen.</li>
         <li>If you add a song by YouTube link, the video’s ID is sent to YouTube to look up its title. Once sung, the host keeps its title and channel, without your name, until they dismiss it; Studio deletes those older than 30 days when the host opens it.</li>
         <li>Your phone remembers your name, your icon, your random ID and a copy of the song library. Clearing this site’s data removes them.</li>
       </ul>

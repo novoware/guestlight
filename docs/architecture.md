@@ -416,7 +416,7 @@ Budget check: a 3-hour party with 15 phones and 45 songs costs about 250 writes 
 2. **Guest scans.** Remote signs in anonymously, asks for a name and avatar, and joins by presenting the key, which rules check.
 3. **Typed code** works only if the host set the room to open.
 4. **Host's phone.** When the host opens the same link signed in with Google, rules recognize `hostUid` and the phone gets host controls. No extra QR is needed.
-5. **End party.** The host taps End. As a backstop, Stage deletes the host’s own expired rooms when it starts (planned, Phase 7c).
+5. **End party.** The host taps End. As a backstop, Stage deletes the host’s own expired rooms when it starts.
 
 ## Identity and storage
 
@@ -532,7 +532,7 @@ With no server code, Firestore security rules are the security boundary. The cur
 
 ### Privacy
 
-- **Guests leave no trace.** A room holds display names, emoji avatars and song IDs, and is deleted within 12 hours. No emails or real names.
+- **Guests leave no trace.** A room holds display names, emoji avatars and song IDs. It expires 12 hours after its last use, and is deleted when the host ends it or next opens Stage. No emails or real names.
 - **The host's data stays the host's.** The library sits under the host's UID; backups go to the host's own Drive with a scope that sees only the app's folder.
 - **AI requests** send only song titles, singers and the host's request text, never guest data.
 - **Privacy-enhanced embeds.** The player loads from `youtube-nocookie.com` through the IFrame API's `host` option.
